@@ -21,7 +21,7 @@ def shell(name,js,title,css=()):
     html=re.sub(r'<div class="pick2?">.*?</div>\s*</div>\n?','',html,flags=re.S)
     html=html.replace('</head>',''.join('<link rel="stylesheet" href="%s">\n'%c for c in ('app.css',)+tuple(css))+'</head>')
     assert 'class="pick' not in html.split('</style>')[-1],name
-    wr('www/%s.html'%name,html+'<script src="core.js"></script>\n<script>\n'+js+'</script>\n</body>\n</html>\n')
+    wr('www/%s.html'%name,html+'<script src="foodlib.js"></script>\n<script src="core.js"></script>\n<script>\n'+js+'</script>\n</body>\n</html>\n')
 def mockjs(name):
     src=rd('src/mock/%s.html'%name); i=src.rindex('<script>')+len('<script>\n'); return src[i:src.rindex('</script>')]
 
@@ -89,7 +89,22 @@ p.rep("+bar('البروتين',v.T.ea.p,v.T.pl.p,PMIN,'جم')+","+pbar(v)+")
 p.rep("+(v.over?'<p class=\"hint\">قلّل:","+(v.hi>0?'<p class=\"hint\">الزيادة فوق '+PMAX+' جم مش هتبني عضل أكتر. لو عايز توفّر، شيل إضافة أو اختار اختيار أخف في وجبة.</p>':'')+pwhy()+(v.over?'<p class=\"hint\">قلّل:")
 p.rep("هدف البروتين '+PMIN+' جم محسوب من وزنك ('+W+' كجم)،","هدف البروتين من '+PMIN+' لـ'+PMAX+' جم محسوب من وزنك ('+W+' كجم)،")
 p.rep("var ok=p>=PMIN&&Math.abs(k-st.kcal)<=200,s=ok?10000-c:","var ok=p>=PMIN&&Math.abs(k-st.kcal)<=200,s=ok?10000-c-Math.max(0,p-PMAX)*20:")
-shell('food',p.js,'الأكل',css=('food_prov.css','food_protein.css'))
+# مكتبة الأكل: المكتبة الجاهزة (src/foodlib.js) + أكلاتي في تبويب «الأكلات»، والتسجيل بكسور وجرامات
+p.rep("  function food(id){return st.foods.filter(function(f){return f.id===id})[0]}","  function food(id){return Y.foodById(id,st)}")
+p.rep("  function tot(list){return list.reduce(function(a,x){var f=food(x[0]);a.p+=f.p*x[1];a.k+=f.k*x[1];a.c+=f.c*x[1];return a},{p:0,k:0,c:0})}",
+      "  function tot(list){var r=list.reduce(function(a,x){var f=food(x[0]);a.p+=f.p*x[1];a.k+=f.k*x[1];a.c+=f.c*x[1];return a},{p:0,k:0,c:0});r.p=Math.round(r.p);r.k=Math.round(r.k);return r}")
+p.rep("  function label(list){return list.map(function(x){var f=food(x[0]);return esc(f.n)+(x[1]>1?' ×'+x[1]:'')}).join(' + ')||'لسه مفيش أكل'}",
+      "  function label(list){return list.map(function(x){return esc(Y.foodLabel(food(x[0]),x[1]))}).join(' + ')||'لسه مفيش أكل'}")
+p.rep("var f=food(q[0]);return '<li><span>'+esc(f.n)+(q[1]>1?' ×'+q[1]:'')+' <span class=\"ex\">إضافة النهارده</span><small>'+f.p*q[1]+' جم بروتين · '+f.k*q[1]+' سعرة</small>",
+      "var f=food(q[0]);return '<li><span>'+esc(Y.foodLabel(f,q[1]))+' <span class=\"ex\">إضافة النهارده</span><small>'+Math.round(f.p*q[1])+' جم بروتين · '+Math.round(f.k*q[1])+' سعرة</small>")
+i=p.js.index("      if(ui.fed===f.id)return ")+len("      if(ui.fed===f.id)return ");j=p.js.index(";\n      return '<li><button type=\"button\" class=\"rowbtn\" data-act=\"fed\"",i)
+fed=p.js[i:j]
+p.cut("  function foodList(){","}).join('')+'</ul>'}\n","  function fedForm(f){return "+fed+"}\n"+rd('src/food_lib.js'))
+p.cut("  function tabFoods(){return '<section class=\"card\"><h2>أكلاتي</h2>","+'<section class=\"card\"><h2>أكلة جديدة</h2>","  function tabFoods(){return tabLib()+'<section class=\"card\"><h2>أكلة جديدة</h2>")
+p.rep("لو عندك رقم أدق من على العلبة، عدّله من القائمة فوق.","لو عندك رقم أدق من على العلبة، افتحها من قسم «أكلاتي» في المكتبة فوق ودوس «تعديل الأكلة».")
+p.rep("    else if(a==='ff')keep(function(){ui.ff=d.v});\n","")
+p.rep("if(ev.target.id==='fq'){ui.fq=ev.target.value;$('flist').innerHTML=foodList()}","")
+shell('food',p.js,'الأكل',css=('food_prov.css','food_protein.css','food_lib.css'))
 
 # ---------- الإعدادات
 p=P('settings',mockjs('settings'))
@@ -357,7 +372,7 @@ p.js=re.sub(r'\bY\.','YW.',p.js)
 left=[m.group(0) for m in re.finditer(r"[^'<>]{0,60}(نموذج|في التطبيق|للعرض|مثال|pdf|PDF)[^'<>]{0,60}",p.js)]
 print('progress leftovers:'); [print('   ',x) for x in left]
 shell('progress','var YW=window.Y;\n'+p.js,'المتابعة',css=('progress_train.css',))
-for f in ['core.js','app.css','train.css','progress_train.css','food_prov.css','food_protein.css']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
+for f in ['core.js','app.css','train.css','progress_train.css','food_prov.css','food_protein.css','food_lib.css','foodlib.js']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
 # صور التمارين (Free Exercise DB، ملكية عامة): src/ex → www/ex
 os.makedirs(os.path.join(R,'www','ex'),exist_ok=True)
 for f in sorted(os.listdir(os.path.join(R,'src','ex'))):

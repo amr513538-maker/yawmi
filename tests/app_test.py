@@ -24,7 +24,7 @@ async def waitattr(pg,sel,attr,val,ms=3000):
     # بيستنى القيمة لحد 3 ثواني بدل ما يقرا فورًا (الشكل بيوصل للإطار برسالة مش في نفس اللحظة)
     try: await pg.wait_for_function("([s,a,v])=>{var e=document.querySelector(s);return !!e&&e.getAttribute(a)===v}",arg=[sel,attr,val],timeout=ms); return True
     except Exception: return False
-one=lambda s:' | '.join(x for x in s.split('\n') if x.strip())
+one=lambda s:' | '.join(x for x in s.replace('\u2066','').replace('\u2069','').split('\n') if x.strip())
 
 async def t_today(b):
     ctx,pg=await newctx(b); f=pg.frame_locator('#frame')
@@ -89,7 +89,7 @@ async def t_food(b):
     fd=await ls(pg,'yawmi-food2'); ok('food: المكملات اتحفظت',[s['n'] for s in fd['sups']]==['كرياتين','قهوة','بروتين','كرياتين'] and fd['sups'][3].get('mark')==True,[s['n'] for s in fd['sups']])
     await f.locator('[data-act=sed]').nth(3).click(); await f.locator('[data-act=delsup]').click(); ok('food: تأكيد حذف المكمل','هيتحذف' in await f.locator('#dlg-p').inner_text()); await f.locator('#dlg-yes').click()
     # الأكلات: بحث وإضافة
-    await f.locator('[data-v=foods]').click(); await f.locator('#fq').fill('فرا'); ok('food: البحث',await f.locator('#flist li').count()==2); await f.locator('#fq').fill('')
+    await f.locator('[data-v=foods]').click(); await f.locator('[data-lb=cat][data-v=mine]').click(); await f.locator('#lq').fill('فرا'); ok('food: البحث في أكلاتي',await f.locator('#llist li').count()==2); await f.locator('#lq').fill(''); await f.locator('[data-lb=cat][data-v=all]').click()
     await f.locator('#fa-n').fill('كشري'); await f.locator('#fa-like').select_option('pasta'); await f.locator('[data-form=fadd] button').click()
     ok('food: أكلة جديدة بقيم شبيهتها','9 جم بروتين و350 سعرة' in await f.locator('.msg').first.inner_text())
     # الأسبوع
@@ -760,6 +760,76 @@ async def t_protein(b):
     ok('protein: اقترح يوم كامل جوه المدى','· في المدى' in c,c[:400])
     await ctx.close()
 
+async def t_lib(b):
+    # مكتبة الأكل: بحث، أقسام، فلاتر، ترتيب، تفاصيل، تسجيل بكسور وجرامات، مفضلة، أكلت قريب، وأكلاتي جواها
+    async def fd(pg): return await ls(pg,'yawmi-food2')
+    async def day(pg): return await ls(pg,'yawmi-day-2026-12-12')
+    async def rows(f): return [one(x) for x in await f.locator('#llist > ul > li:not(.ed) .rowbtn').all_inner_texts()]
+    ctx,pg=await newctx(b); f=await go(pg,'food'); await f.locator('.tabs [data-v=foods]').click()
+    n=await pg.frame_locator('#frame').locator('body').evaluate('()=>YLIB.items.length+Y.food().foods.length')
+    ok('lib: العدد فيه المكتبة وأكلاتي',n>300 and (await f.locator('#lcnt').inner_text())==f'{n} أكلة',(n,await f.locator('#lcnt').inner_text()))
+    ok('lib: 15 قسم',await f.locator('[data-lb=cat]').count()==15)
+    bad=await pg.frame_locator('#frame').locator('body').evaluate("()=>YLIB.items.filter(function(r){var a=4*r[4]+4*r[6]+9*r[7];return !(r[4]>=0&&r[5]>=0&&r[6]>=0&&r[7]>=0)||Math.abs(a-r[5])>Math.max(15,.2*r[5])||!r[8].length||[1,2,3].indexOf(r[9])<0}).map(function(r){return r[0]})")
+    ok('lib: أرقام كل أكلة متسقة (البروتين والكربوهيدرات والدهون مع السعرات)',bad==[],bad)
+    ok('lib: الأقسام بتتمرر بالعرض من غير ما الصفحة تتمد',await f.locator('.hs').evaluate('e=>e.scrollWidth>e.clientWidth') and await f.locator('body').evaluate('()=>document.documentElement.scrollWidth<=innerWidth'))
+    await f.locator('#lq').fill('فلافل'); r=await rows(f); ok('lib: البحث بالاسم التاني',any(x.startswith('طعمية') for x in r),r)
+    await f.locator('#lq').fill('كبده'); r=await rows(f); ok('lib: البحث بيتجاهل ة و ه',any('كبدة فراخ' in x for x in r) and any('كبدة بقري' in x for x in r),r)
+    await f.locator('#lq').fill('كشري'); r=await rows(f); ok('lib: اللي بيبدأ بالكلمة الأول',r[0].startswith('كشري'),r)
+    await f.locator('#lq').fill('زززز'); ok('lib: مفيش نتايج',await f.locator('#llist').inner_text()=='مفيش أكلة بالبحث ده. جرّب كلمة أقصر، أو شيل فلتر.' and (await f.locator('#lcnt').inner_text())=='0 أكلة')
+    await f.locator('#lq').fill('')
+    await f.locator('[data-lb=cat][data-v=egy]').click(); ne=await pg.frame_locator('#frame').locator('body').evaluate("()=>YLIB.items.filter(function(r){return r[2]==='egy'}).length")
+    ok('lib: قسم الأكلات المصرية',await f.locator('#llist > ul > li').count()==ne and ne>=20,ne)
+    await f.locator('[data-lb=cat][data-v=all]').click(); await f.locator('[data-lb=fl][data-v=prot]').click(); await f.locator('#lb-s').select_option('prot')
+    r=await rows(f); ps=[int(x.split(' · ')[1].split(' ')[0]) for x in r]; ok('lib: بروتين عالي ومترتب',len(ps)>20 and min(ps)>=15 and ps==sorted(ps,reverse=True),ps[:6])
+    await f.locator('[data-lb=fl][data-v=prot]').click(); await f.locator('#lb-s').select_option('name')
+    # التفاصيل والتسجيل بالكسور
+    await f.locator('#lq').fill('كشري'); await f.locator('[data-lb=open][data-id="L.kosh"]').click(); d=one(await f.locator('.lbd').inner_text()).replace('\t',' | ')
+    ok('lib: جدول لكل 100 جم ولكل مقدار','بروتين | 4.2 جم | 13 جم' in d and 'سعرات | 134 | 402' in d and 'طبق صغير (300 جم)' in d and 'تقريبي: محسوب من مكونات الوصفة' in d,d[:400])
+    ok('lib: الوجبة الأقرب لدلوقتي متختارة',(await f.locator('#lb-m option:checked').inner_text()).startswith('السناك'))
+    await f.locator('[data-lb=qp]').click(); s=one(await f.locator('#lb-sum').inner_text()); ok('lib: نص زيادة','450 جم · 19 جم بروتين · 603 سعرة' in s and (await f.locator('.stp b').inner_text())=='1½',s)
+    await f.locator('[data-lb=log]').click(); D=await day(pg); m=[k for k,v in D['extra'].items() if v]
+    ok('lib: اتسجل في إضافات الوجبة',m==['m3'] and D['extra']['m3']==[['L.kosh.0',1.5]],D.get('extra'))
+    v=one(await f.locator('#view').inner_text()); ok('lib: رسالة وكارت الإضافات','اتسجّل كشري (طبق صغير) ×1½ على السناك: 19 جم بروتين و603 سعرة.' in v and 'إضافات النهارده' in v and 'كشري (طبق صغير) ×1½ | على السناك · 19 جم بروتين · 603 سعرة' in v,v[:600])
+    # بالجرام
+    await f.locator('#lq').fill('صدور فراخ'); await f.locator('[data-lb=open][data-id="L.chbr"]').click(); d=one(await f.locator('.lbd').inner_text())
+    ok('lib: مصدر USDA برقمه','USDA)، رقم 171477' in d,d[-200:])
+    await f.locator('#lb-u').select_option('2'); await f.locator('#lb-g').fill('150'); s=one(await f.locator('#lb-sum').inner_text())
+    ok('lib: بالجرام','150 جم · 47 جم بروتين · 248 سعرة' in s,s)
+    await f.locator('#lb-m').select_option('m4'); await f.locator('[data-lb=log]').click(); D=await day(pg); ok('lib: الجرامات اتحفظت',D['extra']['m4']==[['L.chbr.g',1.5]],D['extra'])
+    await f.locator('#lq').fill('صدور فراخ'); await f.locator('[data-lb=open][data-id="L.chbr"]').click(); await f.locator('#lb-u').select_option('2'); await f.locator('#lb-g').fill('50'); await f.locator('#lb-m').select_option('m4'); await f.locator('[data-lb=log]').click()
+    D=await day(pg); ok('lib: نفس الأكلة بتتجمع',D['extra']['m4']==[['L.chbr.g',2]],D['extra'])
+    # أكلاتي جوه المكتبة
+    await f.locator('#lq').fill(''); await f.locator('[data-lb=cat][data-v=mine]').click(); nm=len((await fd(pg) or {}).get('foods') or []) or await pg.frame_locator('#frame').locator('body').evaluate('()=>Y.food().foods.length')
+    ok('lib: قسم أكلاتي',await f.locator('#llist > ul > li').count()==nm and 'أكلتك' in await f.locator('#llist').inner_text())
+    await f.locator('[data-lb=open][data-id=egg]').click(); ok('lib: تفاصيل أكلتك','أكلة ضفتها بنفسك. لكل بيضة: 6 جم بروتين · 75 سعرة.' in await f.locator('.lbd').inner_text())
+    await f.locator('[data-lb=qm]').click(); ok('lib: نص بيضة وزرار الأقل بيقف',(await f.locator('.stp b').inner_text())=='½' and await f.locator('[data-lb=qm]').is_disabled())
+    await f.locator('#lb-m').select_option('m1'); await f.locator('[data-lb=log]').click(); D=await day(pg); ok('lib: نص أكلتك اتسجل',D['extra']['m1']==[['egg',0.5]],D['extra'])
+    await f.locator('[data-lb=open][data-id=egg]').click(); await f.locator('.lbd [data-act=fed]').click(); ok('lib: تعديل أكلتك من المكتبة',await f.locator('[data-form=fedit]').count()==1)
+    await f.locator('[data-form=fedit] [data-act=fed]').click(); await f.locator('[data-lb=cat][data-v=all]').click()
+    # المفضلة وأكلت قريب
+    await f.locator('#lq').fill('كشري'); await f.locator('[data-lb=fav][data-id="L.kosh"]').click(); F=await fd(pg); ok('lib: المفضلة اتحفظت',F['fav']==['L.kosh'],F.get('fav'))
+    await f.locator('#lq').fill(''); await f.locator('[data-lb=fl][data-v=fav]').click(); r=await rows(f); ok('lib: فلتر المفضلة',len(r)==1 and r[0].startswith('كشري'),r)
+    await f.locator('[data-lb=fl][data-v=fav]').click(); await f.locator('[data-lb=fl][data-v=rec]').click(); r=await rows(f)
+    ok('lib: أكلت قريب بالترتيب',[x.split(' ')[0] for x in r]==['كشري','صدور','بيض'],r)
+    await f.locator('[data-lb=fl][data-v=rec]').click()
+    # الإضافات في اليوم واليوم في التطبيق
+    await f.locator('.tabs [data-v=day]').click(); c=one(await f.locator('#view .card').first.inner_text())
+    ok('lib: الإضافات اتحسبت في خطة اليوم','خطة اليوم كلها: 213 جم' in c,c[:300])
+    await f.locator('.mh:has-text("السناك")').click(); ok('lib: الإضافة جوه الوجبة','كشري (طبق صغير) ×1½ إضافة النهارده' in one(await f.locator('#view').inner_text()))
+    t=await go(pg,'today')
+    for h in ['الصبح','الشغل','العشا والكورس']: await t.locator(f'.bk-h:has-text("{h}")').first.click()
+    tx=one(await t.locator('body').inner_text())
+    ok('lib: اليوم بيعرض الإضافات بنفس الاسم','كشري (طبق صغير) ×1½' in tx and 'صدور فراخ مشوية 200 جم' in tx and 'بيض ×½' in tx,tx[:900])
+    f=await go(pg,'food'); await f.locator('.tabs [data-v=foods]').click()
+    await f.locator('.card:has(h2:text("إضافات النهارده")) [data-act=delx]').first.click(); ok('lib: الشيل بتأكيد',await f.locator('#dlg-yes').count()==1 and 'هتتشال' in await f.locator('#dlg-p').inner_text())
+    await f.locator('#dlg-yes').click(); D=await day(pg); ok('lib: اتشالت',not D['extra'].get('m1'),D['extra'])
+    await ctx.close()
+    # بيانات قديمة أو بايظة: id مش موجود ما يوقعش الشاشة
+    ctx,pg=await newctx(b,seed={'yawmi-day-2026-12-12':json.dumps({'extra':{'m1':[['L.nothing.0',1],['L.kosh.9',1],['L.kosh',1],['egg',2]]}})})
+    f=await go(pg,'food'); v=one(await f.locator('#view').inner_text()); ok('lib: ids غلط بتتجاهل',('بيض ×2' in v) and 'undefined' not in v,v[:400])
+    await f.locator('.tabs [data-v=foods]').click(); ok('lib: كارت الإضافات من غير الغلط',(await f.locator('.card:has(h2:text("إضافات النهارده")) li').count())==1)
+    await ctx.close()
+
 async def t_prov(b):
     # التموين: النظام، الجلسات، الكميات، التلاجة (3 لـ 4 أيام)، الأكلات اللي بتتطبخ، وقائمة الشراء
     U=lambda d:datetime.datetime(2026,12,d,16,30,tzinfo=datetime.timezone.utc)
@@ -875,7 +945,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])

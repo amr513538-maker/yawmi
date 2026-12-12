@@ -86,6 +86,7 @@
   function food(){var f=load(K.food,null);if(!f||!Array.isArray(f.foods)||!Array.isArray(f.meals))f=foodDefaults();
     f.foods=f.foods.filter(function(x){return isObj(x)&&x.id}).map(function(x){x.p=numv(x.p,0);x.k=numv(x.k,0);x.c=numv(x.c,1);return x});
     f.meals=f.meals.filter(isObj).map(function(m){m.opts=arr(m.opts).filter(Array.isArray).map(function(o){return o.filter(Array.isArray)});m.t=numv(m.t,480);m.to=numv(m.to,m.t);return m});
+    f.fav=arr(f.fav).filter(function(x){return typeof x==='string'&&x});
     f.sups=arr(f.sups).filter(isObj).map(function(x){if(typeof x.when!=='string')x.when='time';x.t=numv(x.t,480);x.p=numv(x.p,0);x.k=numv(x.k,0);return x});
     // التموين: النظام، الأكل المطبوخ في التلاجة، وكل أكلة بتتطبخ ولا لأ (0 لأ، 1 بتتطبخ، 2 فراخ أو لحمة نية)
     f.foods.forEach(function(x){if([0,1,2].indexOf(x.cook)<0)x.cook=CK0[x.id]||0});
@@ -119,8 +120,16 @@
       else if(type==='off'||!g){t=first;w='مع أول وجبة'}
       else if(s.when==='pre'){t=g.s-20;w='قبل الجيم'}else{t=g.e+5;w='بعد الجيم'}
       return{s:s,t:t,w:w}})}
-  function mealLabel(m,rec,f){var fd=function(id){return f.foods.filter(function(x){return x.id===id})[0]},i=rec.sel[m.id]||0;
-    return (m.opts[i]||m.opts[0]||[]).concat(rec.extra[m.id]||[]).filter(function(q){return fd(q[0])}).map(function(q){return fd(q[0]).n+(q[1]>1?' ×'+q[1]:'')}).join(' + ')}
+  // مكتبة الأكل (foodlib.js): id بالشكل L.<مفتاح>.<رقم المقدار> أو L.<مفتاح>.g (الكمية بالـ100 جم)
+  var LIBI=null;function libItem(k){if(!LIBI){LIBI={};var L=window.YLIB;if(L&&L.items)L.items.forEach(function(r){LIBI[r[0]]=r})}return LIBI[k]||null}
+  function foodById(id,f){if(typeof id!=='string')return null;
+    if(id.indexOf('L.')===0){var q=id.split('.'),r=libItem(q[1]);if(!r||q.length!==3)return null;var u=q[2]==='g'?['100 جم',100]:r[8][+q[2]];if(!u||!(q[2]==='g'||/^\d+$/.test(q[2])))return null;
+      return{id:id,lib:q[1],n:r[1],u:u[0],g:u[1],gram:q[2]==='g',p:r[4]*u[1]/100,k:r[5]*u[1]/100,c:r[9]}}
+    f=f||food();return f.foods.filter(function(x){return x.id===id})[0]||null}
+  function frac(n){var w=Math.floor(n+1e-9),r=Math.round((n-w)*100)/100;return r===0?String(w):r===.5?(w?w:'')+'½':String(Math.round(n*100)/100)}
+  function foodLabel(f,n){n=+n||0;if(f.gram)return f.n+' '+Math.round(n*100)+' جم';return f.n+(f.lib?' ('+f.u+')':'')+(n!==1?' \u2066×'+frac(n)+'\u2069':'')}
+  function mealLabel(m,rec,f){var i=rec.sel[m.id]||0;
+    return (m.opts[i]||m.opts[0]||[]).concat(rec.extra[m.id]||[]).filter(function(q){return foodById(q[0],f)}).map(function(q){return foodLabel(foodById(q[0],f),q[1])}).join(' + ')}
   function normLib(db){db.courses=db.courses.filter(function(c){return isObj(c)&&c.id});db.log=arr(db.log).filter(function(l){return isObj(l)&&typeof l.d==='string'});
     db.courses.forEach(function(c){c.days=arr(c.days);c.secs=arr(c.secs).filter(isObj);c.total=numv(c.total,0);c.done=numv(c.done,0);if(isObj(c.vid))Object.keys(c.vid).forEach(function(i){if(!isObj(c.vid[i]))delete c.vid[i]});if(c.words!==undefined)c.words=arr(c.words).filter(isObj)});db.log.forEach(function(l){l.ms=numv(l.ms,0);l.n=numv(l.n,0)});return db}
   function lib(){var db=load(K.lib,null);if(db&&Array.isArray(db.courses))return normLib(db);var T=clock().today,c=function(id,name,cat,col,days,lang){return{id:id,name:name,platform:'',teacher:'',link:'',cat:cat,path:'',color:COL[col],lang:!!lang,secs:[],total:0,hours:0,done:0,days:days,per:1,target:'',start:T,status:'active'}};
@@ -277,5 +286,5 @@
 
   window.Y={dmy:dmy,enhanceDates:enhanceDates,confirm:confirmBox,K:K,COL:COL,uid:uid,clone:clone,load:load,store:store,key:key,toDate:toDate,addDays:addDays,fmt:fmt,B:B,tk:tk,defaults:defaults,settings:settings,foodDefaults:foodDefaults,food:food,
     clock:clock,natural:natural,typeOf:typeOf,setType:setType,blocks:blocks,gymBlock:gymBlock,mealBlocks:mealBlocks,studySlot:studySlot,day:day,saveDay:saveDay,dayKeys:dayKeys,hasData:hasData,snap:snap,planOf:planOf,closeStale:closeStale,dayEndAt:dayEndAt,mealsOf:mealsOf,supsOf:supsOf,
-    lib:lib,libToday:libToday,mealLabel:mealLabel,dayItems:dayItems,isDone:isDone,setDone:setDone,record:record,weight:weight,weights:weights,sleepMin:sleepMin,EXDB:EXDB,MUS:MUS,MUO:MUO,exImg:exImg,TRPRE:TRPRE,trainSys:trainSys,trainDay:trainDay,trainVol:trainVol,lastTest:lastTest,e1rm:e1rm,gwDone:gwDone,cleanSys:cleanSys,prepItems:prepItems,prepState:prepState,gainBand:gainBand,weeksTo:weeksTo,exportAll:exportAll,validBackup:validBackup,importAll:importAll,wipe:wipe,applyLook:applyLook,changed:changed};
+    lib:lib,libToday:libToday,mealLabel:mealLabel,foodById:foodById,foodLabel:foodLabel,frac:frac,libItem:libItem,dayItems:dayItems,isDone:isDone,setDone:setDone,record:record,weight:weight,weights:weights,sleepMin:sleepMin,EXDB:EXDB,MUS:MUS,MUO:MUO,exImg:exImg,TRPRE:TRPRE,trainSys:trainSys,trainDay:trainDay,trainVol:trainVol,lastTest:lastTest,e1rm:e1rm,gwDone:gwDone,cleanSys:cleanSys,prepItems:prepItems,prepState:prepState,gainBand:gainBand,weeksTo:weeksTo,exportAll:exportAll,validBackup:validBackup,importAll:importAll,wipe:wipe,applyLook:applyLook,changed:changed};
 })();
