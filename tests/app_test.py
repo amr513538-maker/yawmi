@@ -20,6 +20,10 @@ async def go(pg,v):
     await pg.click(f'[data-go={v}]'); await pg.wait_for_timeout(350); return pg.frame_locator('#frame')
 async def ls(pg,k): return json.loads(await pg.evaluate("k=>localStorage.getItem(k)",k) or 'null')
 async def Yeval(pg,expr): return await pg.evaluate(expr)
+async def waitattr(pg,sel,attr,val,ms=3000):
+    # بيستنى القيمة لحد 3 ثواني بدل ما يقرا فورًا (الشكل بيوصل للإطار برسالة مش في نفس اللحظة)
+    try: await pg.wait_for_function("([s,a,v])=>{var e=document.querySelector(s);return !!e&&e.getAttribute(a)===v}",arg=[sel,attr,val],timeout=ms); return True
+    except Exception: return False
 one=lambda s:' | '.join(x for x in s.split('\n') if x.strip())
 
 async def t_today(b):
@@ -106,7 +110,7 @@ async def t_settings(b):
     ok('settings: 13 قسم',await f.locator('.tile2').count()==13)
     # الشكل بيتطبق على الإطار وباقي الشاشات
     await f.locator('[data-p=look]').click(); await f.locator('[data-act=look][data-v="2"]').click()
-    ok('settings: الشكل اتطبق على شريط التنقل',await pg.get_attribute('#phone','data-look')=='2')
+    ok('settings: الشكل اتطبق على شريط التنقل',await waitattr(pg,'#phone','data-look','2'),await pg.get_attribute('#phone','data-look'))
     await f.locator('[data-act=font][data-v=l]').click()
     f=await go(pg,'food'); ok('settings: الشكل والخط في شاشة الأكل',await f.locator('#phone').get_attribute('data-look')=='2' and await f.locator('#phone').get_attribute('data-font')=='l')
     f=await go(pg,'courses'); ok('settings: الشكل في الكورسات',await f.locator('#phone').get_attribute('data-look')=='2')
@@ -146,7 +150,7 @@ async def t_settings(b):
     ok('backup: الملف فيه كل المفاتيح',bk.get('yawmiBackup')==1 and 'yawmi-set2' in bk['data'] and 'yawmi-food2' not in bk['data'] or 'yawmi-food2' in bk['data'],list(bk['data'].keys()))
     await f.locator('[data-act=wipe]').click(); ok('backup: تأكيد المسح','ما بيترجعش' in await f.locator('#dlg-p').inner_text()); await f.locator('#dlg-yes').click()
     st=await ls(pg,'yawmi-set2'); ok('wipe: الإعدادات رجعت الأصل',st['look']=='1' and st['me']['goal']=='' and [x for x in st['sched']['work'] if x.get('gym')][0]['s']==1100,st['me'])
-    ok('wipe: الشكل رجع في الإطار',await pg.get_attribute('#phone','data-look')=='1')
+    ok('wipe: الشكل رجع في الإطار',await waitattr(pg,'#phone','data-look','1'),await pg.get_attribute('#phone','data-look'))
     await f.locator('#rs').fill('{"x":1}'); await f.locator('[data-act=restore]').click(); ok('restore: رفض ملف غلط','مش ملف نسخة' in await f.locator('.msg.warn').inner_text())
     await f.locator('#rsf').set_input_files(path); await f.locator('[data-act=restore]').click(); await pg.wait_for_timeout(200); await f.locator('#dlg-yes').click()
     st=await ls(pg,'yawmi-set2'); ok('restore: البيانات رجعت',st['look']=='2' and st['me']['goal']=='80' and [x for x in st['sched']['work'] if x.get('gym')][0]['s']==1110,st['me'])
