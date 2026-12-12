@@ -294,7 +294,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   function review(){var ks=logged().slice(-14);if(ks.length<14)return null;var w=Y.weights().filter(function(x){return x.d>=Y.addDays(TODAY,-28)});if(w.length<2)return{need:'w'};
     var d0=Y.toDate(w[0].d).getTime(),xs=w.map(function(x){return (Y.toDate(x.d).getTime()-d0)/6048e5}),mx=xs.reduce(function(a,b){return a+b},0)/xs.length,my=w.reduce(function(a,b){return a+b.v},0)/w.length,a=0,b=0;
     xs.forEach(function(x,i){a+=(x-mx)*(w[i].v-my);b+=(x-mx)*(x-mx)});if(!b)return{need:'w'};
-    var r=a/b,band={low:[.15,.35],mid:[.25,.5],high:[.4,.6]}[S.me.rate||'mid'],k=Math.round(ks.reduce(function(s,q){return s+eatenOf(q).k},0)/ks.length);
+    var r=a/b,band=Y.gainBand(w[w.length-1].v).kg.map(function(v){return Math.round(v*100)/100}),k=Math.round(ks.reduce(function(s,q){return s+eatenOf(q).k},0)/ks.length);
     return{r:r,k:k,d:r<band[0]?250:(r>band[1]?-200:0),band:band}}
   function tabWeek(){var n=logged().length,h='',rv=review();
     h+='<section class="card"><h2>المراجعة الأسبوعية</h2><p class="hint">بتقارن أكلك باتجاه وزنك، وتقولك تزوّد ولا تقلّل. محتاجة 14 يوم تسجيل.</p><div class="kv"><span>أيام مسجّلة</span><b>'+Math.min(n,14)+' من 14</b></div><div class="bar"><i style="width:'+Math.min(100,Math.round(n/14*100))+'%"></i></div>'

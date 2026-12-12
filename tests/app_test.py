@@ -430,6 +430,35 @@ async def t_fixes(b):
     ok('fixes: غلط → يرجع مستوى 1 وبكرة',got['d']==(1,'2026-12-13'),got)
     await ctx.close()
 
+async def t_science(b):
+    import math
+    # النوم 7 ساعات حد أدنى من غير ما القيمة المتخزنة تتغير، والمعدل العلمي لزيادة الوزن
+    seed={'yawmi-dash':json.dumps({'w':[{'d':'2026-11-28','v':70},{'d':'2026-12-05','v':70},{'d':'2026-12-11','v':70}]}),
+          'yawmi-day-2026-12-07':json.dumps(dayrec(ate=['m1'],bed=1380)),'yawmi-day-2026-12-08':json.dumps(dayrec(ate=['m1'],bed=1400)),'yawmi-day-2026-12-09':json.dumps(dayrec(ate=['m1'],bed=1420))}
+    ctx,pg=await newctx(b,seed=seed)
+    r=await pg.evaluate("()=>{var s=Y.settings();s.policy.sleep=390;s.me.goal='75';Y.store(Y.K.set,s);var g=Y.gainBand(72).kg;return [Y.sleepMin(),Y.defaults().policy.sleep,Math.round(g[0]*100)/100,Math.round(g[1]*100)/100,Y.weeksTo(70,75,.5),Y.weeksTo(75,70,.5)]}")
+    ok('science: النوم أقل حاجة 7 ساعات حتى لو المتخزن 6 ونص',r[0]==420 and r[1]==420,r)
+    ok('science: القيمة المتخزنة ما اتغيرتش',(await ls(pg,'yawmi-set2'))['policy']['sleep']==390)
+    ok('science: المعدل العلمي على 72 كجم = 0.18 إلى 0.36',r[2]==0.18 and r[3]==0.36,r)
+    ok('science: أسابيع الوصول بنسبة من الوزن',abs(r[4]-math.log(75/70)/math.log(1.005))<1e-9 and r[5]==0,r)
+    f=await go(pg,'progress'); await f.locator('[data-act=jump][data-s=w]').click(); v=one(await f.locator('#view').inner_text())
+    base=datetime.date(2026,12,12); da=base+datetime.timedelta(days=math.ceil(7*math.log(75/70)/math.log(1.005))); db=base+datetime.timedelta(days=math.ceil(7*math.log(75/70)/math.log(1.0025)))
+    ok('science: الوزن بعد التنعيم والمعدل العلمي','وزنك الفعلي (بعد التنعيم)' in v and 'من 0.18 إلى 0.35 كجم في الأسبوع' in v,v[:700])
+    ok('science: إمتى توصل هدف الوزن',f"هتوصل 75 كجم بين {da:%d/%m/%Y} و{db:%d/%m/%Y} (من 14 إلى 28 أسبوع)" in v and 'هتعدّي نهاية الخطة' in v,v[:900])
+    ok('science: الوزن الواقف أبطأ من العلمي','أبطأ من العلمي' in v)
+    await f.locator('[data-act=jump][data-s=w]').count()
+    await f.locator('.tabs4 [data-v=coach]').click(); v=one(await f.locator('#view').inner_text())
+    ok('science: تنبيه الوزن بالمعدل العلمي','والمعدل العلمي من 0.18 إلى 0.35 كجم' in v,v[:600])
+    await f.locator('.tabs4 [data-v=det]').click(); await f.locator('#sec-sleep').click(); v=one(await f.locator('#view').inner_text())
+    ok('science: هدف النوم 7 ساعات وانتظام الميعاد','هدفك 7 ساعات' in v and '± 16 د' in v and 'منتظم' in v and 'وصلت هدف النوم' in v,v[v.find('النوم'):][:600])
+    ok('science: مفيش 6 ونص في المتابعة','6 ساعات ونص' not in v)
+    f=await go(pg,'prefs'); await f.locator('[data-p=me]').click(); v=one(await f.locator('#phone').inner_text())
+    ok('science: الإعدادات بتعرض المعدل العلمي بدل الاختيار','من 0.25% إلى 0.5% من وزنك' in v and 'ربع إلى نص كيلو' not in v,v[-500:])
+    await f.locator('.back').click(); await f.locator('[data-p=blocks]').click()
+    o=await f.locator('#pol-sleep option').all_inner_texts(); val=await f.locator('#pol-sleep').input_value()
+    ok('science: اختيارات النوم 7 وأكتر',o==['7 ساعات','7 ونص','8 ساعات'] and val=='420',(o,val))
+    await ctx.close()
+
 async def t_plan(b):
     ctx,pg=await newctx(b)
     P=await pg.evaluate("()=>YawmiNative.plan(Y)")
@@ -501,7 +530,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])

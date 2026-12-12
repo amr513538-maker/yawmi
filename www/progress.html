@@ -296,6 +296,13 @@ var YW=window.Y;
   rescore();
   function range(a,b){return DAYS.filter(function(o){return o.d>=a&&o.d<=b})}
   function avg(a,f){var v=a.map(f).map(function(x){return typeof x==='boolean'?+x:x}).filter(function(x){return typeof x==='number'&&isFinite(x)});return v.length?v.reduce(function(x,y){return x+y},0)/v.length:0}
+  var BAND=[0,0],SLP=YW.sleepMin(S)/60;
+  function wNow(){var t=trend();return t.length?t[t.length-1].v:st.w[st.w.length-1].v}
+  function setBand(){BAND=YW.gainBand(wNow()).kg;return BAND}
+  function n2(v){return (Math.round(v*100)/100).toString()}
+  function bandTxt(){return 'من '+n2(BAND[0])+' إلى '+n2(BAND[1])+' كجم في الأسبوع'}
+  function slTxt(h){return h%1?Math.floor(h)+' ساعات ونص':h+' ساعات'}
+  function bedSd(a){var b=a.filter(function(o){return o.hrs!==null&&o.hrs!==undefined});if(b.length<3)return null;var m=avg(b,function(o){return o.bed});return Math.sqrt(avg(b,function(o){return (o.bed-m)*(o.bed-m)}))}
   function hasSl(a){return a.some(function(o){return o.hrs!==null&&o.hrs!==undefined})}
   function sum(a,f){return a.reduce(function(x,o){return x+f(o)},0)}
   var Y=addDays(T,-1),ui={tab:'sum',per:'week',fc:'w',hab:'score',note:'',open:{},edit:false,day:null,perr:'',merr:'',pics:{}};
@@ -326,7 +333,7 @@ var YW=window.Y;
     days.forEach(function(o){by[o.d]=o});for(var k=sat;k<=T;k=addDays(k,1))h+=by[k]?cell(by[k]):'<span class="cell none'+(k===T?' is':'')+'">'+(k===T?'اليوم':'')+'</span>';return h+'</div>'}
 
   function ctx(){var all=DAYS,c={all:all,P:perDays(),PP:prevDays(),y:all[all.length-1],yy:all[all.length-2],w7:range(addDays(T,-7),Y),p7:range(addDays(T,-14),addDays(T,-8)),w14:range(addDays(T,-14),Y)};
-    c.gD=c.P.filter(function(o){return !o.off});c.gP=c.PP.filter(function(o){return !o.off});c.lastW=st.w[st.w.length-1];c.r=wRate();
+    c.gD=c.P.filter(function(o){return !o.off});c.gP=c.PP.filter(function(o){return !o.off});c.lastW=st.w[st.w.length-1];c.r=wRate();setBand();
     c.a7=avg(c.w7,function(o){return o.s});c.b7=c.p7.length?avg(c.p7,function(o){return o.s}):c.a7;c.dS=Math.round(c.a7-c.b7);
     c.sat=addDays(T,-((dow(T)+1)%7));c.tw=range(c.sat,Y);c.lw=range(addDays(c.sat,-7),addDays(c.sat,-1));return c}
   // ---------- الذكاء: تنبيهات بدرجات، أنماط، تحذير مبكر، واقتراح بزرار
@@ -334,13 +341,13 @@ var YW=window.Y;
   function alerts(c){var all=c.all,w7=c.w7,w14=c.w14,lastW=c.lastW,r=c.r,dS=c.dS,al=[],add=function(l,t,x,fix){al.push({l:l,t:t,x:x,fix:fix})};
     var late=0;for(var i=all.length-1;i>=0&&!all[i].sleep;i--)late++;
     if(late>=3)add('w','النوم بيتأخر '+late+' أيام ورا بعض','كل يوم بتنام بعد 12. ده بيقلل ساعات نومك قبل الشغل.',['sleep-prep','قدّم تجهيز بكرة ربع ساعة']);
-    var ah=avg(w7,function(o){return o.hrs});if(hasSl(w7)&&ah<6.5)add('d','نومك أقل من 6 ساعات ونص','متوسط آخر 7 ليالي '+num(ah)+' ساعة. ده بيأثر على التمرين والتضخيم والتركيز.',['sleep-early','خلّي ميعاد النوم 11:30']);
+    var ah=avg(w7,function(o){return o.hrs});if(hasSl(w7)&&ah<SLP)add('d','نومك أقل من '+slTxt(SLP),'متوسط آخر 7 ليالي '+num(ah)+' ساعة. ده بيأثر على التمرين والتضخيم والتركيز.',['sleep-early','خلّي ميعاد النوم 11:30']);
     var m14=MN.map(function(_,k){return w14.filter(function(o){return !o.meal[k]}).length}),wm=m14.indexOf(Math.max.apply(null,m14));
     if(m14[wm]>=4)add('w',MN[wm]+' بيفوتك','فاتك '+m14[wm]+' من آخر '+w14.length+' يوم. التضخيم محتاج الأربع وجبات.',['meal-'+wm,'ضيف تنبيه '+MN[wm]]);
     var full=w7.filter(function(o){return o.meal.every(Boolean)}).length;if(w7.length>=5&&full<w7.length/2)add('w','أيام الأكل الكامل قليلة',full+' أيام بس من '+w7.length+' أكلت فيهم الأربع وجبات.');
     var since=diff(T,lastW.d);if(since>8)add('w','ما سجلتش وزن من '+since+' يوم','من غير وزن جديد التوقعات هتبقى قديمة.',['w-remind','ضيف تنبيه وزن الجمعة']);
-    if(r!==null&&r>.6)add('n','الوزن بيزيد أسرع من المطلوب',sign(r)+' كجم في الأسبوع. طبيعي في أول شهر مع الكرياتين. لو فضل كده بعد أسبوعين، قلّل شوية.');
-    if(r!==null&&r<.1)add('w','الوزن واقف','المعدل '+sign(r)+' كجم في الأسبوع، والمطلوب ربع إلى نص كيلو.',['meal-extra','ضيف كوباية لبن وساندوتش للسناك']);
+    if(r!==null&&r>BAND[1])add('n','الوزن بيزيد أسرع من المطلوب',sign(r)+' كجم في الأسبوع، والمعدل العلمي '+bandTxt()+'. طبيعي في أول شهر مع الكرياتين. لو فضل كده بعد أسبوعين، قلّل شوية.');
+    if(r!==null&&r<BAND[0])add('w',r<.1?'الوزن واقف':'الوزن بيزيد أبطأ من المطلوب','المعدل '+sign(r)+' كجم في الأسبوع، والمعدل العلمي '+bandTxt()+'.',['meal-extra','ضيف كوباية لبن وساندوتش للسناك']);
     var g7=w7.filter(function(o){return o.gym}),ga=avg(g7,function(o){return o.gmin});if(g7.length>=3&&ga>135)add('w','التمرين بيطول','متوسط آخر أسبوع '+hm(ga)+' ساعة، وكل ما بيطول الكورس بيتأثر.',['gym-10','فعّل تنبيه آخر 10 دقايق في الجيم']);
     var wd=all.filter(function(o){return !o.off}),gst=0,gmiss=0;for(var j=wd.length-1;j>=0&&wd[j].gym;j--)gst++;for(j=wd.length-1;j>=0&&!wd[j].gym;j--)gmiss++;
     if(gmiss>=2)add('w','فاتك الجيم '+gmiss+' مرات ورا بعض','ارجع بتمرين خفيف بكرة بدل ما تستنى يوم مثالي.');
@@ -357,15 +364,15 @@ var YW=window.Y;
     if(st.target&&tw.length&&tw.length<7){var left=7-tw.length,need=(st.target*7-sum(tw,function(o){return o.s}))/left,cur=avg(tw,function(o){return o.s});
       if(need>100)out.push({l:'d',t:'هدف الأسبوع مش هيتحقق',x:'حتى لو الأيام الباقية ('+left+') كلها 100، المتوسط هيبقى أقل من '+st.target+'.'});
       else if(need>cur+5)out.push({l:'w',t:'هدف الأسبوع في خطر',x:'متوسطك لحد دلوقتي '+Math.round(cur)+'. محتاج متوسط '+Math.ceil(need)+' في الـ'+left+' أيام الباقية عشان توصل '+st.target+'.'})}
-    if(st.goal&&r!==null){var rU=Math.max(-.5,Math.min(.5,r));if(rU>0&&st.goal>lastW.v){var dt=addDays(T,Math.ceil((st.goal-lastW.v)/rU*7));if(dt>END)out.push({l:'w',t:'هدف الوزن هيتأخر عن آخر الخطة',x:'بالمعدل ده توصل '+num(st.goal)+' كجم يوم '+nice(dt)+'، بعد نهاية الـ6 شهور ('+nice(END)+').'})}}
+    if(st.goal&&r!==null){var rU=Math.max(-BAND[1],Math.min(BAND[1],r));if(rU>0&&st.goal>lastW.v){var dt=addDays(T,Math.ceil((st.goal-lastW.v)/rU*7));if(dt>END)out.push({l:'w',t:'هدف الوزن هيتأخر عن آخر الخطة',x:'بالمعدل ده توصل '+num(st.goal)+' كجم يوم '+nice(dt)+'، بعد نهاية الـ6 شهور ('+nice(END)+').'})}}
     var b1=avg(c.w7,function(o){return o.bed}),b0=c.p7.length?avg(c.p7,function(o){return o.bed}):b1,dv=hasSl(c.w7)&&hasSl(c.p7)?Math.round(b1-b0):0;
     if(dv>=10)out.push({l:'w',t:'ميعاد نومك بيتأخر',x:'أتأخر '+dv+' دقيقة عن الأسبوع اللي قبله. لو كمل كده، خلال أسبوعين هتبقى بتنام بعد 12:30.',fix:['sleep-prep','قدّم تجهيز بكرة ربع ساعة']});
     return out}
   // أنماط: حاجتين بيحصلوا مع بعض في بياناتك
   function patterns(c){var a=c.all,out=[],grp=function(n1,n2){return Math.min(n1,n2)>=4?'':' (لسه بدري: الأيام قليلة)'};
     if(a.length<14)return null;
-    var s1=[],s2=[];for(var i=1;i<a.length;i++)if(a[i-1].hrs!==null)(a[i-1].hrs<6.5?s1:s2).push(a[i].s);
-    if(s1.length>=2&&s2.length>=2){var d1=Math.round(avg(s2,function(x){return x})-avg(s1,function(x){return x}));if(Math.abs(d1)>=4)out.push(['النوم والرقم اليومي','بعد ليلة نوم أقل من 6 ساعات ونص، رقمك اليومي بيبقى '+(d1>0?'أقل':'أعلى')+' بـ'+Math.abs(d1)+' نقطة في المتوسط.',s1.length+' يوم بعد نوم قليل، و'+s2.length+' بعد نوم كافي'+grp(s1.length,s2.length)])}
+    var s1=[],s2=[];for(var i=1;i<a.length;i++)if(a[i-1].hrs!==null)(a[i-1].hrs<SLP?s1:s2).push(a[i].s);
+    if(s1.length>=2&&s2.length>=2){var d1=Math.round(avg(s2,function(x){return x})-avg(s1,function(x){return x}));if(Math.abs(d1)>=4)out.push(['النوم والرقم اليومي','بعد ليلة نوم أقل من '+slTxt(SLP)+'، رقمك اليومي بيبقى '+(d1>0?'أقل':'أعلى')+' بـ'+Math.abs(d1)+' نقطة في المتوسط.',s1.length+' يوم بعد نوم قليل، و'+s2.length+' بعد نوم كافي'+grp(s1.length,s2.length)])}
     var wd=a.filter(function(o){return !o.off&&o.gym}),lg=wd.filter(function(o){return o.gmin>130}),sh=wd.filter(function(o){return o.gmin<=130});
     if(lg.length>=2&&sh.length>=2){var r1=Math.round(100*lg.filter(function(o){return !o.course}).length/lg.length),r2=Math.round(100*sh.filter(function(o){return !o.course}).length/sh.length);
       if(Math.abs(r1-r2)>=10)out.push(['مدة التمرين والكورس','لما التمرين بيعدّي ساعتين و10 دقايق، الكورس بيتفوّت في '+r1+'% من الأيام، مقابل '+r2+'% في التمارين الأقصر.',lg.length+' تمرين طويل، و'+sh.length+' أقصر'+grp(lg.length,sh.length)])}
@@ -435,26 +442,33 @@ var YW=window.Y;
   // ---------- تبويب التوقع
   function tabFc(c){var h='',lastW=c.lastW,r=c.r,w14=c.w14,w7=c.w7,p7=c.p7;
     var hz={w:[1,'بعد أسبوع',addDays(T,7)],m:[4.3,'بعد شهر',addDays(T,30)],e:[Math.max(0,diff(END,T)/7),'آخر الخطة',END]}[ui.fc],wk=hz[0];
-    var rU=r===null?0:Math.max(-.5,Math.min(.5,r)),clamp=r!==null&&Math.abs(r)>.5,vw=sum(w14,function(o){return o.vid})/2,gw=sum(w14,function(o){return o.gym?1:0})/2,m4=w14.filter(function(o){return o.meal.every(Boolean)}).length/2;
+    var rU=r===null?0:Math.max(-BAND[1],Math.min(BAND[1],r)),clamp=r!==null&&Math.abs(r)>BAND[1],vw=sum(w14,function(o){return o.vid})/2,gw=sum(w14,function(o){return o.gym?1:0})/2,m4=w14.filter(function(o){return o.meal.every(Boolean)}).length/2;
     var a7=avg(w7,function(o){return o.s}),b7=p7.length?avg(p7,function(o){return o.s}):a7,dS=Math.round(a7-b7);
     h+='<section class="card"><h2>هتكون فين</h2><div class="per" style="grid-template-columns:repeat(3,1fr)" role="group" aria-label="مدى التوقع">'+[['w','بعد أسبوع'],['m','بعد شهر'],['e','آخر الخطة']].map(function(o){return '<button type="button" data-act="fc" data-v="'+o[0]+'" aria-pressed="'+(ui.fc===o[0])+'">'+o[1]+'</button>'}).join('')+'</div>'
       +'<p class="hint">يوم '+nice(hz[2])+'، لو كملت بنفس معدل آخر أسبوعين.</p><div class="fc">'
-      +'<div><span>الوزن المتوقع<small>'+(r===null?'محتاج قراءتين وزن':'بمعدل '+sign(rU)+' كجم/أسبوع'+(clamp?' (معدلك '+sign(r)+'، واتحسب بحد أقصى نص كيلو)':''))+'</small></span><b>'+(r===null?'—':num(lastW.v+rU*wk)+' كجم')+'</b></div>'
-      +(st.goal?'<div><span>توصل هدف الوزن ('+num(st.goal)+')<small>'+(rU>0&&st.goal>lastW.v?'باقي '+num(st.goal-lastW.v)+' كجم':(st.goal<=lastW.v?'وصلت الهدف':'المعدل الحالي مش بيقرّبك من الهدف'))+'</small></span><b>'+(rU>0&&st.goal>lastW.v?nice(addDays(T,Math.ceil((st.goal-lastW.v)/rU*7))):(st.goal<=lastW.v?'✓':'—'))+'</b></div>':'<div><span>هدف الوزن<small>حدده في كارت الوزن تحت عشان يظهر تاريخ الوصول</small></span><b>—</b></div>')
+      +'<div><span>الوزن المتوقع<small>'+(r===null?'محتاج قراءتين وزن':'بمعدل '+sign(rU)+' كجم/أسبوع'+(clamp?' (معدلك '+sign(r)+'، واتحسب بحد أقصى '+n2(BAND[1])+' كجم)':''))+'</small></span><b>'+(r===null?'—':num(lastW.v+rU*wk)+' كجم')+'</b></div>'
+      +(st.goal?'<div><span>توصل هدف الوزن ('+num(st.goal)+')<small>'+(rU>0&&st.goal>lastW.v?'باقي '+num(st.goal-lastW.v)+' كجم'+(st.goal>wNow()?'. بمعدلك الحالي التاريخ ده، وبالمعدل العلمي ('+nice(goalEta(wNow()).da)+' – '+nice(goalEta(wNow()).db)+')':''):(st.goal<=lastW.v?'وصلت الهدف':'المعدل الحالي مش بيقرّبك من الهدف'))+'</small></span><b>'+(rU>0&&st.goal>lastW.v?nice(addDays(T,Math.ceil((st.goal-lastW.v)/rU*7))):(st.goal<=lastW.v?'✓':'—'))+'</b></div>':'<div><span>هدف الوزن<small>حدده في كارت الوزن تحت عشان يظهر تاريخ الوصول</small></span><b>—</b></div>')
       +'<div><span>فيديوهات هتخلصها<small>معدلك '+num(vw)+' في الأسبوع</small></span><b>'+Math.round(vw*wk)+'</b></div>'
       +'<div><span>تمارين جيم<small>معدلك '+num(gw)+' من 6 في الأسبوع</small></span><b>'+Math.round(gw*wk)+'</b></div>'
       +'<div><span>اتجاه الرقم اليومي<small>متوسط آخر 7 أيام '+Math.round(a7)+'، واللي قبلهم '+Math.round(b7)+'</small></span><b class="'+(dS>0?'up':(dS<0?'dn':'eq'))+'">'+(dS>0?'طالع ▲ '+dS:(dS<0?'نازل ▼ '+(-dS):'ثابت ='))+'</b></div></div>'
-      +(clamp?'<div class="msg">وزنك زاد بسرعة في أول 3 أسابيع، وجزء منه مياه من الكرياتين. عشان كده التوقع محسوب بنص كيلو في الأسبوع بدل معدلك الفعلي.</div>':'')+'</section>';
+      +(clamp?'<div class="msg">وزنك زاد بسرعة في أول 3 أسابيع، وجزء منه مياه من الكرياتين. عشان كده التوقع محسوب بـ'+n2(BAND[1])+' كجم في الأسبوع (أعلى المعدل العلمي) بدل معدلك الفعلي.</div>':'')+'</section>';
 
     h+='<section class="card"><h2>لو كملت كده، ولو ظبطت</h2><p class="hint">'+hz[1]+' ('+nice(hz[2])+')</p><div class="cmp"><div class="hd"><span></span><b>بمعدلك</b><b>بالتزام كامل</b></div>'
       +[['تمارين الجيم',Math.round(gw*wk),Math.round(6*wk)],['فيديوهات الكورسات',Math.round(vw*wk),Math.round(6*wk)],['أيام أكل 4 وجبات',Math.round(m4*wk),Math.round(7*wk)]].map(function(x){return '<div><span>'+x[0]+'</span><b>'+x[1]+'</b><b class="best">'+x[2]+'</b></div>'}).join('')
-      +'<div><span>زيادة الوزن (كجم)</span><b>'+(r===null?'—':sign(rU*wk))+'</b><b class="best">'+sign(.375*wk)+'</b></div></div>'
-      +'<p class="hint">الالتزام الكامل: 6 تمارين و6 حصص في الأسبوع، 4 وجبات كل يوم، وزيادة ربع إلى نص كيلو في الأسبوع.</p></section>';
+      +'<div><span>زيادة الوزن (كجم)</span><b>'+(r===null?'—':sign(rU*wk))+'</b><b class="best">'+sign((BAND[0]+BAND[1])/2*wk)+'</b></div></div>'
+      +'<p class="hint">الالتزام الكامل: 6 تمارين و6 حصص في الأسبوع، 4 وجبات كل يوم، وزيادة '+bandTxt()+'.</p></section>';
 
     return h}
 
   // ---------- تبويب التفاصيل: أقسام بتتفتح وتتقفل
-  function secW(c){var h='',lastW=c.lastW;
+  function goalEta(w){var a=YW.weeksTo(w,st.goal,.5),b=YW.weeksTo(w,st.goal,.25);return{a:Math.ceil(a),b:Math.ceil(b),da:addDays(T,Math.ceil(a*7)),db:addDays(T,Math.ceil(b*7))}}
+  function secW(c){var h='',lastW=c.lastW,r=c.r,tw=wNow(),inb=r===null?null:(r<BAND[0]?'dn':(r>BAND[1]?'warn':'up')),wk=Math.max(0,diff(END,T)/7);
+    h+='<div class="tiles"><div class="tile"><small>وزنك الفعلي (بعد التنعيم)</small><b>'+num(tw)+' كجم</b><span class="dl eq">آخر قراءة '+num(lastW.v)+'</span></div>'
+      +'<div class="tile"><small>معدل الزيادة (آخر 4 أسابيع)</small><b>'+(r===null?'—':'<bdi dir="ltr">'+(r>0?'+':'')+n2(r)+'</bdi> كجم')+'</b><span class="dl '+(inb==='up'?'up':(inb===null?'eq':'dn'))+'">'+(r===null?'محتاج قراءتين':(inb==='up'?'في المعدل العلمي':(inb==='dn'?'أبطأ من العلمي':'أسرع من العلمي')))+'</span></div></div>'
+      +'<p class="hint">المعدل العلمي لزيادة العضل بأقل دهون: 0.25% إلى 0.5% من وزنك في الأسبوع، يعني '+bandTxt()+'. الوزن بيتذبذب يوم بيوم بالمياه والأكل، عشان كده الحكم على الخط مش على القراءة.</p>';
+    if(st.goal&&st.goal>tw){var e=goalEta(tw);h+='<div class="msg">بالمعدل العلمي هتوصل '+num(st.goal)+' كجم بين '+nice(e.da)+' و'+nice(e.db)+' (من '+e.a+' إلى '+e.b+' أسبوع).'
+      +(e.da>END?' ده بعد نهاية الخطة ('+nice(END)+')، يعني الهدف أكبر من مدة الخطة.':(e.db>END?' لو مشيت على أبطأ المعدل هتعدّي نهاية الخطة ('+nice(END)+').':' ده قبل نهاية الخطة ('+nice(END)+').'))+'</div>'}
+    else if(!st.goal&&wk>0)h+='<p class="hint">لحد نهاية الخطة ('+nice(END)+') المعدل العلمي يوصلك من '+num(tw*Math.pow(1.0025,wk))+' إلى '+num(tw*Math.pow(1.005,wk))+' كجم. حط هدف وأنا أقولك هتوصله إمتى.</p>';
     var gp=st.goal&&st.goal>st.w[0].v?Math.max(0,Math.min(100,100*(lastW.v-st.w[0].v)/(st.goal-st.w[0].v))):0;
     h+=chart()+'<div class="lgd"><span><i></i>خط الاتجاه</span><span><i class="d"></i>القراءات</span>'+(st.goal?'<span><i class="g"></i>الهدف</span>':'')+'</div>'
       +(st.goal?'<div class="row"><span class="hint">من '+num(st.w[0].v)+' إلى '+num(st.goal)+' كجم</span><span class="pct">'+Math.round(gp)+'%</span></div><div class="bar"><i style="width:'+gp+'%"></i></div>':'')
@@ -486,9 +500,13 @@ var YW=window.Y;
 
     return h}
   function secSleep(c){if(!hasSl(c.P))return '<p class="hint">مفيش ميعاد نوم متسجل لسه. علّم على مهمة النوم من شاشة اليوم وقت ما تنام فعلًا.</p>';var P=c.P,w7=c.w7,ab=avg(P,function(o){return o.bed}),ah=avg(P,function(o){return o.hrs}),ok=P.filter(function(o){return o.sleep}).length,bt=function(m){m=Math.round(m)%1440;var hh=Math.floor(m/60);return (hh%12||12)+':'+pad(m%60)+' '+(hh<12?'ص':'م')};
-    return '<div class="tiles"><div class="tile"><small>متوسط ميعاد النوم</small><b>'+bt(ab)+'</b></div><div class="tile"><small>متوسط ساعات النوم</small><b>'+num(ah)+' س</b></div></div>'
-      +'<p class="hint">نمت قبل 12 في '+ok+' من '+P.length+' يوم.</p>'+(ah<6.5?'<div class="msg warn">متوسط نومك أقل من 6 ساعات ونص، وده بيأثر على التمرين والتضخيم.</div>':'')
-      +'<h2 style="font-size:14px">ساعات النوم آخر 7 ليالي</h2><div class="mini">'+w7.map(function(o){return '<div class="'+(o.hrs!==null&&o.hrs<6.5?'lo':'')+'"><b>'+(o.hrs===null?'—':num(o.hrs))+'</b><i style="height:'+Math.min(100,100*(o.hrs||0)/9)+'%"></i>'+DN[dow(o.d)]+'</div>'}).join('')+'</div><p class="hint">البرتقالي: أقل من 6 ساعات ونص. الميعاد بييجي من علامة "نمت" في شاشة اليوم.</p>'}
+    var sl=P.filter(function(o){return o.hrs!==null&&o.hrs!==undefined}),hit=sl.filter(function(o){return o.hrs>=SLP}).length,sd=bedSd(P);
+    return '<div class="tiles"><div class="tile"><small>متوسط ميعاد النوم</small><b>'+bt(ab)+'</b></div><div class="tile"><small>متوسط ساعات النوم</small><b>'+num(ah)+' س</b></div>'
+      +'<div class="tile"><small>وصلت هدف النوم</small><b>'+hit+' من '+sl.length+'</b><span class="dl eq">هدفك '+slTxt(SLP)+'</span></div>'
+      +'<div class="tile"><small>انتظام ميعاد النوم</small><b>'+(sd===null?'—':'± '+Math.round(sd)+' د')+'</b><span class="dl '+(sd===null?'eq':(sd<=30?'up':(sd<=60?'eq':'dn')))+'">'+(sd===null?'محتاج 3 ليالي':(sd<=30?'منتظم':(sd<=60?'متذبذب شوية':'مش منتظم')))+'</span></div></div>'
+      +'<p class="hint">نمت قبل 12 في '+ok+' من '+P.length+' يوم. الانتظام: ميعاد نومك بيبعد في المتوسط كام دقيقة عن ميعادك المعتاد، وأقل من نص ساعة كويس.</p>'
+      +(ah<SLP?'<div class="msg warn">متوسط نومك أقل من هدفك ('+slTxt(SLP)+')، وده بيأثر على التمرين والتضخيم.</div>':'')
+      +'<h2 style="font-size:14px">ساعات النوم آخر 7 ليالي</h2><div class="mini">'+w7.map(function(o){return '<div class="'+(o.hrs!==null&&o.hrs<SLP?'lo':'')+'"><b>'+(o.hrs===null?'—':num(o.hrs))+'</b><i style="height:'+Math.min(100,100*(o.hrs||0)/9)+'%"></i>'+DN[dow(o.d)]+'</div>'}).join('')+'</div><p class="hint">البرتقالي: أقل من هدفك ('+slTxt(SLP)+'). الميعاد بييجي من علامة "نمت" في شاشة اليوم.</p>'}
   function secMeas(){var m=st.meas,h='<form data-form="meas" style="display:flex;flex-direction:column;gap:10px"><div class="tiles"><label class="f" for="m-arm">الدراع (سم)<input class="field" type="number" inputmode="decimal" step="0.5" min="10" max="80" id="m-arm"></label><label class="f" for="m-chest">الصدر (سم)<input class="field" type="number" inputmode="decimal" step="0.5" min="50" max="200" id="m-chest"></label></div><button type="submit" class="btn primary">سجّل مقاسات النهارده</button></form>'
       +(ui.merr?'<div class="msg warn" role="alert">'+ui.merr+'</div>':'');
     h+=m.length?'<ul class="log">'+m.slice().reverse().map(function(x){var i=m.indexOf(x),f=m[0],df=function(k){return i>0?' ('+sign(x[k]-f[k])+')':''};return '<li><span>'+nice(x.d)+'</span><b style="font-size:14px">دراع '+num(x.arm)+df('arm')+' · صدر '+num(x.chest)+df('chest')+'</b><button type="button" class="x" data-act="mdel" data-d="'+x.d+'" aria-label="احذف مقاسات '+nice(x.d)+'">×</button></li>'}).join('')+'</ul>':'<p class="hint">لسه مفيش مقاسات. سجّل أول كل شهر.</p>';

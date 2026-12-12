@@ -41,7 +41,7 @@
       B('تجهيز الأسبوع',840,900,5,{tasks:[tk('شراء الأساسيات'),tk('طبخ في علب'),tk('غسيل هدوم الجيم')]}),
       B('الراحة',900,1350,6,{rest:true}),
       B('تجهيز بكرة والنوم',1350,1440,3,{tasks:[tk('تجهيز بكرة','prep'),tk('نوم قبل 12','sleep')]})]},
-    policy:{gap:15,sleep:390,gymmax:150},
+    policy:{gap:15,sleep:420,gymmax:150},
     meals:[],
     marks:[{k:'meal',n:'الأكل',p:30,on:true},{k:'gym',n:'الجيم',p:25,on:true},{k:'course',n:'الكورس',p:20,on:true},{k:'sleep',n:'النوم',p:15,on:true},{k:'prep',n:'تجهيز بكرة',p:5,on:true},{k:'cre',n:'الكرياتين',p:5,on:true}],
     notif:{all:true,types:{meal:true,cre:true,gym:true,course:true,prep:true,sleep:true,weight:true},lead:5,sound:'def',snooze:10,q:{on:false,s:0,e:360}},
@@ -170,6 +170,12 @@
   function weight(){var w=weights();return w[w.length-1].v}
 
   // ---- النسخ الاحتياطي: كل مفاتيح يومي
+  // النوم: 7 ساعات حد أدنى (Watson 2015)، الإعداد بيزوّد بس. القيمة المتخزنة ما بتتغيرش، بتتقري بالحد الأدنى
+  var SLEEPMIN=420;function sleepMin(st){st=st||settings();return Math.max(SLEEPMIN,+(st.policy&&st.policy.sleep)||0)}
+  // زيادة الوزن العلمية: 0.25% إلى 0.5% من وزن الجسم في الأسبوع (Iraki 2019)
+  var GAIN=[.25,.5];function gainBand(w){w=+w||0;return{p:GAIN.slice(),kg:[w*GAIN[0]/100,w*GAIN[1]/100]}}
+  // أسابيع الوصول لهدف بمعدل نسبة ثابتة من الوزن (الزيادة بتكبر مع الوزن)
+  function weeksTo(w,goal,pct){w=+w;goal=+goal;if(!(w>0)||!(goal>w)||!(pct>0))return 0;return Math.log(goal/w)/Math.log(1+pct/100)}
   function exportAll(){var data={};try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yawmi')===0&&k!=='yawmi-bk')data[k]=localStorage.getItem(k)}}catch(e){}return{yawmiBackup:1,at:new Date().toISOString(),data:data}}
   function validBackup(o){return !!(o&&o.yawmiBackup===1&&o.data&&typeof o.data==='object'&&typeof o.data[K.set]==='string')}
   function wipe(){var ks=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yawmi')===0)ks.push(k)}ks.forEach(function(k){localStorage.removeItem(k)})}catch(e){}changed('all')}
@@ -198,5 +204,5 @@
 
   window.Y={dmy:dmy,enhanceDates:enhanceDates,confirm:confirmBox,K:K,COL:COL,uid:uid,clone:clone,load:load,store:store,key:key,toDate:toDate,addDays:addDays,fmt:fmt,B:B,tk:tk,defaults:defaults,settings:settings,foodDefaults:foodDefaults,food:food,
     clock:clock,natural:natural,typeOf:typeOf,setType:setType,blocks:blocks,gymBlock:gymBlock,mealBlocks:mealBlocks,studySlot:studySlot,day:day,saveDay:saveDay,dayKeys:dayKeys,hasData:hasData,snap:snap,planOf:planOf,closeStale:closeStale,dayEndAt:dayEndAt,mealsOf:mealsOf,supsOf:supsOf,
-    lib:lib,libToday:libToday,mealLabel:mealLabel,dayItems:dayItems,isDone:isDone,setDone:setDone,record:record,weight:weight,weights:weights,exportAll:exportAll,validBackup:validBackup,importAll:importAll,wipe:wipe,applyLook:applyLook,changed:changed};
+    lib:lib,libToday:libToday,mealLabel:mealLabel,dayItems:dayItems,isDone:isDone,setDone:setDone,record:record,weight:weight,weights:weights,sleepMin:sleepMin,gainBand:gainBand,weeksTo:weeksTo,exportAll:exportAll,validBackup:validBackup,importAll:importAll,wipe:wipe,applyLook:applyLook,changed:changed};
 })();

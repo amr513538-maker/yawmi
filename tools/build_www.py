@@ -47,7 +47,7 @@ p.rep("  function tabWeek(){var n=Object.keys(st.day.ate).filter(function(k){ret
   function review(){var ks=logged().slice(-14);if(ks.length<14)return null;var w=Y.weights().filter(function(x){return x.d>=Y.addDays(TODAY,-28)});if(w.length<2)return{need:'w'};
     var d0=Y.toDate(w[0].d).getTime(),xs=w.map(function(x){return (Y.toDate(x.d).getTime()-d0)/6048e5}),mx=xs.reduce(function(a,b){return a+b},0)/xs.length,my=w.reduce(function(a,b){return a+b.v},0)/w.length,a=0,b=0;
     xs.forEach(function(x,i){a+=(x-mx)*(w[i].v-my);b+=(x-mx)*(x-mx)});if(!b)return{need:'w'};
-    var r=a/b,band={low:[.15,.35],mid:[.25,.5],high:[.4,.6]}[S.me.rate||'mid'],k=Math.round(ks.reduce(function(s,q){return s+eatenOf(q).k},0)/ks.length);
+    var r=a/b,band=Y.gainBand(w[w.length-1].v).kg.map(function(v){return Math.round(v*100)/100}),k=Math.round(ks.reduce(function(s,q){return s+eatenOf(q).k},0)/ks.length);
     return{r:r,k:k,d:r<band[0]?250:(r>band[1]?-200:0),band:band}}
   function tabWeek(){var n=logged().length,h='',rv=review();""")
 p.rep("<div class=\"kv\"><span>أيام مسجّلة</span><b>'+n+' من 14</b></div><div class=\"bar\"><i style=\"width:'+Math.round(n/14*100)+'%\"></i></div><p class=\"hint\">لسه بجمع بيانات. مش هحكم قبل ما تكمل.</p></section>';",
@@ -147,6 +147,11 @@ p.rep("'المواعيد والبلوكات والوجبات والتنبيها�
       "'الأيام والبلوكات والعلامات والتنبيهات وباقي الإعدادات هترجع زي أول مرة. علاماتك اليومية، والوزن، والأكل، والكورسات، وبياناتي، والرقم السري، والأيام الاستثنائية مش هيتغيروا.',function(){var lk=st.look,old=st;st=clone(DEF);st.look=lk;st.font=old.font;st.me=old.me;st.exc=old.exc;st.lock=old.lock;['work','off'].forEach(function(t){(st.sched[t]||[]).forEach(function(b){var ob=(old.sched[t]||[]).filter(function(x){return x.n===b.n})[0];if(!ob)return;b.id=ob.id;b.tasks.forEach(function(x){var ot=(ob.tasks||[]).filter(function(q){return q.t===x.t})[0];if(ot)x.id=ot.id})})});")
 p.rep("'+tot+' / 100</b>","'+tot+' من 100</b>")
 p.rep("el.textContent=tt+' / 100';","el.textContent=tt+' من 100';")
+# النوم 7 ساعات حد أدنى، وزيادة الوزن بالمعدل العلمي (مش اختيار)
+p.rep("if(sl<st.policy.sleep)warn.push('النوم '+dur(sl)+' ساعة، أقل من '+dur(st.policy.sleep));","if(sl<Y.sleepMin(st))warn.push('النوم '+dur(sl)+' ساعة، أقل من '+dur(Y.sleepMin(st)));")
+p.rep("sel('أقل مدة نوم','pol-sleep',st.policy.sleep,[[360,'6 ساعات'],[390,'6 ونص'],[420,'7 ساعات']])","sel('أقل مدة نوم','pol-sleep',Y.sleepMin(st),[[420,'7 ساعات'],[450,'7 ونص'],[480,'8 ساعات']])")
+p.rep("+gsel('في الأسبوع','me.rate',[['low','ربع كيلو'],['mid','ربع إلى نص كيلو'],['high','نص كيلو']])+'<p class=\"hint\">لوحة المتابعة بتقارن معدلك بيه وبتحذرك لو أسرع أو أبطأ.</p></section>'}",
+      "+(function(){var W=Y.weight(),g=Y.gainBand(W).kg,f=function(v){return (Math.round(v*100)/100).toString()};return '<p>من 0.25% إلى 0.5% من وزنك في الأسبوع. على وزنك الحالي ('+f(W)+' كجم) يعني من '+f(g[0])+' إلى '+f(g[1])+' كجم في الأسبوع.</p>'})()+'<p class=\"hint\">ده المعدل العلمي لزيادة العضل بأقل دهون (Iraki وزملاؤه 2019)، وبيكبر مع وزنك. لوحة المتابعة ومراجعة الأكل بيقارنوا معدلك بيه.</p></section>'}")
 shell('settings',p.js,'الإعدادات')
 print('built today, food, settings')
 
@@ -270,6 +275,51 @@ p.rep("if(sv&&Array.isArray(sv.w)&&sv.w.length)st=sv}catch(e){}","if(sv&&typeof 
 p.rep("st.notes=st.notes||{};st.meas=st.meas||[];st.hide=st.hide||[];","st.notes=st.notes&&typeof st.notes==='object'&&!Array.isArray(st.notes)?st.notes:{};st.meas=Array.isArray(st.meas)?st.meas:[];st.hide=Array.isArray(st.hide)?st.hide:[];")
 # مسح نص الملاحظة وحفظها فاضية بيسأل قبل الحذف
 p.rep("if(k==='note'){v=$('in-note').value.trim();if(v)st.notes[ui.day]=v;else delete st.notes[ui.day];save()}","if(k==='note'){v=$('in-note').value.trim();if(v)st.notes[ui.day]=v;else if(st.notes[ui.day]){var dd=ui.day;confirmDel('حذف الملاحظة؟','الخانة فاضية، فملاحظة يوم '+nice(dd)+' هتتحذف.',function(){delete st.notes[dd];save()});return}save()}")
+# الوزن: المعدل العلمي (0.25%–0.5% من الوزن في الأسبوع) من مكان واحد، والنوم: هدف من الإعدادات بحد أدنى 7 ساعات
+p.rep("function hasSl(a){",
+"""var BAND=[0,0],SLP=Y.sleepMin(S)/60;
+  function wNow(){var t=trend();return t.length?t[t.length-1].v:st.w[st.w.length-1].v}
+  function setBand(){BAND=Y.gainBand(wNow()).kg;return BAND}
+  function n2(v){return (Math.round(v*100)/100).toString()}
+  function bandTxt(){return 'من '+n2(BAND[0])+' إلى '+n2(BAND[1])+' كجم في الأسبوع'}
+  function slTxt(h){return h%1?Math.floor(h)+' ساعات ونص':h+' ساعات'}
+  function bedSd(a){var b=a.filter(function(o){return o.hrs!==null&&o.hrs!==undefined});if(b.length<3)return null;var m=avg(b,function(o){return o.bed});return Math.sqrt(avg(b,function(o){return (o.bed-m)*(o.bed-m)}))}
+  function hasSl(a){""")
+p.rep("c.lastW=st.w[st.w.length-1];c.r=wRate();","c.lastW=st.w[st.w.length-1];c.r=wRate();setBand();")
+p.rep("if(r!==null&&r>.6)add('n','الوزن بيزيد أسرع من المطلوب',sign(r)+' كجم في الأسبوع. طبيعي في أول شهر مع الكرياتين. لو فضل كده بعد أسبوعين، قلّل شوية.');",
+    "if(r!==null&&r>BAND[1])add('n','الوزن بيزيد أسرع من المطلوب',sign(r)+' كجم في الأسبوع، والمعدل العلمي '+bandTxt()+'. طبيعي في أول شهر مع الكرياتين. لو فضل كده بعد أسبوعين، قلّل شوية.');")
+p.rep("if(r!==null&&r<.1)add('w','الوزن واقف','المعدل '+sign(r)+' كجم في الأسبوع، والمطلوب ربع إلى نص كيلو.',",
+    "if(r!==null&&r<BAND[0])add('w',r<.1?'الوزن واقف':'الوزن بيزيد أبطأ من المطلوب','المعدل '+sign(r)+' كجم في الأسبوع، والمعدل العلمي '+bandTxt()+'.',")
+p.rep("if(hasSl(w7)&&ah<6.5)add('d','نومك أقل من 6 ساعات ونص',","if(hasSl(w7)&&ah<SLP)add('d','نومك أقل من '+slTxt(SLP),")
+p.rep("(a[i-1].hrs<6.5?s1:s2)","(a[i-1].hrs<SLP?s1:s2)")
+p.rep("'بعد ليلة نوم أقل من 6 ساعات ونص، رقمك","'بعد ليلة نوم أقل من '+slTxt(SLP)+'، رقمك")
+p.rep("""    return '<div class="tiles"><div class="tile"><small>متوسط ميعاد النوم</small><b>'+bt(ab)+'</b></div><div class="tile"><small>متوسط ساعات النوم</small><b>'+num(ah)+' س</b></div></div>'
+      +'<p class="hint">نمت قبل 12 في '+ok+' من '+P.length+' يوم.</p>'+(ah<6.5?'<div class="msg warn">متوسط نومك أقل من 6 ساعات ونص، وده بيأثر على التمرين والتضخيم.</div>':'')""",
+"""    var sl=P.filter(function(o){return o.hrs!==null&&o.hrs!==undefined}),hit=sl.filter(function(o){return o.hrs>=SLP}).length,sd=bedSd(P);
+    return '<div class="tiles"><div class="tile"><small>متوسط ميعاد النوم</small><b>'+bt(ab)+'</b></div><div class="tile"><small>متوسط ساعات النوم</small><b>'+num(ah)+' س</b></div>'
+      +'<div class="tile"><small>وصلت هدف النوم</small><b>'+hit+' من '+sl.length+'</b><span class="dl eq">هدفك '+slTxt(SLP)+'</span></div>'
+      +'<div class="tile"><small>انتظام ميعاد النوم</small><b>'+(sd===null?'—':'± '+Math.round(sd)+' د')+'</b><span class="dl '+(sd===null?'eq':(sd<=30?'up':(sd<=60?'eq':'dn')))+'">'+(sd===null?'محتاج 3 ليالي':(sd<=30?'منتظم':(sd<=60?'متذبذب شوية':'مش منتظم')))+'</span></div></div>'
+      +'<p class="hint">نمت قبل 12 في '+ok+' من '+P.length+' يوم. الانتظام: ميعاد نومك بيبعد في المتوسط كام دقيقة عن ميعادك المعتاد، وأقل من نص ساعة كويس.</p>'
+      +(ah<SLP?'<div class="msg warn">متوسط نومك أقل من هدفك ('+slTxt(SLP)+')، وده بيأثر على التمرين والتضخيم.</div>':'')""")
+p.rep("(o.hrs!==null&&o.hrs<6.5?'lo':'')","(o.hrs!==null&&o.hrs<SLP?'lo':'')")
+p.rep("<p class=\"hint\">البرتقالي: أقل من 6 ساعات ونص.","<p class=\"hint\">البرتقالي: أقل من هدفك ('+slTxt(SLP)+').")
+p.rep("""  function secW(c){var h='',lastW=c.lastW;""",
+"""  function goalEta(w){var a=Y.weeksTo(w,st.goal,.5),b=Y.weeksTo(w,st.goal,.25);return{a:Math.ceil(a),b:Math.ceil(b),da:addDays(T,Math.ceil(a*7)),db:addDays(T,Math.ceil(b*7))}}
+  function secW(c){var h='',lastW=c.lastW,r=c.r,tw=wNow(),inb=r===null?null:(r<BAND[0]?'dn':(r>BAND[1]?'warn':'up')),wk=Math.max(0,diff(END,T)/7);
+    h+='<div class="tiles"><div class="tile"><small>وزنك الفعلي (بعد التنعيم)</small><b>'+num(tw)+' كجم</b><span class="dl eq">آخر قراءة '+num(lastW.v)+'</span></div>'
+      +'<div class="tile"><small>معدل الزيادة (آخر 4 أسابيع)</small><b>'+(r===null?'—':'<bdi dir="ltr">'+(r>0?'+':'')+n2(r)+'</bdi> كجم')+'</b><span class="dl '+(inb==='up'?'up':(inb===null?'eq':'dn'))+'">'+(r===null?'محتاج قراءتين':(inb==='up'?'في المعدل العلمي':(inb==='dn'?'أبطأ من العلمي':'أسرع من العلمي')))+'</span></div></div>'
+      +'<p class="hint">المعدل العلمي لزيادة العضل بأقل دهون: 0.25% إلى 0.5% من وزنك في الأسبوع، يعني '+bandTxt()+'. الوزن بيتذبذب يوم بيوم بالمياه والأكل، عشان كده الحكم على الخط مش على القراءة.</p>';
+    if(st.goal&&st.goal>tw){var e=goalEta(tw);h+='<div class="msg">بالمعدل العلمي هتوصل '+num(st.goal)+' كجم بين '+nice(e.da)+' و'+nice(e.db)+' (من '+e.a+' إلى '+e.b+' أسبوع).'
+      +(e.da>END?' ده بعد نهاية الخطة ('+nice(END)+')، يعني الهدف أكبر من مدة الخطة.':(e.db>END?' لو مشيت على أبطأ المعدل هتعدّي نهاية الخطة ('+nice(END)+').':' ده قبل نهاية الخطة ('+nice(END)+').'))+'</div>'}
+    else if(!st.goal&&wk>0)h+='<p class="hint">لحد نهاية الخطة ('+nice(END)+') المعدل العلمي يوصلك من '+num(tw*Math.pow(1.0025,wk))+' إلى '+num(tw*Math.pow(1.005,wk))+' كجم. حط هدف وأنا أقولك هتوصله إمتى.</p>';""")
+p.rep("var rU=r===null?0:Math.max(-.5,Math.min(.5,r)),clamp=r!==null&&Math.abs(r)>.5,","var rU=r===null?0:Math.max(-BAND[1],Math.min(BAND[1],r)),clamp=r!==null&&Math.abs(r)>BAND[1],")
+p.rep("'، واتحسب بحد أقصى نص كيلو)'","'، واتحسب بحد أقصى '+n2(BAND[1])+' كجم)'")
+p.rep("عشان كده التوقع محسوب بنص كيلو في الأسبوع بدل معدلك الفعلي.","عشان كده التوقع محسوب بـ'+n2(BAND[1])+' كجم في الأسبوع (أعلى المعدل العلمي) بدل معدلك الفعلي.")
+p.rep("sign(.375*wk)","sign((BAND[0]+BAND[1])/2*wk)")
+p.rep("وزيادة ربع إلى نص كيلو في الأسبوع.</p></section>'","وزيادة '+bandTxt()+'.</p></section>'")
+p.rep("if(st.goal&&r!==null){var rU=Math.max(-.5,Math.min(.5,r));","if(st.goal&&r!==null){var rU=Math.max(-BAND[1],Math.min(BAND[1],r));")
+p.rep("+(st.goal?'<div><span>توصل هدف الوزن ('+num(st.goal)+')<small>'+(rU>0&&st.goal>lastW.v?'باقي '+num(st.goal-lastW.v)+' كجم'",
+      "+(st.goal?'<div><span>توصل هدف الوزن ('+num(st.goal)+')<small>'+(rU>0&&st.goal>lastW.v?'باقي '+num(st.goal-lastW.v)+' كجم'+(st.goal>wNow()?'. بمعدلك الحالي التاريخ ده، وبالمعدل العلمي ('+nice(goalEta(wNow()).da)+' – '+nice(goalEta(wNow()).db)+')':'')")
 assert not re.search(r'\bY\.',mockjs('progress'))
 p.js=re.sub(r'\bY\.','YW.',p.js)
 left=[m.group(0) for m in re.finditer(r"[^'<>]{0,60}(نموذج|في التطبيق|للعرض|مثال|pdf|PDF)[^'<>]{0,60}",p.js)]
