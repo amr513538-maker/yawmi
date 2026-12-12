@@ -200,6 +200,8 @@ p.rep("(c.status==='paused'?'كمّل':'إيقاف مؤقت')","(c.status==='pau
 p.rep("    else if(a==='pause'){\n","    else if(a==='pause'&&c.status==='active'&&db.timer&&db.timer.id===c.id&&elapsed()>0&&!t.dataset.ok){confirmDel('توقف الكورس؟','المؤقت شغال على «'+esc(c.name)+'»، ووقته ('+hms(elapsed())+') هيضيع لو ما سجلتش الحصة الأول.',function(){t.dataset.ok='1';t.click()},'وقّف');return}\n    else if(a==='pause'){\n")
 p.rep("+wl.length+' / '+goal+' حصة</b>","+wl.length+' من '+goal+' حصة</b>")
 p.rep("+dn+' / '+sc.count+'</span>","+dn+' من '+sc.count+'</span>")
+# المراجعة المتباعدة: الفاصل حسب الصندوق الحالي قبل الترقية (1، 2، 4، 7، 14 يوم) — Cepeda 2006
+p.rep("w.box=Math.min(5,w.box+1);w.due=addDays(T,IV[w.box]);","w.due=addDays(T,IV[Math.min(5,Math.max(1,w.box))]);w.box=Math.min(5,w.box+1);")
 shell('courses',p.js,'الكورسات')
 
 # ---------- المتابعة

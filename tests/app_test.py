@@ -416,6 +416,19 @@ async def t_fixes(b):
     f=await go(pg,'prefs'); await f.locator('[data-p=notif]').click(); ok('fixes: صفحة التنبيهات بإعدادات ناقصة',await f.locator('#phone').inner_text()!='')
     ok('fixes: مفيش أخطاء مع البيانات التالفة',len(errs)==e0,errs[e0:e0+3]); del errs[e0:]
     await ctx.close()
+    # 10) مراجعة الكلمات: الفواصل 1، 2، 4، 7، 14 يوم حسب المستوى الحالي
+    words=[{'w':'a','m':'أ','box':1,'due':'2026-12-12'},{'w':'b','m':'ب','box':4,'due':'2026-12-12'},{'w':'c','m':'ج','box':5,'due':'2026-12-12'},{'w':'d','m':'د','box':3,'due':'2026-12-12'}]
+    seed={'yawmi4-lib':json.dumps({'courses':[{'id':'en','name':'إنجليزي','lang':True,'words':words,'secs':[{'name':'أ','count':10}],'total':10,'done':0,'days':[6,1,3],'per':1,'target':'','start':'2026-12-01','status':'active'}],'log':[]})}
+    ctx,pg=await newctx(b,seed=seed); f=await go(pg,'courses')
+    await f.locator('[data-act=copen][data-id=en]').first.click(); await f.locator('[data-act=ropen]').click()
+    for a in ['ryes','ryes','ryes','rno']:
+        await f.locator('[data-act=rshow]').click(); await f.locator(f'[data-act={a}]').click()
+    db=await ls(pg,'yawmi4-lib'); got={w['w']:(w['box'],w['due']) for w in db['courses'][0]['words']}
+    ok('fixes: كلمة جديدة صح → بكرة',got['a']==(2,'2026-12-13'),got)
+    ok('fixes: مستوى 4 صح → بعد أسبوع',got['b']==(5,'2026-12-19'),got)
+    ok('fixes: مستوى 5 صح → بعد أسبوعين',got['c']==(5,'2026-12-26'),got)
+    ok('fixes: غلط → يرجع مستوى 1 وبكرة',got['d']==(1,'2026-12-13'),got)
+    await ctx.close()
 
 async def t_plan(b):
     ctx,pg=await newctx(b)

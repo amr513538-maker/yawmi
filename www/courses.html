@@ -565,7 +565,7 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
       ui.note=c.done>=c.total?'خلصت آخر فيديو في الكورس. دوس "خلصت الكورس" تحت عشان يتسجل.':'اتسجلت الحصة: '+got.length+' فيديو.';top=true}
     else if(a==='ropen'){var due=[];c.words.forEach(function(w,k){if(w.due<=T)due.push(k)});ui.rev={q:due,i:0,show:false,ok:0,no:0};top=true}
     else if(a==='rshow'){ui.rev.show=true}
-    else if(a==='ryes'||a==='rno'){var r=ui.rev,w=c.words[r.q[r.i]];if(a==='ryes'){w.box=Math.min(5,w.box+1);w.due=addDays(T,IV[w.box]);r.ok++}else{w.box=1;w.due=addDays(T,1);r.no++}r.i++;r.show=false;save()}
+    else if(a==='ryes'||a==='rno'){var r=ui.rev,w=c.words[r.q[r.i]];if(a==='ryes'){w.due=addDays(T,IV[Math.min(5,Math.max(1,w.box))]);w.box=Math.min(5,w.box+1);r.ok++}else{w.box=1;w.due=addDays(T,1);r.no++}r.i++;r.show=false;save()}
     else if(a==='rend'){ui.rev=null;top=true}
     else if(a==='fopen'){ui.fin={learned:c.learned||'',cert:!!c.cert};top=true}
     else if(a==='fcancel'){ui.fin=null}
