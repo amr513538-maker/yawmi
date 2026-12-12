@@ -45,7 +45,7 @@
     meals:[],
     marks:[{k:'meal',n:'الأكل',p:30,on:true},{k:'gym',n:'الجيم',p:25,on:true},{k:'course',n:'الكورس',p:20,on:true},{k:'sleep',n:'النوم',p:15,on:true},{k:'prep',n:'تجهيز بكرة',p:5,on:true},{k:'cre',n:'الكرياتين',p:5,on:true}],
     notif:{all:true,types:{meal:true,cre:true,gym:true,course:true,prep:true,sleep:true,weight:true},lead:5,sound:'def',snooze:10,q:{on:false,s:0,e:360}},
-    fixes:[],
+    fixes:[],prepList:[{id:'p1',t:'هدوم الشغل'}],
     me:{name:'',height:180,goal:'',start:'2026-11-21',end:'2027-05-21',rate:'mid'},look:'1',font:'m',
     dayEnd:180,exc:[],timer:{warn:10,ask:240,prompt:true},
     shop:[],
@@ -62,6 +62,7 @@
       ok.forEach(function(b){if(!b.id){b.id=uid();dirty=true}if(!Array.isArray(b.tasks)){b.tasks=[];dirty=true}
         var tk2=b.tasks.filter(isObj);if(tk2.length!==b.tasks.length){b.tasks=tk2;dirty=true}tk2.forEach(function(x){if(!x.id){x.id=uid();dirty=true}})})});
     if(!Array.isArray(st.marks)||!st.marks.length){st.marks=D.marks;dirty=true}
+    if(!Array.isArray(st.prepList)){st.prepList=[];dirty=true}var pl=st.prepList.filter(function(q){return isObj(q)&&typeof q.t==='string'&&q.t.trim()&&q.id});if(pl.length!==st.prepList.length){st.prepList=pl;dirty=true}
     if(dirty)try{localStorage.setItem(K.set,JSON.stringify(st))}catch(e){}
     return st}
 
@@ -96,9 +97,9 @@
   function mealBlocks(type,st){return blocks(type,st).filter(function(b){return !b.gym&&!(b.locked&&b.rest)})}
   function studySlot(type,st){var b=blocks(type||'work',st).filter(function(x){return x.study})[0];if(!b)return null;var m=Math.min(b.studyMin||60,b.e-b.s);return{s:b.e-m,e:b.e,name:b.n,id:b.id}}
   function day(k){var d=load(K.day+k,{});['on','skip'].forEach(function(x){d[x]=arr(d[x])});['moved','timer','sel','ate','extra','sup'].forEach(function(x){if(!isObj(d[x]))d[x]={}});
-    Object.keys(d.extra).forEach(function(m){d.extra[m]=arr(d.extra[m]).filter(Array.isArray)});Object.keys(d.timer).forEach(function(b){if(!isObj(d.timer[b]))delete d.timer[b]});return d}
+    Object.keys(d.extra).forEach(function(m){d.extra[m]=arr(d.extra[m]).filter(Array.isArray)});Object.keys(d.timer).forEach(function(b){if(!isObj(d.timer[b]))delete d.timer[b]});if(d.prep!==undefined&&!isObj(d.prep))d.prep={};if(d.prepAll!==undefined)d.prepAll=arr(d.prepAll).filter(function(x){return typeof x==='string'});return d}
   // اليوم فيه تسجيل حقيقي؟ (علامة، أكل، مكمل، نوم، أو مؤقت)
-  function hasData(d){var any=function(o){return Object.keys(o).some(function(i){return o[i]})};return d.on.length>0||any(d.ate)||any(d.sup)||typeof d.bed==='number'||Object.keys(d.timer).length>0}
+  function hasData(d){var any=function(o){return Object.keys(o).some(function(i){return o[i]})};return d.on.length>0||any(d.ate)||any(d.sup)||typeof d.bed==='number'||Object.keys(d.timer).length>0||(isObj(d.prep)&&any(d.prep))}
   function saveDay(k,d){if(d&&k===clock().today)try{d.plan=planOf(k,d)}catch(e){}store(K.day+k,d)}
   function snap(k){k=k||clock().today;try{if(k!==clock().today)return;var d=day(k);if(!hasData(d)&&!localStorage.getItem(K.day+k))return;saveDay(k,d)}catch(e){}}
   function dayKeys(){var out=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf(K.day)===0)out.push(k.slice(K.day.length))}}catch(e){}return out.sort()}
@@ -154,6 +155,7 @@
       gym:allOk('gym')===true,course:allOk('course')===true,bed:bed,wake:wake,hasBed:typeof rec.bed==='number',has:hasData(rec),parts:{},na:{}};
     // نفس حساب شاشة اليوم: العلامة اللي مالهاش بنود في اليوم ده ما بتتحسبش
     (st.marks||[]).forEach(function(m){var l=of(m.k);o.na[m.k]=!l.length;o.parts[m.k]=l.length?l.filter(ok).length/l.length:null});
+    if(of('prep').length&&isObj(rec.prep)&&Object.keys(rec.prep).length){var ps=prepState(k,rec,st,f);if(ps.n){o.parts.prep=ps.c/ps.n;o.prep=ps.c===ps.n}}
     o.hrs=o.hasBed?Math.max(0,(wake+1440-bed)/60):null;if(!o.hasBed)o.bed=null;
     o.gmin=o.gym?(mins('gym')||0):0;o.smin=Math.round(D.lib.ms/60000)||(o.course?mins('study'):0)||0;o.vid=D.lib.n||0;o.cid=D.lib.cid||'';
     return o}
@@ -176,6 +178,18 @@
   var GAIN=[.25,.5];function gainBand(w){w=+w||0;return{p:GAIN.slice(),kg:[w*GAIN[0]/100,w*GAIN[1]/100]}}
   // أسابيع الوصول لهدف بمعدل نسبة ثابتة من الوزن (الزيادة بتكبر مع الوزن)
   function weeksTo(w,goal,pct){w=+w;goal=+goal;if(!(w>0)||!(goal>w)||!(pct>0))return 0;return Math.log(goal/w)/Math.log(1+pct/100)}
+  // تجهيز بكرة: علب الوجبات اللي ميعادها وقت الشغل، شنطة الجيم، والحاجات الثابتة من الإعدادات
+  function prepItems(k,st,f){st=st||settings();f=f||food();var nx=addDays(k,1),t=typeOf(nx,st),bl=blocks(t,st),out=[],fn=function(id){var x=f.foods.filter(function(q){return q.id===id})[0];return x?x.n:''};
+    var away=bl.filter(function(b){return b.locked});
+    if(away.length){var a0=Math.min.apply(null,away.map(function(b){return b.s})),a1=Math.max.apply(null,away.map(function(b){return b.e})),nr=day(nx);
+      mealsOf(t,f).forEach(function(x){if(x.t>=a0&&x.t<a1){var op=x.m.opts[nr.sel[x.m.id]||0]||x.m.opts[0]||[];out.push({id:'auto:box:'+x.m.id,t:'علبة '+x.m.n,d:op.map(function(q){return fn(q[0])}).filter(Boolean).join(' + '),auto:1})}})}
+    var g=bl.filter(function(b){return b.gym})[0];if(g)out.push({id:'auto:gym',t:'شنطة الجيم',d:'هدوم وفوطة ومية · التمرين '+fmt(g.s),auto:1});
+    (st.prepList||[]).forEach(function(q){out.push({id:'fix:'+q.id,t:q.t,fid:q.id})});
+    return{k:nx,type:t,items:out}}
+  // الأيام اللي فاتت بتتحسب على القايمة اللي اتعلم عليها وقتها
+  function prepState(k,rec,st,f){rec=rec||day(k);var r=isObj(rec.prep)?rec.prep:{},P=null,ids;
+    if(k<clock(st).today&&rec.prepAll&&rec.prepAll.length)ids=rec.prepAll;else{P=prepItems(k,st,f);ids=P.items.map(function(q){return q.id})}
+    return{P:P,n:ids.length,c:ids.filter(function(i){return r[i]}).length,ids:ids}}
   function exportAll(){var data={};try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yawmi')===0&&k!=='yawmi-bk')data[k]=localStorage.getItem(k)}}catch(e){}return{yawmiBackup:1,at:new Date().toISOString(),data:data}}
   function validBackup(o){return !!(o&&o.yawmiBackup===1&&o.data&&typeof o.data==='object'&&typeof o.data[K.set]==='string')}
   function wipe(){var ks=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yawmi')===0)ks.push(k)}ks.forEach(function(k){localStorage.removeItem(k)})}catch(e){}changed('all')}
@@ -204,5 +218,5 @@
 
   window.Y={dmy:dmy,enhanceDates:enhanceDates,confirm:confirmBox,K:K,COL:COL,uid:uid,clone:clone,load:load,store:store,key:key,toDate:toDate,addDays:addDays,fmt:fmt,B:B,tk:tk,defaults:defaults,settings:settings,foodDefaults:foodDefaults,food:food,
     clock:clock,natural:natural,typeOf:typeOf,setType:setType,blocks:blocks,gymBlock:gymBlock,mealBlocks:mealBlocks,studySlot:studySlot,day:day,saveDay:saveDay,dayKeys:dayKeys,hasData:hasData,snap:snap,planOf:planOf,closeStale:closeStale,dayEndAt:dayEndAt,mealsOf:mealsOf,supsOf:supsOf,
-    lib:lib,libToday:libToday,mealLabel:mealLabel,dayItems:dayItems,isDone:isDone,setDone:setDone,record:record,weight:weight,weights:weights,sleepMin:sleepMin,gainBand:gainBand,weeksTo:weeksTo,exportAll:exportAll,validBackup:validBackup,importAll:importAll,wipe:wipe,applyLook:applyLook,changed:changed};
+    lib:lib,libToday:libToday,mealLabel:mealLabel,dayItems:dayItems,isDone:isDone,setDone:setDone,record:record,weight:weight,weights:weights,sleepMin:sleepMin,prepItems:prepItems,prepState:prepState,gainBand:gainBand,weeksTo:weeksTo,exportAll:exportAll,validBackup:validBackup,importAll:importAll,wipe:wipe,applyLook:applyLook,changed:changed};
 })();

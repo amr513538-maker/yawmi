@@ -41,3 +41,11 @@ body{background:transparent!important;padding:0!important;margin:0}
 .items .slp-pick{display:flex;gap:6px;padding:0 0 10px 0;margin-inline-start:34px}
 .items .slp-pick .field{width:auto;flex:1}
 .items li>em{display:block;margin:-4px 0 8px;margin-inline-start:34px;font-style:normal;font-size:12.5px;color:var(--muted)}
+/* تجهيز بكرة: قايمة الحاجات */
+.items .prep{margin:0 0 10px;margin-inline-start:34px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--bg)}
+.items .prep ul{list-style:none;margin:0;padding:0}
+.items .prep li{display:flex;align-items:center;gap:6px;border:0!important;padding:0!important}
+.items .prep li label{flex:1;min-height:44px}
+.items .prep small.auto{color:var(--accent)}
+.items .prep .prep-more{min-height:40px;font-size:13px;margin-top:4px}
+.items .prep .prep-add{display:flex;gap:6px;margin-top:6px}.items .prep .prep-add .field{flex:1}

@@ -495,6 +495,39 @@ async def t_sleep(b):
     ok('sleep: ساعة يوم فات بعد نص الليل',r[0] is False and r[2]==1510 and r[3],r)
     await ctx.close()
 
+async def t_prep(b):
+    # تجهيز بكرة: قايمة من خطة بكرة + حاجات ثابتة، وكل حاجة بتتعلم لوحدها، والعلامة بنسبة اللي اتجهز
+    U=lambda h,m,d=12:datetime.datetime(2026,12,d,h,m,tzinfo=datetime.timezone.utc)
+    async def pr(pg): return await pg.evaluate("()=>{var r=Y.record('2026-12-12');return [r.prep,r.parts.prep]}")
+    ctx,pg=await newctx(b,when=U(20,45)); f=pg.frame_locator('#frame')
+    t=one(await f.locator('.prep').inner_text())
+    ok('prep: القايمة من خطة بكرة','لبكرة الأحد 13/12/2026 (شغل) · 0 من 4' in t and 'علبة الغدا' in t and 'علبة السناك' in t and 'شنطة الجيم' in t and 'هدوم الشغل' in t and 'علبة الفطار' not in t,t)
+    await f.locator('[data-prep="auto:gym"]').click(); r=await pr(pg)
+    ok('prep: حاجة واحدة → ربع العلامة',r==[False,0.25],r)
+    ok('prep: الرقم اليومي «1 من 4»','تجهيز بكرة 1 من 4' in one(await f.locator('#sum').inner_text()))
+    await f.locator('[data-prepadd]').click(); await f.locator('#prep-in').fill('شاحن الموبايل'); await f.locator('.prep-add button').click()
+    st=await ls(pg,'yawmi-set2'); ok('prep: حاجة ثابتة اتحفظت في الإعدادات',[q['t'] for q in st['prepList']]==['هدوم الشغل','شاحن الموبايل'],st['prepList'])
+    await f.locator('[data-prepdel=p1]').click(); ok('prep: تأكيد قبل الشيل',await f.locator('#dlg-yes').count()==1); await f.locator('#dlg-yes').click()
+    st=await ls(pg,'yawmi-set2'); ok('prep: اتشالت',[q['t'] for q in st['prepList']]==['شاحن الموبايل'],st['prepList'])
+    await f.locator('.items li:has(.tx:text-is("تجهيز بكرة")) input[data-id]').click(); r=await pr(pg)
+    ok('prep: العلامة الكبيرة بتعلّم على الكل',r==[True,1],r)
+    ok('prep: كل الحاجات متعلمة',await f.locator('.prep input:checked').count()==4)
+    await f.locator('[data-prep="auto:gym"]').click(); r=await pr(pg); ok('prep: شيل حاجة بيشيل العلامة الكبيرة',r==[False,0.75] and not await f.locator('.items li:has(.tx:text-is("تجهيز بكرة")) input[data-id]').first.is_checked(),r)
+    # اليوم اللي فات بيفضل على القايمة اللي اتعلم عليها
+    await pg.clock.set_system_time(U(16,30,13)); await pg.wait_for_timeout(1200)
+    await pg.evaluate("()=>{var s=Y.settings();s.prepList.push({id:'z',t:'حاجة جديدة'});Y.store(Y.K.set,s)}"); r=await pr(pg)
+    ok('prep: إضافة حاجة النهارده ما بتغيرش امبارح',r==[False,0.75],r)
+    await ctx.close()
+    # بكرة أجازة: الحاجات الثابتة بس
+    ctx,pg=await newctx(b,when=U(20,45,17)); f=pg.frame_locator('#frame'); t=one(await f.locator('.prep').inner_text())
+    ok('prep: بكرة أجازة من غير علب ولا جيم','لبكرة الجمعة 18/12/2026 (أجازة)' in t and await f.locator('.prep .tx').all_inner_texts()==['هدوم الشغل'],t)
+    await ctx.close()
+    # إعدادات تالفة
+    ctx,pg=await newctx(b,when=U(20,45),seed={'yawmi-set2':json.dumps({'sched':{'work':[{'n':'تجهيز','s':1350,'e':1440,'tasks':[{'id':'a','t':'تجهيز بكرة','m':'prep'}]}],'off':[]},'prepList':[None,{'t':''},{'id':'q','t':'شنطة'}]}),'yawmi-day-2026-12-12':json.dumps({'prep':'x','prepAll':'y'})})
+    r=await pg.evaluate("()=>[Y.settings().prepList.length,Y.day('2026-12-12').prep,Y.day('2026-12-12').prepAll]")
+    ok('prep: بيانات تالفة بتتصلح',r==[1,{},[]],r)
+    await ctx.close()
+
 async def t_plan(b):
     ctx,pg=await newctx(b)
     P=await pg.evaluate("()=>YawmiNative.plan(Y)")
@@ -566,7 +599,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])

@@ -30,8 +30,8 @@
   function tellTimer(b){var t=rec.timer[b.id];try{window.parent.postMessage({yawmiTimer:{on:!!(t&&t.start),name:b.n,day:view,id:b.id,since:t&&t.start?t.start-(t.acc||0):0,end:b.e}},'*')}catch(e){}}
   function score(){var all=[];B.forEach(function(o){o.items.forEach(function(x){all.push(x)})});var got=0,of=0,chips='',n=0,dn=0;
     S.marks.filter(function(m){return m.on}).forEach(function(m){var its=all.filter(function(x){return x.k===m.k});if(!its.length)return;
-      var c=its.filter(done).length,ok=c===its.length;n++;if(ok)dn++;of+=m.p;got+=m.p*c/its.length;
-      chips+='<div class="chip'+(ok?' ok':'')+'">'+esc(m.n)+(its.length>1?' '+c+' من '+its.length:'')+'</div>'});
+      var c=its.filter(done).length,tl=its.length;if(m.k==='prep'){var pd=prepDone();if(pd.n){c=pd.c;tl=pd.n}}var ok=c===tl;n++;if(ok)dn++;of+=m.p;got+=m.p*c/tl;
+      chips+='<div class="chip'+(ok?' ok':'')+'">'+esc(m.n)+(tl>1?' '+c+' من '+tl:'')+'</div>'});
     return{chips:chips,n:n,dn:dn,s:of?Math.round(100*got/of):0}}
 
   var shown=view;
@@ -77,7 +77,7 @@
         if(!it.length)h+='<li class="info">'+(b.rest?'راحة':'مفيش مهام في البلوك ده')+'</li>';
         it.forEach(function(q){var x=q.x,sk=has(rec.skip,x.id);
           h+='<li'+(sk?' class="skipd"':'')+'><label><input type="checkbox" data-id="'+esc(x.id)+'"'+(done(x)?' checked':'')+(rel>0?' disabled':'')+'><span><b class="tx">'+esc(x.t)+'</b>'
-            +(x.d&&!(q.from&&x.id.indexOf('sup:')===0)?'<small>'+esc(x.d)+'</small>':'')+(q.from?'<em>منقولة من '+esc(q.from)+'</em>':'')+(sk?'<em>اتلغت النهارده</em>':'')+'</span></label>'+(x.k==='sleep'?sleepRow(x,b):'')+'</li>'});
+            +(x.d&&!(q.from&&x.id.indexOf('sup:')===0)?'<small>'+esc(x.d)+'</small>':'')+(q.from?'<em>منقولة من '+esc(q.from)+'</em>':'')+(sk?'<em>اتلغت النهارده</em>':'')+'</span></label>'+(x.k==='sleep'?sleepRow(x,b):'')+(x.k==='prep'?prepRow(x):'')+'</li>'});
         h+='</ul>'}
       if(s==='miss'){var tg2=targetOf();h+='<div class="miss"><div class="miss-row"><span>فاتك '+missed.length+(missed.length===1?' مهمة':' مهام')+'</span><button type="button" class="btn" data-replan="'+b.id+'">أعد التخطيط</button></div>';
         if(replan===b.id)h+='<div class="miss-opts"><button type="button" class="btn primary" data-move="'+i+'"'+(view===C.today&&tg2>-1?'':' disabled')+'>انقلهم لـ'+(view===C.today&&tg2>-1?esc(B[tg2].b.n):'بلوك جاي')+'</button><button type="button" class="btn" data-skip="'+i+'">الغيهم النهارده</button></div>';
@@ -85,7 +85,7 @@
       h+='</div></li>'});
     $('tl').innerHTML=h}
 
-  document.querySelector('.body').addEventListener('click',function(ev){var t=ev.target.closest('button');if(!t)return;var d=t.dataset,i,b;if(d.slp){sleepAct(d.slp);return}
+  document.querySelector('.body').addEventListener('click',function(ev){var t=ev.target.closest('button');if(!t)return;var d=t.dataset,i,b;if(d.slp){sleepAct(d.slp);return}if(d.prepadd){prepAdd=true;render();var e=$('prep-in');if(e)e.focus();return}if(d.prepdel){var st=Y.settings(),it=(st.prepList||[]).filter(function(q){return q.id===d.prepdel})[0];if(!it)return;Y.confirm('تشيل «'+esc(it.t)+'» من القايمة؟','هتختفي من قايمة التجهيز كل يوم. اللي اتعلم عليه قبل كده مش هيتأثر.',function(){var s2=Y.settings();s2.prepList=s2.prepList.filter(function(q){return q.id!==d.prepdel});Y.store(Y.K.set,s2);render()},'شيل');return}
     if(d.open!==undefined){var oi=-1;B.forEach(function(o,j){if(o.b.id===d.open)oi=j});var cur=open[d.open]!==undefined?open[d.open]:(oi>-1&&defOpen(oi));open[d.open]=!cur}
     else if(d.replan!==undefined){replan=replan===d.replan?null:d.replan}
     else if(d.move!==undefined){var tg=targetOf();if(tg<0)return;left(+d.move).forEach(function(q){rec.moved[q.x.id]=B[tg].b.id});open[B[tg].b.id]=true;replan=null;saveDay()}
@@ -95,7 +95,8 @@
     else if(t.id==='reset'){Y.confirm('تمسح علامات اليوم ده؟','كل علامات ومؤقتات يوم '+$('date').textContent+' هتتمسح، ومعاها اللي أكلته في اليوم ده.',function(){var r=Object.keys(rec.timer).some(function(k){return rec.timer[k]&&rec.timer[k].start});rec={};Y.saveDay(view,{});if(r)timerOff();render()},'امسح');return}
     else return;
     render()});
-  $('tl').addEventListener('change',function(ev){var id=ev.target.dataset.id;if(!id)return;var on=ev.target.checked,x=null;B.forEach(function(o){o.items.forEach(function(q){if(q.id===id)x=q})});
+  $('tl').addEventListener('change',function(ev){var pid=ev.target.dataset.prep;if(pid){rec.prep=rec.prep||{};if(ev.target.checked)rec.prep[pid]=true;else delete rec.prep[pid];prepSync();saveDay();render();return}var id=ev.target.dataset.id;if(!id)return;var on=ev.target.checked,x=null;B.forEach(function(o){o.items.forEach(function(q){if(q.id===id)x=q})});
+    if(x&&x.k==='prep'){var pl=Y.prepItems(view,S);rec.prep={};if(on)pl.items.forEach(function(q){rec.prep[q.id]=true});prepSync();saveDay();render();return}
     Y.setDone(rec,id,on);if(x&&x.k==='sleep'){var sb=null;B.forEach(function(o){o.items.forEach(function(q){if(q.id===id)sb=o.b})});if(on&&view===C.today&&sb&&C.min>=sb.e){Y.setDone(rec,id,false);rec.late=true;rec.bed=C.min}else if(on&&view===C.today&&sb&&C.min>=sb.s-60){rec.bed=C.min;delete rec.late}else if(!on){delete rec.bed;delete rec.late}}saveDay();render()});
   // النوم: الميعاد هو نهاية بلوك مهمة النوم. بعده النوم بيتسجل متأخر بساعته
   var slpPick=false;
@@ -115,7 +116,19 @@
     else if(a==='save'){var v=($('slp-t')||{}).value;if(!v)return;var m=+v.slice(0,2)*60+ +v.slice(3,5);if(m<(Y.settings().dayEnd||0))m+=1440;setBed(m,bo)}
     else if(a==='undo'){delete rec.late;delete rec.bed;slpPick=false}
     saveDay();render()}
-  function go(k){slpPick=false;view=k;open={};replan=null;render()}
+  // تجهيز بكرة: القايمة بتتبني من خطة اليوم اللي بعد اليوم المعروض
+  var prepAdd=false,DN2=['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'];
+  function prepDone(){var o=Y.prepState(view,rec,S);if(!o.P)o.P=Y.prepItems(view,S);return o}
+  function prepRow(x){var o=prepDone(),P=o.P,r=rec.prep||{},dis=view>C.today?' disabled':'';
+    var h='<div class="prep"><p class="hint">لبكرة '+DN2[toDate(P.k).getDay()]+' '+Y.dmy(P.k)+' ('+(P.type==='off'?'أجازة':'شغل')+') · '+o.c+' من '+o.n+'</p><ul>';
+    P.items.forEach(function(q){h+='<li><label><input type="checkbox" data-prep="'+esc(q.id)+'"'+(r[q.id]?' checked':'')+dis+'><span><b class="tx">'+esc(q.t)+'</b>'+(q.d?'<small>'+esc(q.d)+'</small>':'')+(q.auto?'<small class="auto">من خطة بكرة</small>':'')+'</span></label>'
+      +(q.fid?'<button type="button" class="x" data-prepdel="'+esc(q.fid)+'" aria-label="شيل '+esc(q.t)+' من القايمة">×</button>':'')+'</li>'});
+    h+='</ul>'+(prepAdd?'<form class="prep-add" data-prepform="1"><input class="field" id="prep-in" maxlength="40" placeholder="مثلًا: شاحن الموبايل" aria-label="حاجة ثابتة تتجهز كل يوم"><button type="submit" class="btn primary">ضيف</button></form>':'<button type="button" class="btn prep-more" data-prepadd="1">+ ضيف حاجة ثابتة</button>')
+      +'<p class="hint">الحاجات الثابتة بتظهر كل يوم. علب الأكل وشنطة الجيم بتظهر لوحدها لو موجودين في خطة بكرة.</p></div>';
+    return h}
+  function prepSync(){var o=prepDone(),id=null;rec.prepAll=o.P.items.map(function(q){return q.id});o=prepDone();B.forEach(function(b){b.items.forEach(function(q){if(q.k==='prep')id=q.id})});if(id)Y.setDone(rec,id,o.n>0&&o.c===o.n)}
+  function go(k){prepAdd=false;slpPick=false;view=k;open={};replan=null;render()}
+  $('tl').addEventListener('submit',function(ev){if(!ev.target.dataset.prepform)return;ev.preventDefault();var v=($('prep-in').value||'').trim();if(!v)return;var s2=Y.settings();s2.prepList=(s2.prepList||[]).concat([{id:Y.uid(),t:v}]);Y.store(Y.K.set,s2);prepAdd=false;render()});
   $('prev').addEventListener('click',function(){go(shift(view,-1))});
   $('next').addEventListener('click',function(){go(shift(view,1))});
   $('tags').addEventListener('click',function(ev){var t=ev.target.closest('button');if(!t)return;
