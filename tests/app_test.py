@@ -392,7 +392,7 @@ async def t_fixes(b):
     r=await pg.evaluate("()=>{var F=Y.food();F.sups=[];Y.store(Y.K.food,F);var o=Y.record('2026-12-10');return [o.na.cre,o.cre,o.parts.meal,o.hrs,o.has,Y.record('2026-12-05').has]}")
     ok('fixes: الكرياتين من غير مكمل مش محسوب، والنوم من غير ميعاد فاضي',r==[True,False,0.5,None,True,False],r)
     f=await go(pg,'progress'); tx=await f.locator('#view').inner_text()
-    ok('fixes: المتابعة بتعد الأيام المسجلة بس','عندك 2 يوم' in tx,one(tx)[:200])
+    ok('fixes: المتابعة بتعد الأيام المسجلة بس','عندك يومين مسجلة' in tx,one(tx)[:200])
     await ctx.close()
     # 5) المؤقت المنسي في يوم فات بيتقفل عند نهاية بلوكه
     ctx,pg=await newctx(b); f=pg.frame_locator('#frame')
