@@ -272,7 +272,7 @@ var YW=window.Y;
   function addDays(k,n){var d=toDate(k);d.setDate(d.getDate()+n);return key(d)}
   function diff(a,b){return Math.round((toDate(a)-toDate(b))/DAY)}
   function dow(k){return toDate(k).getDay()}
-  function nice(k){var d=toDate(k);return d.getDate()+' '+MON[d.getMonth()]+(d.getFullYear()!==toDate(T).getFullYear()?' '+d.getFullYear():'')}
+  function nice(k){return YW.dmy(k)}
   function num(v){return (Math.round(v*10)/10).toString()}
   function sign(v){return '<bdi dir="ltr">'+(v>0?'+':'')+num(v)+'</bdi>'}
   function hm(m){return Math.floor(m/60)+':'+pad(Math.round(m%60))}
@@ -533,7 +533,7 @@ var YW=window.Y;
       +rows.map(function(x){var f=function(a){var u=a.map(x[1]).filter(function(v){return v!==null});return u.length?x[2]*u.reduce(function(p,q){return p+q},0)/u.length:0},A=f(tw),B=f(lw);return rrow(x[0],tw.length?Math.round(A)+(x[2]===100?'%':''):'—',Math.round(B)+(x[2]===100?'%':''),tw.length?Math.sign(Math.round(A)-Math.round(B)):0)}).join('')+'</div></section>';
     var m0=T.slice(0,8)+'01',mo=range(m0,Y),best=null,wst=null;PARTS.forEach(function(p){var v=avg(mo.filter(function(o){return !(o.off&&(p[0]==='gym'||p[0]==='course'))}),function(o){return part(o,p[0])});if(!best||v>best[1])best=[p[1],v];if(!wst||v<wst[1])wst=[p[1],v]});
     var wm0=st.w.filter(function(x){return x.d>=m0}),wb=st.w.filter(function(x){return x.d<m0}).slice(-1)[0];
-    h+='<section class="card"><div class="row"><h2>تقرير '+MON[toDate(T).getMonth()]+'</h2></div>'+(mo.length?'<dl class="kv"><dt>متوسط الرقم اليومي</dt><dd>'+Math.round(avg(mo,function(o){return o.s}))+'</dd><dt>أقوى حاجة</dt><dd>'+best[0]+' · '+Math.round(100*best[1])+'%</dd><dt>محتاجة شغل</dt><dd>'+wst[0]+' · '+Math.round(100*wst[1])+'%</dd>'
+    h+='<section class="card"><div class="row"><h2>تقرير شهر '+T.slice(5,7)+'/'+T.slice(0,4)+'</h2></div>'+(mo.length?'<dl class="kv"><dt>متوسط الرقم اليومي</dt><dd>'+Math.round(avg(mo,function(o){return o.s}))+'</dd><dt>أقوى حاجة</dt><dd>'+best[0]+' · '+Math.round(100*best[1])+'%</dd><dt>محتاجة شغل</dt><dd>'+wst[0]+' · '+Math.round(100*wst[1])+'%</dd>'
       +'<dt>تمارين الجيم</dt><dd>'+mo.filter(function(o){return o.gym}).length+'</dd><dt>ساعات المذاكرة</dt><dd>'+hm(sum(mo,function(o){return o.smin}))+'</dd><dt>فيديوهات</dt><dd>'+sum(mo,function(o){return o.vid})+'</dd>'
       +'<dt>تغير الوزن</dt><dd>'+(wm0.length&&wb?sign(wm0[wm0.length-1].v-wb.v)+' كجم':'محتاج وزن قبل وبعد')+'</dd></dl>':'<p class="hint">الشهر لسه بادئ.</p>')
       +'</section>';

@@ -28,7 +28,7 @@
   function render(){S=Y.applyLook();C=Y.clock(S);D=Y.dayItems(view,S);rec=D.rec;B=D.blocks;
     var d=toDate(view),rel=view<C.today?-1:(view>C.today?1:0),type=D.type,ni=nowIdx(),auto=type===Y.natural(view,S);
     $('dayname').textContent=DAYS[d.getDay()]+(rel===0?'':(view===shift(C.today,-1)?' (أمس)':(view===shift(C.today,1)?' (بكرة)':'')));
-    $('date').textContent=d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear();
+    $('date').textContent=Y.dmy(view);
     $('prev').disabled=view<=shift(C.today,-30);$('next').disabled=view>=shift(C.today,7);
     var tg='<span class="tagb fill">'+(type==='off'?'أجازة':'يوم شغل')+(auto?'':' (يدوي)')+'</span>';
     if(D.lib.c)tg+='<span class="tagb">كورس '+esc(D.lib.c.name)+'</span>';

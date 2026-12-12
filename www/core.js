@@ -12,6 +12,7 @@
   function key(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
   function toDate(k){var p=k.split('-');return new Date(+p[0],+p[1]-1,+p[2])}
   function addDays(k,n){var d=toDate(k);d.setDate(d.getDate()+n);return key(d)}
+  function dmy(k){var p=String(k||'').split('-');return p.length===3?p[2]+'/'+p[1]+'/'+p[0]:String(k||'')}
   function fmt(m){m=((m%1440)+1440)%1440;var h=Math.floor(m/60);return (h%12||12)+':'+pad(m%60)+' '+(h<12?'ص':'م')}
 
   // ---- الإعدادات
@@ -147,7 +148,16 @@
     o.addEventListener('click',function(e){if(e.target===bs[0])close(true);else if(e.target===bs[1]||e.target===o)close(false)});
     document.addEventListener('keydown',esc);(document.getElementById('phone')||document.body).appendChild(o);bs[1].focus()}
 
-  window.Y={confirm:confirmBox,K:K,COL:COL,uid:uid,clone:clone,load:load,store:store,key:key,toDate:toDate,addDays:addDays,fmt:fmt,B:B,tk:tk,defaults:defaults,settings:settings,foodDefaults:foodDefaults,food:food,
+  // خانات التاريخ: نص بالأرقام (يوم/شهر/سنة) فوق الخانة الأصلية، عشان الصيغة تبقى ثابتة على أي تليفون
+  function dateText(inp){var w=inp.parentNode&&inp.parentNode.querySelector('.dtext');if(!w)return;w.firstChild.textContent=inp.value?dmy(inp.value):'يوم/شهر/سنة';w.classList.toggle('empty',!inp.value)}
+  function enhanceDates(root){[].forEach.call((root||document).querySelectorAll('input[type=date]:not([data-df])'),function(inp){inp.dataset.df='1';
+    var wrap=document.createElement('span'),tx=document.createElement('span');wrap.className='dfield';tx.className='field dtext';tx.setAttribute('aria-hidden','true');tx.innerHTML='<span dir="ltr"></span><i>▾</i>';
+    inp.parentNode.insertBefore(wrap,inp);wrap.appendChild(tx);wrap.appendChild(inp);inp.classList.add('dnative');dateText(inp);
+    inp.addEventListener('change',function(){dateText(inp)});inp.addEventListener('input',function(){dateText(inp)})})}
+  if(typeof document!=='undefined'&&typeof MutationObserver!=='undefined'){var start=function(){enhanceDates(document);new MutationObserver(function(){enhanceDates(document)}).observe(document.body,{childList:true,subtree:true})};
+    if(document.body)start();else document.addEventListener('DOMContentLoaded',start)}
+
+  window.Y={dmy:dmy,enhanceDates:enhanceDates,confirm:confirmBox,K:K,COL:COL,uid:uid,clone:clone,load:load,store:store,key:key,toDate:toDate,addDays:addDays,fmt:fmt,B:B,tk:tk,defaults:defaults,settings:settings,foodDefaults:foodDefaults,food:food,
     clock:clock,natural:natural,typeOf:typeOf,setType:setType,blocks:blocks,gymBlock:gymBlock,mealBlocks:mealBlocks,studySlot:studySlot,day:day,saveDay:saveDay,dayKeys:dayKeys,mealsOf:mealsOf,supsOf:supsOf,
     lib:lib,libToday:libToday,mealLabel:mealLabel,dayItems:dayItems,isDone:isDone,setDone:setDone,record:record,weight:weight,weights:weights,exportAll:exportAll,validBackup:validBackup,importAll:importAll,wipe:wipe,applyLook:applyLook,changed:changed};
 })();

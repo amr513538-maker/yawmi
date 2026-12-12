@@ -213,7 +213,7 @@ async def t_target(b):
     f=await go(pg,'courses'); await f.locator('[data-act=tab][data-tab=wait]').click(); await f.locator('[data-act=exp][data-id=xl]').click(); await f.locator('[data-act=sopen][data-id=xl]').first.click()
     await f.locator('[data-act=sday][data-d="0"]').click(); await f.locator('[data-act=sday][data-d="2"]').click()
     m=lambda: f.locator('.panel .msg').last.inner_text()
-    ok('target: التاريخ المتوقع محسوب بالتقويم','2 فيديو في الأسبوع، يعني تخلص 19 يناير 2027.' in await m(),await m())
+    ok('target: التاريخ المتوقع محسوب بالتقويم','2 فيديو في الأسبوع، يعني تخلص 19/01/2027.' in await m(),await m())
     async def setd(v): await f.locator('#s-target').fill(v); await f.locator('#s-target').dispatch_event('change'); await pg.wait_for_timeout(80)
     await setd('2026-12-31'); ok('target: هدف بدري → اقتراح فيديوهين','بعد هدفك بـ19 يوم' in await m() and 'خلّيها 2 فيديو في الحصة' in await m(),await m())
     await setd('2026-12-14'); ok('target: هدف مستحيل','حتى بـ5 فيديوهات' in await m(),await m())
@@ -222,13 +222,24 @@ async def t_target(b):
     for v in ['2026-12-31','2027-01-25','2026-12-31']: await setd(v)
     ok('target: تغيير التاريخ كذا مرة بيدي نفس النتيجة','بعد هدفك بـ19 يوم' in await m(),await m())
     await f.locator('[data-act=stgt]').click(); ok('target: زرار خلّي الهدف هو المتوقع',await f.locator('#s-target').input_value()=='2027-01-19' and 'نفس يوم هدفك' in await m() and await f.locator('[data-act=stgt]').count()==0,await m())
-    await f.locator('#s-per').select_option('2'); ok('target: فيديوهين في الحصة','تخلص 29 ديسمبر' in await m() and 'قبل هدفك بـ21 يوم' in await m(),await m())
+    await f.locator('#s-per').select_option('2'); ok('target: فيديوهين في الحصة','تخلص 29/12/2026' in await m() and 'قبل هدفك بـ21 يوم' in await m(),await m())
+    ok('date: خانة التاريخ بالأرقام',(await f.locator('.dfield .dtext span').first.inner_text())=='19/01/2027',await f.locator('.dfield .dtext').first.inner_text())
+    dg=await f.locator('.days button').evaluate_all("els=>els.map(e=>Math.round(e.getBoundingClientRect().width))"); own=await f.locator('.days-own').all_inner_texts()
+    ok('days: 7 خانات متساوية جوه الشاشة',len(dg)==7 and max(dg)-min(dg)<=1 and min(dg)>=36,dg)
+    ok('days: المحجوز مكتوب مرة واحدة تحت الصف',own==['سبت، اتنين، أربع: محجوز لكورس «المحاسبة»'] and 'المحاسبة' not in await f.locator('.days').inner_text(),own)
     await f.locator('[data-act=sgo]').click(); db=await ls(pg,'yawmi4-lib'); x=[c for c in db['courses'] if c['id']=='xl'][0]
     ok('target: الكورس بدأ بالهدف والأيام',x['status']=='active' and x['target']=='2027-01-19' and sorted(x['days'])==[0,2] and x['per']==2,x)
     # نفس الحساب في معالج التعديل
     await f.locator('[data-act=wedit]').first.click(); await f.locator('[data-act=wnext]').click(); await f.locator('[data-act=wnext]').click()
-    w=await f.locator('#view').inner_text(); ok('target: المعالج بنفس الحساب','4 فيديو في الأسبوع، يعني تخلص 29 ديسمبر.' in w and 'قبل هدفك بـ21 يوم' in w,[l for l in w.split('\n') if 'فيديو في الأسبوع' in l])
+    w=await f.locator('#view').inner_text(); ok('target: المعالج بنفس الحساب','4 فيديو في الأسبوع، يعني تخلص 29/12/2026.' in w and 'قبل هدفك بـ21 يوم' in w,[l for l in w.split('\n') if 'فيديو في الأسبوع' in l])
     await f.locator('[data-act=wtgt]').click(); ok('target: الزرار في المعالج',await f.locator('#w-target').input_value()=='2026-12-29')
+    # خانة تاريخ فاضية + كل التواريخ أرقام
+    f=await go(pg,'prefs'); await f.locator('[data-p=days]').click(); ok('date: الخانة الفاضية',(await f.locator('.dfield .dtext span').first.inner_text())=='يوم/شهر/سنة')
+    await f.locator('#ex-d').fill('2026-12-25'); await f.locator('#ex-d').dispatch_event('change'); ok('date: بعد الاختيار',(await f.locator('.dfield .dtext span').first.inner_text())=='25/12/2026')
+    import re as _re; months='يناير|فبراير|مارس|أبريل|مايو|يونيو|يوليو|أغسطس|سبتمبر|أكتوبر|نوفمبر|ديسمبر'
+    for v in ['today','food','courses','progress','prefs']:
+        f=await go(pg,v); tx=await f.locator('#phone').inner_text(); ok(f'date: مفيش اسم شهر · {v}',not _re.search(months,tx),_re.findall('.{0,25}(?:'+months+').{0,10}',tx)[:3])
+    f=await go(pg,'today'); ok('date: تاريخ اليوم بالأرقام',(await f.locator('#date').inner_text())=='12/12/2026')
     await ctx.close()
 
 def dayrec(ate=(),on=(),sup=(),bed=None,timer=None):

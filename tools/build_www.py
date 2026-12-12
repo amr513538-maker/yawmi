@@ -103,13 +103,13 @@ p.cut("<section class=\"card\"><h2>نسخة احتياطية يدوي</h2>","<bu
 """<section class="card"><h2>نسخة احتياطية يدوي</h2><p class="hint">ملف واحد فيه كل حاجة: الإعدادات، العلامات، الأكل، الكورسات، والوزن.</p><button type="button" class="btn primary" data-act="bksave">احفظ نسخة احتياطية دلوقتي</button>'+(ui.note?'<div class="msg" role="status">'+ui.note+'</div>':'')+'</section>'
       +'<section class="card"><h2>استرجاع</h2><p class="hint">اختار ملف نسخة احتياطية، أو الصق محتواه. هيستبدل كل البيانات الحالية.</p><input class="field" type="file" id="rsf" accept="application/json,.json" aria-label="ملف النسخة" style="padding:8px"><textarea class="field" id="rs" aria-label="نسخة للاسترجاع" placeholder="أو الصق النسخة هنا" style="min-height:60px;direction:ltr;font-size:12px"></textarea>'+(ui.perr?'<div class="msg warn" role="alert">'+ui.perr+'</div>':'')+'<button type="button" class="btn" data-act="restore">استرجع</button></section>'""")
 p.rep("function pData(){head('البيانات');var js=JSON.stringify(st);return","function pData(){head('البيانات');var bkm=Y.load('yawmi-bk',{});return")
-p.rep("<p class=\"hint\">بتتحفظ في مجلد \"يومي\" على التليفون. آخر نسخة: لسه مفيش (نموذج).</p>'","<p class=\"hint\">بتتحفظ كملف في مجلد Documents/Yawmi على التليفون. آخر نسخة: '+(bkm.at?esc(bkm.at):'لسه مفيش')+'.</p>'")
+p.rep("<p class=\"hint\">بتتحفظ في مجلد \"يومي\" على التليفون. آخر نسخة: لسه مفيش (نموذج).</p>'","<p class=\"hint\">بتتحفظ كملف في مجلد Documents/Yawmi على التليفون. آخر نسخة: '+(bkm.at?Y.dmy(bkm.at):'لسه مفيش')+'.</p>'")
 p.cut("    else if(a==='restore'){var raw=$('rs').value.trim(),obj=null;","},'استرجع')}",
 """    else if(a==='restore'){var fl=$('rsf').files&&$('rsf').files[0],go2=function(raw){var obj=null;try{obj=JSON.parse(raw)}catch(e){}
         if(!raw){keep(function(){ui.perr='اختار ملف أو الصق النسخة الأول.'});return}
         if(Y.validBackup(obj)){var ss=null;try{ss=JSON.parse(obj.data[KEY])}catch(e){}
           if(!ss||!ss.sched||!Array.isArray(ss.sched.work)||check(ss.sched.work).err){keep(function(){ui.perr='النسخة دي تالفة أو فيها مواعيد متعارضة، فمش هتتسترجع.'});return}
-          confirmDel('استرجاع النسخة؟','كل بيانات التطبيق الحالية هتتبدل بنسخة '+String(obj.at||'').slice(0,10)+' ('+Object.keys(obj.data).length+' عنصر).',function(){Y.importAll(obj);st=Y.settings();save();ui.note='اتسترجعت النسخة.'},'استرجع');return}
+          confirmDel('استرجاع النسخة؟','كل بيانات التطبيق الحالية هتتبدل بنسخة '+Y.dmy(String(obj.at||'').slice(0,10))+' ('+Object.keys(obj.data).length+' عنصر).',function(){Y.importAll(obj);st=Y.settings();save();ui.note='اتسترجعت النسخة.'},'استرجع');return}
         keep(function(){ui.perr='ده مش ملف نسخة احتياطية سليم من يومي.'})};
       if(fl){var fr=new FileReader();fr.onload=function(){go2(String(fr.result||'').trim())};fr.onerror=function(){keep(function(){ui.perr='ما قدرتش أقرا الملف.'})};fr.readAsText(fl)}else go2($('rs').value.trim())}""")
 p.sub(r"    else if\(a==='copy'\)\{.*?\n","")
@@ -153,6 +153,11 @@ p.rep("+(db.offs[T]?'<div class=\"msg\">النهارده متسجل أجازة",
 p.rep("+(db.offs[T]&&cur.days.indexOf(d)>-1?","+(isOff(T)&&cur.days.indexOf(d)>-1?")
 p.rep("<p class=\"hint\">في التطبيق المؤقت هيفضل شغال في الخلفية وله إشعار تتحكم منه.</p>","")
 p.rep(" صورة الشهادة هتتضاف في التطبيق.","")
+p.rep("function nice(k){var d=toDate(k);return d.getDate()+' '+MON[d.getMonth()]+(d.getFullYear()!==toDate(T).getFullYear()?' '+d.getFullYear():'')}","function nice(k){return Y.dmy(k)}")
+p.cut("  function dayPicker(sel,self,act){","}).join('')+'</div>'}","""  function dayPicker(sel,self,act){var own={};
+    var h='<div class="days">'+ORD.map(function(d){var off=OFF.indexOf(d)>-1,o=owner(d,self);if(o&&!off)(own[o.name]=own[o.name]||[]).push(DN[d]);
+      return '<button type="button" data-act="'+act+'" data-d="'+d+'" aria-pressed="'+(sel.indexOf(d)>-1)+'"'+(off||o?' disabled':'')+(o&&!off?' aria-label="'+DN[d]+' محجوز لكورس '+esc(o.name)+'"':'')+'>'+DN[d]+(off?'<small>أجازة</small>':(o?'<small>محجوز</small>':''))+'</button>'}).join('')+'</div>';
+    return h+Object.keys(own).map(function(n){return '<p class="days-own">'+own[n].join('، ')+': محجوز لكورس «'+esc(n)+'»</p>'}).join('')}""")
 # تاريخ الهدف: حساب دقيق بالتقويم + زرار "خلّي الهدف هو المتوقع"
 p.rep("function endDate(days,per,left){var k=T,g=0;","function endDate(days,per,left){var k=db.log.some(function(l){return l.d===T})?T:addDays(T,-1),g=0;")
 p.rep("  function plan(c){","""  function fit(days,per,left,target){var o={end:endDate(days,per,left)};if(!target)return o;if(target<=T){o.bad=true;return o}
@@ -201,6 +206,8 @@ p.rep("+(x.fix?'<button","+(false&&x.fix?'<button")
 p.rep("<p class=\"hint\">في التطبيق هدف الوزن بيتحدد من مكان واحد: الإعدادات، ثم بياناتي. الخانة دي هنا للتجربة في النموذج بس.</p>","<p class=\"hint\">هدف الوزن هو نفسه اللي في الإعدادات، ثم بياناتي. لو عدلته هنا بيتعدل هناك.</p>")
 p.cut("    h+='<h2 style=\"font-size:14px\">صور قبل وبعد</h2>","هتتحفظ على التليفون بتاريخها.</p>';","")
 p.rep("+'<button type=\"button\" class=\"btn\" data-act=\"pdf\">تصدير التقرير PDF</button></section>';","+'</section>';")
+p.rep("function nice(k){var d=toDate(k);return d.getDate()+' '+MON[d.getMonth()]+(d.getFullYear()!==toDate(T).getFullYear()?' '+d.getFullYear():'')}","function nice(k){return Y.dmy(k)}")
+p.rep("<h2>تقرير '+MON[toDate(T).getMonth()]+'</h2>","<h2>تقرير شهر '+T.slice(5,7)+'/'+T.slice(0,4)+'</h2>")
 assert not re.search(r'\bY\.',mockjs('progress'))
 p.js=re.sub(r'\bY\.','YW.',p.js)
 left=[m.group(0) for m in re.finditer(r"[^'<>]{0,60}(نموذج|في التطبيق|للعرض|مثال|pdf|PDF)[^'<>]{0,60}",p.js)]

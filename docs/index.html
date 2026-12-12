@@ -64,7 +64,7 @@ footer a{color:var(--accent)}
     <dl class="facts">
       <div><dt>النسخة</dt><dd id="f-ver">2.0 (2)</dd></div>
       <div><dt>الحجم</dt><dd id="f-size">5.3 ميجا</dd></div>
-      <div><dt>آخر تحديث</dt><dd id="f-date">12 ديسمبر 2026</dd></div>
+      <div><dt>آخر تحديث</dt><dd id="f-date">12/12/2026</dd></div>
     </dl>
   </section>
 
@@ -107,7 +107,7 @@ footer a{color:var(--accent)}
     var n=String(j.tag_name||'').replace('build-',''),a=j.assets[0],mb=(a.size/1048576).toFixed(1)+' ميجا',d=new Date(j.published_at);
     document.getElementById('f-ver').textContent='2.0 ('+n+')';
     document.getElementById('f-size').textContent=mb;
-    document.getElementById('f-date').textContent=d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear();
+    document.getElementById('f-date').textContent=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0')+'/'+d.getFullYear();
     document.getElementById('meta').textContent='النسخة 2.0 ('+n+') · '+mb+' · أندرويد';
   }).catch(function(){});
 })();

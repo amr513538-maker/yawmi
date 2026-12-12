@@ -254,7 +254,7 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
   function addDays(k,n){var d=toDate(k);d.setDate(d.getDate()+n);return key(d)}
   function dow(k){return toDate(k).getDay()}
   function today(){return key(new Date(Date.now()-CUT*60000))}
-  function nice(k){var d=toDate(k);return d.getDate()+' '+MON[d.getMonth()]+(d.getFullYear()!==toDate(T).getFullYear()?' '+d.getFullYear():'')}
+  function nice(k){return Y.dmy(k)}
   function fmt(m){var h=Math.floor(m/60)%24;return (h%12||12)+':'+pad(m%60)+' '+(h<12?'ص':'م')}
   function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   var slotTx=fmt(SLOT.s)+' – '+fmt(SLOT.e);
@@ -291,8 +291,10 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
   function daysTx(c){return c.days.slice().sort(function(a,b){return ORD.indexOf(a)-ORD.indexOf(b)}).map(function(d){return DN[d]}).join('، ')}
   function streak(){var has=function(k){return db.log.some(function(l){return l.d===k})},n=0,k=T;if(!has(k))k=addDays(k,-1);while(has(k)){n++;k=addDays(k,-1)}return n}
   function hrs(ms){var m=Math.round(ms/60000);return m<60?m+' د':(Math.floor(m/60)+':'+pad(m%60)+' س')}
-  function dayPicker(sel,self,act){return '<div class="days">'+ORD.map(function(d){var off=OFF.indexOf(d)>-1,o=owner(d,self);
-    return '<button type="button" data-act="'+act+'" data-d="'+d+'" aria-pressed="'+(sel.indexOf(d)>-1)+'"'+(off||o?' disabled':'')+'>'+DN[d]+(off?'<small>أجازة</small>':(o?'<small>'+esc(o.name)+'</small>':''))+'</button>'}).join('')+'</div>'}
+  function dayPicker(sel,self,act){var own={};
+    var h='<div class="days">'+ORD.map(function(d){var off=OFF.indexOf(d)>-1,o=owner(d,self);if(o&&!off)(own[o.name]=own[o.name]||[]).push(DN[d]);
+      return '<button type="button" data-act="'+act+'" data-d="'+d+'" aria-pressed="'+(sel.indexOf(d)>-1)+'"'+(off||o?' disabled':'')+(o&&!off?' aria-label="'+DN[d]+' محجوز لكورس '+esc(o.name)+'"':'')+'>'+DN[d]+(off?'<small>أجازة</small>':(o?'<small>محجوز</small>':''))+'</button>'}).join('')+'</div>';
+    return h+Object.keys(own).map(function(n){return '<p class="days-own">'+own[n].join('، ')+': محجوز لكورس «'+esc(n)+'»</p>'}).join('')}
   var slotHint='<p class="hint">وقت المذاكرة '+slotTx+'، من بلوك «'+SLOT.name+'». بيتغير من إعدادات المواعيد بس، واليوم الواحد لكورس واحد.</p>';
 
   function ring(c){var p=c.total?Math.round(100*c.done/c.total):0,L=2*Math.PI*19;
