@@ -6,7 +6,7 @@
 .sys2 button[aria-pressed="true"]{border-color:var(--accent);background:var(--soft)}
 .sys2 button[aria-pressed="true"] b::before{content:"✓ ";color:var(--accent)}
 .ses li.nx b{color:var(--accent)}
-.rows li.pr{grid-template-columns:1fr}
+.rows li.pvi{grid-template-columns:1fr}
 .tg2{font-size:11px;font-weight:700;border:1px solid var(--now);color:var(--now);border-radius:999px;padding:0 6px}
 .fr li .st{display:flex;gap:4px;align-items:center;font-weight:700}
 .fr li .st i{font-style:normal;width:18px;height:18px;border-radius:50%;display:inline-grid;place-items:center;font-size:11px;color:#fff;background:var(--accent)}
