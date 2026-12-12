@@ -264,7 +264,7 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
   var IV=[0,1,2,4,7,14];
   function ensure(c){if(!c.set){c.set=[];for(var i=1;i<=c.done;i++)c.set.push(i)}c.done=c.set.length;c.vid=c.vid||{};c.words=c.words||[];c.chk=c.chk||{d:'',on:[]};
     c.steps=c.steps||S.cdef.steps.concat(c.lang&&S.cdef.steps.indexOf('مراجعة المفردات')<0?['مراجعة المفردات']:[]);return c}
-  db.courses.forEach(ensure);db.timer=db.timer||null;db.paths=db.paths||[];db.offs=db.offs||{};db.pmeta=db.pmeta||{};
+  db.courses.forEach(ensure);db.timer=db.timer||null;if(db.timer&&!db.courses.some(function(q){return q.id===db.timer.id}))db.timer=null;db.paths=db.paths||[];db.offs=db.offs||{};db.pmeta=db.pmeta||{};
   function isOff(k){return !Y.studySlot(Y.typeOf(k,S),S)||!!db.offs[k]}
   var ui={view:'home',backPath:'',pname:'',perr:'',newPath:'',w0:'',favf:'all',favq:'',favc:'all',favs:'all',favo:'course',mode:'courses',tab:'active',q:'',sort:'def',open:null,start:null,note:'',w:null,cid:null,sec:null,filter:'all',ledit:null,stepsOpen:false,rev:null,fin:null};
 
@@ -336,7 +336,7 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
       if(c.status==='wait'){var n=db.courses.filter(function(x){return x.status==='wait'}).length;
         h+='<button type="button" class="btn primary grow" data-act="sopen" data-id="'+c.id+'">ابدأ الكورس</button><button type="button" class="btn sq" data-act="up" data-id="'+c.id+'" aria-label="ارفع الأولوية"'+(c.order<=1?' disabled':'')+'>↑</button><button type="button" class="btn sq" data-act="down" data-id="'+c.id+'" aria-label="نزّل الأولوية"'+(c.order>=n?' disabled':'')+'>↓</button>'}
       else h+='<button type="button" class="btn primary grow" data-act="copen" data-id="'+c.id+'">'+(c.status==='done'?'افتح السجل':'افتح الكورس')+'</button>';
-      if(c.status==='active'||c.status==='paused')h+='<button type="button" class="btn" data-act="pause" data-id="'+c.id+'">'+(c.status==='paused'?'كمّل':'إيقاف مؤقت')+'</button>';
+      if(c.status==='active'||c.status==='paused')h+='<button type="button" class="btn" data-act="pause" data-id="'+c.id+'">'+(c.status==='paused'?'كمّل':'وقّف الكورس')+'</button>';
       h+='</div><div class="acts">'+(c.status==='wait'?'<button type="button" class="btn grow" data-act="copen" data-id="'+c.id+'">افتح الكورس</button>':'')+(c.link?'<a class="btn grow" href="'+esc(c.link)+'" target="_blank" rel="noopener">رابط الكورس</a>':'')+'<button type="button" class="btn grow" data-act="wedit" data-id="'+c.id+'">تعديل</button><button type="button" class="btn danger" data-act="del" data-id="'+c.id+'">حذف</button></div>'}
     return h+'</div></article>'}
 
@@ -458,7 +458,7 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
     // أرقام المذاكرة
     var sat=addDays(T,-((d+1)%7)),m0=T.slice(0,8)+'01',wl=db.log.filter(function(l){return l.d>=sat}),ml=db.log.filter(function(l){return l.d>=m0});
     var goal=act.reduce(function(a,c){return a+c.days.length},0),sum=function(a,k){return a.reduce(function(x,l){return x+(l[k]||0)},0)};
-    h+='<section class="card"><div class="four"><div><small>أيام متتالية</small><b>'+streak()+'</b></div><div><small>هدف الأسبوع</small><b>'+wl.length+' / '+goal+' حصة</b></div><div><small>مذاكرة الأسبوع</small><b>'+hrs(sum(wl,'ms'))+'</b></div><div><small>فيديوهات الشهر</small><b>'+sum(ml,'n')+'</b></div></div></section>';
+    h+='<section class="card"><div class="four"><div><small>أيام متتالية</small><b>'+streak()+'</b></div><div><small>هدف الأسبوع</small><b>'+wl.length+' من '+goal+' حصة</b></div><div><small>مذاكرة الأسبوع</small><b>'+hrs(sum(wl,'ms'))+'</b></div><div><small>فيديوهات الشهر</small><b>'+sum(ml,'n')+'</b></div></div></section>';
     h+='<div class="seg2" role="group" aria-label="طريقة العرض"><button type="button" data-act="mode" data-m="courses" aria-pressed="'+(ui.mode==='courses')+'">الكورسات</button><button type="button" data-act="mode" data-m="paths" aria-pressed="'+(ui.mode==='paths')+'">المسارات</button><button type="button" data-act="mode" data-m="fav" aria-pressed="'+(ui.mode==='fav')+'">المفضلة</button></div>';
     if(ui.mode==='paths')h+=pathsHtml();
     else if(ui.mode==='fav')h+=favHtml();
@@ -508,7 +508,7 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
       for(var n=from;n<=to;n++){var vv=c.vid[n]||{};if(c.set.indexOf(n)>-1)dn++;if(ui.filter==='all'||(ui.filter==='flag'&&vv.flag)||(ui.filter==='note'&&vv.note))nums.push(n)}
       if(ui.filter!=='all'&&!nums.length)return;any=true;
       var op=ui.filter!=='all'||ui.sec===si;
-      h+='<article class="card cc" style="--c:'+c.color+'"><button type="button" class="sech" data-act="csec" data-i="'+si+'" aria-expanded="'+op+'"><b>'+(si+1)+'. '+esc(sc.name)+'</b><span class="mt'+(dn===sc.count?' ok':'')+'">'+dn+' / '+sc.count+'</span><span class="chev">‹</span></button>';
+      h+='<article class="card cc" style="--c:'+c.color+'"><button type="button" class="sech" data-act="csec" data-i="'+si+'" aria-expanded="'+op+'"><b>'+(si+1)+'. '+esc(sc.name)+'</b><span class="mt'+(dn===sc.count?' ok':'')+'">'+dn+' من '+sc.count+'</span><span class="chev">‹</span></button>';
       if(op){h+='<div class="secb">';
         if(ui.filter==='all')h+='<button type="button" class="btn" data-act="secall" data-i="'+si+'">'+(dn===sc.count?'الغي علامات القسم':'علّم القسم كله')+'</button>';
         h+='<ul class="lns">'+nums.map(function(n){var vv=c.vid[n]||{};
@@ -712,6 +712,7 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
     else if(a==='tab'){ui.tab=t.dataset.tab;ui.start=null;ui.open=null}
     else if(a==='exp'){ui.open=ui.open===c.id?null:c.id;ui.start=null}
     else if(a==='soon'){ui.note=t.dataset.m;top=true}
+    else if(a==='pause'&&c.status==='active'&&db.timer&&db.timer.id===c.id&&elapsed()>0&&!t.dataset.ok){confirmDel('توقف الكورس؟','المؤقت شغال على «'+esc(c.name)+'»، ووقته ('+hms(elapsed())+') هيضيع لو ما سجلتش الحصة الأول.',function(){t.dataset.ok='1';t.click()},'وقّف');return}
     else if(a==='pause'){
       if(db.timer&&db.timer.id===c.id)db.timer=null;
       if(c.status==='active'){c.status='paused';ui.note='«'+esc(c.name)+'» اتوقف، وأيامه بقت فاضية في خريطة الأسبوع.'}
@@ -726,13 +727,14 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
       if(!s.days.length)s.err='اختار يوم واحد على الأقل';else if(s.target&&s.target<=T)s.err='تاريخ الهدف لازم يكون بعد النهارده';
       else{x.status='active';x.days=s.days.filter(function(q){return !owner(q,x.id)});x.per=s.per;x.target=s.target;x.start=T;delete x.order;reorder();save();ui.start=null;ui.tab='active';ui.open=x.id;ui.note='«'+esc(x.name)+'» بقى شغال من النهارده.';top=true}}
     else if(a==='up'||a==='down'){var o=c.order+(a==='up'?-1:1),sw=db.courses.filter(function(q){return q.status==='wait'&&q.order===o})[0];if(sw){sw.order=c.order;c.order=o;save()}}
-    else if(a==='del'){ui.start=null;confirmDel('حذف الكورس؟','هيتحذف «'+esc(c.name)+'» نهائي بكل بياناته. الحذف ما بيترجعش.',function(){db.courses=db.courses.filter(function(q){return q.id!==c.id});db.log=db.log.filter(function(l){return l.id!==c.id});reorder();save()});return}
+    else if(a==='del'){ui.start=null;confirmDel('حذف الكورس؟','هيتحذف «'+esc(c.name)+'» نهائي بكل بياناته. الحذف ما بيترجعش.',function(){db.courses=db.courses.filter(function(q){return q.id!==c.id});if(db.timer&&db.timer.id===c.id)db.timer=null;db.log=db.log.filter(function(l){return l.id!==c.id});reorder();save()});return}
     else if(a==='clear'){var ns=db.courses.filter(function(q){return q.sample}).length;confirmDel('حذف كورسات المثال؟','هيتحذف '+ns+' كورسات مكتوب عليها "مثال". كورساتك مش هتتأثر.',function(){db.courses=db.courses.filter(function(q){return !q.sample});reorder();save()});return}
     else return;
     render();if(top)try{$('phone').scrollIntoView({block:'start'})}catch(e){}});
 
 
   [].forEach.call(document.querySelectorAll('.nav a'),function(a){a.addEventListener('click',function(e){e.preventDefault()})});
+  window.addEventListener('message',function(ev){if(ev.data&&ev.data.yawmiRefresh){db=Y.lib();render()}});
   render();
 })();
 </script>

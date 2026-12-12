@@ -5,6 +5,13 @@
   var K={set:'yawmi-set2',food:'yawmi-food2',lib:'yawmi4-lib',dash:'yawmi-dash',day:'yawmi-day-'};
   function uid(){return 'x'+Math.random().toString(36).slice(2,8)}
   function clone(o){return JSON.parse(JSON.stringify(o))}
+  function isObj(v){return !!v&&typeof v==='object'&&!Array.isArray(v)}
+  function arr(v){return Array.isArray(v)?v:[]}
+  function numv(v,d){v=+v;return isFinite(v)?v:d}
+  // دمج عميق مع الافتراضي: أي مفتاح ناقص أو نوعه غلط (object/array) بياخد الافتراضي
+  function fill(st,D){var dirty=false;Object.keys(D).forEach(function(k){var d=D[k],v=st[k];
+      if(v===undefined||v===null||(Array.isArray(d)!==Array.isArray(v))||(isObj(d)&&!isObj(v))){st[k]=clone(d);dirty=true}
+      else if(isObj(d)&&k!=='sched'&&k!=='days'&&fill(v,d))dirty=true});return dirty}
   function load(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?v:d}catch(e){return d}}
   function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}changed(k)}
   var nt=null;
@@ -48,8 +55,13 @@
     abk:{on:true,every:'week',keep:4},lock:{on:false,how:'pin',pin:'',after:0}}}
   function settings(){var D=defaults(),st=load(K.set,null),dirty=false;
     if(!st||!st.sched||!Array.isArray(st.sched.work)){st=D;dirty=true}
-    Object.keys(D).forEach(function(k){if(st[k]===undefined){st[k]=D[k];dirty=true}});
-    ['work','off'].forEach(function(t){(st.sched[t]||(st.sched[t]=[])).forEach(function(b){if(!b.id){b.id=uid();dirty=true}(b.tasks||(b.tasks=[])).forEach(function(x){if(!x.id){x.id=uid();dirty=true}})})});
+    if(fill(st,D))dirty=true;
+    if(!isObj(st.days)){st.days=D.days;dirty=true}
+    ['work','off'].forEach(function(t){if(!Array.isArray(st.sched[t])){st.sched[t]=[];dirty=true}
+      var ok=st.sched[t].filter(function(b){return isObj(b)&&isFinite(+b.s)&&isFinite(+b.e)});if(ok.length!==st.sched[t].length){st.sched[t]=ok;dirty=true}
+      ok.forEach(function(b){if(!b.id){b.id=uid();dirty=true}if(!Array.isArray(b.tasks)){b.tasks=[];dirty=true}
+        var tk2=b.tasks.filter(isObj);if(tk2.length!==b.tasks.length){b.tasks=tk2;dirty=true}tk2.forEach(function(x){if(!x.id){x.id=uid();dirty=true}})})});
+    if(!Array.isArray(st.marks)||!st.marks.length){st.marks=D.marks;dirty=true}
     if(dirty)try{localStorage.setItem(K.set,JSON.stringify(st))}catch(e){}
     return st}
 
@@ -68,7 +80,11 @@
       {id:'m4',n:'العشا',t:1245,to:1245,work:true,off:true,opts:[[['home',1],['egg',2],['bread',1]],[['chicken',1],['rice',1]]]}],
     sups:[{id:'s1',n:'كرياتين',dose:'5 جم',when:'pre',t:1080,days:'all',p:0,k:0,nt:true,mark:true},{id:'s2',n:'قهوة',dose:'كوباية',when:'pre',t:1080,days:'gym',p:0,k:0,nt:true}],
     bought:{}}}
-  function food(){var f=load(K.food,null);if(!f||!Array.isArray(f.foods)||!Array.isArray(f.meals))f=foodDefaults();f.sups=f.sups||[];f.bought=f.bought||{};f.kcal=f.kcal||2900;return f}
+  function food(){var f=load(K.food,null);if(!f||!Array.isArray(f.foods)||!Array.isArray(f.meals))f=foodDefaults();
+    f.foods=f.foods.filter(function(x){return isObj(x)&&x.id}).map(function(x){x.p=numv(x.p,0);x.k=numv(x.k,0);x.c=numv(x.c,1);return x});
+    f.meals=f.meals.filter(isObj).map(function(m){m.opts=arr(m.opts).filter(Array.isArray).map(function(o){return o.filter(Array.isArray)});m.t=numv(m.t,480);m.to=numv(m.to,m.t);return m});
+    f.sups=arr(f.sups).filter(isObj).map(function(x){if(typeof x.when!=='string')x.when='time';x.t=numv(x.t,480);x.p=numv(x.p,0);x.k=numv(x.k,0);return x});
+    f.bought=isObj(f.bought)?f.bought:{};f.kcal=numv(f.kcal,0)||2900;return f}
 
   // ---- الوقت واليوم
   function clock(st){st=st||settings();var cut=st.dayEnd||0,r=new Date(),l=new Date(r.getTime()-cut*60000),m=r.getHours()*60+r.getMinutes();return{today:key(l),min:m<cut?m+1440:m}}
@@ -79,8 +95,12 @@
   function gymBlock(st){return blocks('work',st).filter(function(b){return b.gym})[0]||null}
   function mealBlocks(type,st){return blocks(type,st).filter(function(b){return !b.gym&&!(b.locked&&b.rest)})}
   function studySlot(type,st){var b=blocks(type||'work',st).filter(function(x){return x.study})[0];if(!b)return null;var m=Math.min(b.studyMin||60,b.e-b.s);return{s:b.e-m,e:b.e,name:b.n,id:b.id}}
-  function day(k){var d=load(K.day+k,{});d.on=d.on||[];d.skip=d.skip||[];d.moved=d.moved||{};d.timer=d.timer||{};d.sel=d.sel||{};d.ate=d.ate||{};d.extra=d.extra||{};d.sup=d.sup||{};return d}
-  function saveDay(k,d){store(K.day+k,d)}
+  function day(k){var d=load(K.day+k,{});['on','skip'].forEach(function(x){d[x]=arr(d[x])});['moved','timer','sel','ate','extra','sup'].forEach(function(x){if(!isObj(d[x]))d[x]={}});
+    Object.keys(d.extra).forEach(function(m){d.extra[m]=arr(d.extra[m]).filter(Array.isArray)});Object.keys(d.timer).forEach(function(b){if(!isObj(d.timer[b]))delete d.timer[b]});return d}
+  // اليوم فيه تسجيل حقيقي؟ (علامة، أكل، مكمل، نوم، أو مؤقت)
+  function hasData(d){var any=function(o){return Object.keys(o).some(function(i){return o[i]})};return d.on.length>0||any(d.ate)||any(d.sup)||typeof d.bed==='number'||Object.keys(d.timer).length>0}
+  function saveDay(k,d){if(d&&k===clock().today)try{d.plan=planOf(k,d)}catch(e){}store(K.day+k,d)}
+  function snap(k){k=k||clock().today;try{if(k!==clock().today)return;var d=day(k);if(!hasData(d)&&!localStorage.getItem(K.day+k))return;saveDay(k,d)}catch(e){}}
   function dayKeys(){var out=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf(K.day)===0)out.push(k.slice(K.day.length))}}catch(e){}return out.sort()}
 
   // ---- وجبات ومكملات يوم معين
@@ -94,14 +114,22 @@
       return{s:s,t:t,w:w}})}
   function mealLabel(m,rec,f){var fd=function(id){return f.foods.filter(function(x){return x.id===id})[0]},i=rec.sel[m.id]||0;
     return (m.opts[i]||m.opts[0]||[]).concat(rec.extra[m.id]||[]).filter(function(q){return fd(q[0])}).map(function(q){return fd(q[0]).n+(q[1]>1?' ×'+q[1]:'')}).join(' + ')}
-  function lib(){var db=load(K.lib,null);if(db&&Array.isArray(db.courses))return db;var T=clock().today,c=function(id,name,cat,col,days,lang){return{id:id,name:name,platform:'',teacher:'',link:'',cat:cat,path:'',color:COL[col],lang:!!lang,secs:[],total:0,hours:0,done:0,days:days,per:1,target:'',start:T,status:'active'}};
+  function normLib(db){db.courses=db.courses.filter(function(c){return isObj(c)&&c.id});db.log=arr(db.log).filter(function(l){return isObj(l)&&typeof l.d==='string'});
+    db.courses.forEach(function(c){c.days=arr(c.days);c.secs=arr(c.secs).filter(isObj);c.total=numv(c.total,0);c.done=numv(c.done,0);if(isObj(c.vid))Object.keys(c.vid).forEach(function(i){if(!isObj(c.vid[i]))delete c.vid[i]});if(c.words!==undefined)c.words=arr(c.words).filter(isObj)});db.log.forEach(function(l){l.ms=numv(l.ms,0);l.n=numv(l.n,0)});return db}
+  function lib(){var db=load(K.lib,null);if(db&&Array.isArray(db.courses))return normLib(db);var T=clock().today,c=function(id,name,cat,col,days,lang){return{id:id,name:name,platform:'',teacher:'',link:'',cat:cat,path:'',color:COL[col],lang:!!lang,secs:[],total:0,hours:0,done:0,days:days,per:1,target:'',start:T,status:'active'}};
     db={courses:[c('acc','المحاسبة','محاسبة',0,[6,1,3]),c('eng','الإنجليزي','لغات',1,[0,2,4],true)],log:[]};try{localStorage.setItem(K.lib,JSON.stringify(db))}catch(e){}return db}
-  function libToday(k){var db=lib();
-    var dw=toDate(k).getDay(),c=db.courses.filter(function(x){return x.status==='active'&&(x.days||[]).indexOf(dw)>-1})[0]||null,lg=(db.log||[]).filter(function(l){return l.d===k});
-    return{c:c,done:lg.length>0,ms:lg.reduce(function(a,l){return a+(l.ms||0)},0),n:lg.reduce(function(a,l){return a+(l.n||0)},0),cid:lg[0]?lg[0].id:(c?c.id:'')}}
+  function libToday(k,st){var db=lib();st=st||settings();
+    var dw=toDate(k).getDay(),c=studySlot(typeOf(k,st),st)?(db.courses.filter(function(x){return x.status==='active'&&x.days.indexOf(dw)>-1})[0]||null):null,lg=db.log.filter(function(l){return l.d===k}),own=c?lg.filter(function(l){return l.id===c.id}):lg;
+    return{c:c,done:own.length>0,ms:lg.reduce(function(a,l){return a+(numv(l.ms,0))},0),n:lg.reduce(function(a,l){return a+(numv(l.n,0))},0),cid:own[0]?own[0].id:(lg[0]?lg[0].id:(c?c.id:''))}}
 
   // بنود اليوم لكل بلوك: مهام البلوك + الوجبات + المكملات. دي اللي شاشة اليوم بترسمها، واللي الرقم اليومي بيتحسب منها.
-  function dayItems(k,st,f){st=st||settings();f=f||food();var type=typeOf(k,st),bl=blocks(type,st),rec=day(k),lib=libToday(k);
+  var PB=['id','n','s','e','color','timer','gym','study','studyMin','rest','locked'];
+  function planOf(k,rec,st,f){var D=liveItems(k,st,f,rec);return{type:D.type,blocks:D.blocks.map(function(o){var b={};PB.forEach(function(x){if(o.b[x]!==undefined)b[x]=o.b[x]});
+    return{b:b,items:o.items.map(function(x){var y={id:x.id,t:x.t,k:x.k,at:x.at};if(x.d)y.d=x.d;if(x.opt)y.opt=true;return y})}})}}
+  function dayItems(k,st,f){st=st||settings();var rec=day(k),P=rec.plan;
+    if(k<clock(st).today&&isObj(P)&&Array.isArray(P.blocks))return{type:P.type==='off'?'off':'work',blocks:P.blocks.filter(function(o){return isObj(o)&&isObj(o.b)}).map(function(o){var b=clone(o.b);b.tasks=[];return{b:b,items:arr(o.items)}}),rec:rec,lib:libToday(k,st),frozen:true};
+    return liveItems(k,st,f,rec)}
+  function liveItems(k,st,f,rec){st=st||settings();f=f||food();var type=typeOf(k,st),bl=blocks(type,st),lib=libToday(k,st);rec=rec||day(k);
     var out=bl.map(function(b){return{b:b,items:[]}});
     function slot(t){var i,best=0;for(i=0;i<bl.length;i++){if(t>=bl[i].s&&t<bl[i].e)return i;if(bl[i].s<=t)best=i}return best}
     if(bl.length){
@@ -120,14 +148,25 @@
   function record(k,st,f){st=st||settings();f=f||food();var D=dayItems(k,st,f),rec=D.rec,all=[];D.blocks.forEach(function(o){o.items.forEach(function(x){all.push({x:x,b:o.b})})});
     var of=function(kind){return all.filter(function(a){return a.x.k===kind})},ok=function(a){return isDone(rec,a.x.id)||(a.x.k==='course'&&D.lib.done)};
     var allOk=function(kind){var l=of(kind);return l.length?l.every(ok):null};
-    var mins=function(flag){var ms=0;D.blocks.forEach(function(o){var t=rec.timer[o.b.id];if(o.b[flag]&&t)ms+=(t.acc||0)+(t.start?Math.max(0,Math.min(Date.now(),toDate(addDays(k,2)).getTime())-t.start):0)});return Math.round(ms/60000)};
+    var cap=dayEndAt(k,st),mins=function(flag){var ms=0;D.blocks.forEach(function(o){var t=rec.timer[o.b.id];if(o.b[flag]&&t)ms+=(t.acc||0)+(t.start?Math.max(0,Math.min(Date.now(),cap)-t.start):0)});return Math.round(ms/60000)};
     var nx=blocks(typeOf(addDays(k,1),st),st)[0],wake=nx?nx.s:390,last=D.blocks[D.blocks.length-1],bed=typeof rec.bed==='number'?rec.bed:(last?last.b.e:1440);
-    var o={d:k,off:D.type==='off',meal:of('meal').map(ok),cre:allOk('cre')!==false,prep:allOk('prep')!==false,sleep:allOk('sleep')===true,noc:!of('course').length,nog:!of('gym').length,
-      gym:allOk('gym')===true,course:allOk('course')===true,bed:bed,wake:wake,hasBed:typeof rec.bed==='number'};
-    if(!o.meal.length)o.meal=[true];
-    o.hrs=Math.max(0,(wake+1440-bed)/60);o.gmin=o.gym?(mins('gym')||0):0;o.smin=o.course?(Math.round(D.lib.ms/60000)||mins('study')||0):0;o.vid=o.course?(D.lib.n||1):0;o.cid=D.lib.cid||'';
+    var o={d:k,off:D.type==='off',meal:of('meal').map(ok),cre:allOk('cre')===true,prep:allOk('prep')===true,sleep:allOk('sleep')===true,noc:!of('course').length,nog:!of('gym').length,
+      gym:allOk('gym')===true,course:allOk('course')===true,bed:bed,wake:wake,hasBed:typeof rec.bed==='number',has:hasData(rec),parts:{},na:{}};
+    // نفس حساب شاشة اليوم: العلامة اللي مالهاش بنود في اليوم ده ما بتتحسبش
+    (st.marks||[]).forEach(function(m){var l=of(m.k);o.na[m.k]=!l.length;o.parts[m.k]=l.length?l.filter(ok).length/l.length:null});
+    o.hrs=o.hasBed?Math.max(0,(wake+1440-bed)/60):null;if(!o.hasBed)o.bed=null;
+    o.gmin=o.gym?(mins('gym')||0):0;o.smin=Math.round(D.lib.ms/60000)||(o.course?mins('study'):0)||0;o.vid=D.lib.n||0;o.cid=D.lib.cid||'';
     return o}
-  function weights(){var d=load(K.dash,null);return d&&Array.isArray(d.w)&&d.w.length?d.w:[{d:'2026-11-21',v:68},{d:'2026-12-11',v:72}]}
+  // آخر لحظة في اليوم k (بعد نص الليل لحد نهاية اليوم)
+  function dayEndAt(k,st){return toDate(addDays(k,1)).getTime()+((st||settings()).dayEnd||0)*60000}
+  // مؤقت اتنسي شغال في يوم فات: بيتقفل عند نهاية بلوكه (أو نهاية اليوم لو بدأ بعد البلوك)
+  function closeStale(now){now=now||Date.now();var st=settings(),T=clock(st).today,n=0;
+    dayKeys().filter(function(k){return k<T}).slice(-7).forEach(function(k){var d=day(k),ch=false;
+      Object.keys(d.timer).forEach(function(id){var t=d.timer[id];if(!t.start)return;
+        var b=dayItems(k,st).blocks.filter(function(o){return o.b.id===id})[0],end=dayEndAt(k,st),be=b?toDate(k).getTime()+b.b.e*60000:end;
+        var cap=Math.min(now,t.start<be?be:end);t.acc=(t.acc||0)+Math.max(0,cap-t.start);t.start=0;ch=true;n++});
+      if(ch)store(K.day+k,d)});return n}
+  function weights(){var d=load(K.dash,null),w=d&&Array.isArray(d.w)?d.w.filter(function(x){return isObj(x)&&typeof x.d==='string'&&isFinite(+x.v)&&+x.v>0}).map(function(x){return{d:x.d,v:+x.v}}):[];return w.length?w:[{d:'2026-11-21',v:68},{d:'2026-12-11',v:72}]}
   function weight(){var w=weights();return w[w.length-1].v}
 
   // ---- النسخ الاحتياطي: كل مفاتيح يومي
@@ -158,6 +197,6 @@
     if(document.body)start();else document.addEventListener('DOMContentLoaded',start)}
 
   window.Y={dmy:dmy,enhanceDates:enhanceDates,confirm:confirmBox,K:K,COL:COL,uid:uid,clone:clone,load:load,store:store,key:key,toDate:toDate,addDays:addDays,fmt:fmt,B:B,tk:tk,defaults:defaults,settings:settings,foodDefaults:foodDefaults,food:food,
-    clock:clock,natural:natural,typeOf:typeOf,setType:setType,blocks:blocks,gymBlock:gymBlock,mealBlocks:mealBlocks,studySlot:studySlot,day:day,saveDay:saveDay,dayKeys:dayKeys,mealsOf:mealsOf,supsOf:supsOf,
+    clock:clock,natural:natural,typeOf:typeOf,setType:setType,blocks:blocks,gymBlock:gymBlock,mealBlocks:mealBlocks,studySlot:studySlot,day:day,saveDay:saveDay,dayKeys:dayKeys,hasData:hasData,snap:snap,planOf:planOf,closeStale:closeStale,dayEndAt:dayEndAt,mealsOf:mealsOf,supsOf:supsOf,
     lib:lib,libToday:libToday,mealLabel:mealLabel,dayItems:dayItems,isDone:isDone,setDone:setDone,record:record,weight:weight,weights:weights,exportAll:exportAll,validBackup:validBackup,importAll:importAll,wipe:wipe,applyLook:applyLook,changed:changed};
 })();

@@ -63,6 +63,9 @@ iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg
     if(d.yawmiLook)look(String(d.yawmiLook));
     if(d.yawmiChanged&&SYNC.indexOf(d.yawmiChanged)>-1){clearTimeout(nt);nt=setTimeout(syncN,1500);if(d.yawmiChanged==='all')look(Y.settings().look)}
     if(d.yawmiTimer&&N)N.timer(d.yawmiTimer).catch(function(){})});
+  // مؤقت اتنسي شغال في يوم فات بيتقفل، وصورة خطة النهارده بتتحفظ
+  function tidy(){try{if(Y.closeStale()&&N)N.timer({on:false}).catch(function(){})}catch(e){}try{Y.snap()}catch(e){}}
+  tidy();
   setTimeout(function(){syncN();if(N)N.backup(false).catch(function(){})},1200);
   function show(v,force){
     if(!FILES[v])v='today';
@@ -83,7 +86,7 @@ iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg
   lockNow();
   document.addEventListener('visibilitychange',function(){var L=Y.settings().lock;
     if(document.hidden)hiddenAt=Date.now();
-    else{if(hiddenAt&&Date.now()-hiddenAt>=((L&&L.after)||0)*60000)lockNow();hiddenAt=0;
+    else{if(hiddenAt&&Date.now()-hiddenAt>=((L&&L.after)||0)*60000)lockNow();hiddenAt=0;tidy();
       try{frame.contentWindow.postMessage({yawmiRefresh:1},'*')}catch(e){}}});
 })();
 </script>

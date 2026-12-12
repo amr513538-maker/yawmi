@@ -171,8 +171,9 @@ button.tagb{cursor:pointer;border-style:dashed}
   function has(a,x){return a.indexOf(x)>-1}
   function done(x){return Y.isDone(rec,x.id)||(x.k==='course'&&D.lib.done)}
   function saveDay(){Y.saveDay(view,rec)}
-  function itemsOf(i){var id=B[i].b.id,out=B[i].items.filter(function(x){return rec.moved[x.id]===undefined||rec.moved[x.id]===id}).map(function(x){return{x:x}});
-    B.forEach(function(o,j){if(j!==i)o.items.forEach(function(x){if(rec.moved[x.id]===id)out.push({x:x,from:o.b.n})})});return out}
+  function mv(x){var t=rec.moved[x.id];return t!==undefined&&B.some(function(o){return o.b.id===t})?t:undefined}
+  function itemsOf(i){var id=B[i].b.id,out=B[i].items.filter(function(x){var t=mv(x);return t===undefined||t===id}).map(function(x){return{x:x}});
+    B.forEach(function(o,j){if(j!==i)o.items.forEach(function(x){if(mv(x)===id)out.push({x:x,from:o.b.n})})});return out}
   function left(i){return itemsOf(i).filter(function(o){return !o.x.opt&&!done(o.x)&&!has(rec.skip,o.x.id)})}
   function state(i){var rel=view<C.today?-1:(view>C.today?1:0),b=B[i].b,it=itemsOf(i).filter(function(o){return !o.x.opt}),l=left(i).length;
     var t=rel<0?'past':(rel>0?'next':(C.min>=b.e?'past':(C.min>=b.s?'now':'next')));
@@ -182,7 +183,9 @@ button.tagb{cursor:pointer;border-style:dashed}
   function elapsed(id){var t=rec.timer[id];if(!t)return 0;return (t.acc||0)+(t.start?Date.now()-t.start:0)}
   function running(id){return !!(rec.timer[id]&&rec.timer[id].start)}
   function defOpen(i){return i===nowIdx()||(view===C.today&&!!B[i].b.timer&&running(B[i].b.id))}
-  function toggleTimer(b){var tm=rec.timer[b.id]||{acc:0,start:0},now=Date.now();
+  function stopAll(){var n=0,now=Date.now();Object.keys(rec.timer).forEach(function(k){var o=rec.timer[k];if(o&&o.start){o.acc=(o.acc||0)+now-o.start;o.start=0;n++}});return n}
+  function timerOff(){try{window.parent.postMessage({yawmiTimer:{on:false}},'*')}catch(e){}}
+  function toggleTimer(b){if(Y.closeStale())rec=Y.day(view);var tm=rec.timer[b.id]||{acc:0,start:0},now=Date.now();
     if(tm.start){tm.acc+=now-tm.start;tm.start=0}
     else{Object.keys(rec.timer).forEach(function(k){var o=rec.timer[k];if(k!==b.id&&o&&o.start){o.acc=(o.acc||0)+now-o.start;o.start=0}});tm.start=now}
     rec.timer[b.id]=tm;saveDay();tellTimer(b)}
@@ -193,10 +196,11 @@ button.tagb{cursor:pointer;border-style:dashed}
       chips+='<div class="chip'+(ok?' ok':'')+'">'+esc(m.n)+(its.length>1?' '+c+' من '+its.length:'')+'</div>'});
     return{chips:chips,n:n,dn:dn,s:of?Math.round(100*got/of):0}}
 
-  function render(){S=Y.applyLook();C=Y.clock(S);D=Y.dayItems(view,S);rec=D.rec;B=D.blocks;
+  var shown=view;
+  function render(){S=Y.applyLook();C=Y.clock(S);if(C.today!==shown){if(view===shown)view=C.today;open={};replan=null;shown=C.today;Y.closeStale()}D=Y.dayItems(view,S);rec=D.rec;B=D.blocks;
     var d=toDate(view),rel=view<C.today?-1:(view>C.today?1:0),type=D.type,ni=nowIdx(),auto=type===Y.natural(view,S);
     $('dayname').textContent=DAYS[d.getDay()]+(rel===0?'':(view===shift(C.today,-1)?' (أمس)':(view===shift(C.today,1)?' (بكرة)':'')));
-    $('date').textContent=Y.dmy(view);
+    $('date').textContent=Y.dmy(view);$('reset').hidden=view>C.today;
     $('prev').disabled=view<=shift(C.today,-30);$('next').disabled=view>=shift(C.today,7);
     var tg='<span class="tagb fill">'+(type==='off'?'أجازة':'يوم شغل')+(auto?'':' (يدوي)')+'</span>';
     if(D.lib.c)tg+='<span class="tagb">كورس '+esc(D.lib.c.name)+'</span>';
@@ -250,20 +254,21 @@ button.tagb{cursor:pointer;border-style:dashed}
     else if(d.skip!==undefined){left(+d.skip).forEach(function(q){if(!has(rec.skip,q.x.id))rec.skip.push(q.x.id)});replan=null;saveDay()}
     else if(d.timer!==undefined||d.btimer!==undefined){b=B[+(d.timer!==undefined?d.timer:d.btimer)].b;toggleTimer(b)}
     else if(d.treset!==undefined||d.btreset!==undefined){b=B[+(d.treset!==undefined?d.treset:d.btreset)].b;Y.confirm('تصفّر المؤقت؟','وقت «'+b.n+'» المتسجل النهارده هيتمسح.',function(){delete rec.timer[b.id];saveDay();tellTimer(b);render()},'صفّر');return}
-    else if(t.id==='reset'){Y.confirm('تمسح علامات اليوم ده؟','كل علامات ومؤقتات يوم '+$('date').textContent+' هتتمسح، ومعاها اللي أكلته في اليوم ده.',function(){rec={};Y.saveDay(view,{});render()},'امسح');return}
+    else if(t.id==='reset'){Y.confirm('تمسح علامات اليوم ده؟','كل علامات ومؤقتات يوم '+$('date').textContent+' هتتمسح، ومعاها اللي أكلته في اليوم ده.',function(){var r=Object.keys(rec.timer).some(function(k){return rec.timer[k]&&rec.timer[k].start});rec={};Y.saveDay(view,{});if(r)timerOff();render()},'امسح');return}
     else return;
     render()});
   $('tl').addEventListener('change',function(ev){var id=ev.target.dataset.id;if(!id)return;var on=ev.target.checked,x=null;B.forEach(function(o){o.items.forEach(function(q){if(q.id===id)x=q})});
-    Y.setDone(rec,id,on);if(x&&x.k==='sleep'){if(on&&view===C.today)rec.bed=C.min;else if(!on)delete rec.bed}saveDay();render()});
+    Y.setDone(rec,id,on);if(x&&x.k==='sleep'){var sb=null;B.forEach(function(o){o.items.forEach(function(q){if(q.id===id)sb=o.b})});if(on&&view===C.today&&sb&&C.min>=sb.s-60)rec.bed=C.min;else if(!on)delete rec.bed}saveDay();render()});
   function go(k){view=k;open={};replan=null;render()}
   $('prev').addEventListener('click',function(){go(shift(view,-1))});
   $('next').addEventListener('click',function(){go(shift(view,1))});
   $('tags').addEventListener('click',function(ev){var t=ev.target.closest('button');if(!t)return;
     if(t.id==='gotoday')go(C.today);
-    if(t.id==='flip'){Y.setType(view,D.type==='off'?'work':'off');go(view)}});
+    if(t.id==='flip'){var fl=function(){if(stopAll()){saveDay();timerOff()}Y.setType(view,D.type==='off'?'work':'off');go(view)},ex=(S.exc||[]).filter(function(e){return e.d===view})[0];
+      if(ex&&ex.n){Y.confirm('ترجّع اليوم لطبيعته؟','اليوم ده متسجل استثنائي بملاحظة «'+ex.n+'»، والملاحظة هتتمسح.',fl,'رجّعه');return}fl()}});
   var lastMin=C.min;
   setInterval(function(){var c=Y.clock(S),el=$('h-timer');
-    if(c.min!==lastMin||c.today!==C.today){var was=C.today;lastMin=c.min;if(view===was&&c.today!==was)view=c.today;render();return}
+    if(c.min!==lastMin||c.today!==C.today){lastMin=c.min;render();return}
     if(el&&running(el.dataset.b))el.textContent=hms(elapsed(el.dataset.b));
     [].forEach.call(document.querySelectorAll('.tm-live'),function(x){if(running(x.dataset.b))x.textContent=hms(elapsed(x.dataset.b))})},1000);
   window.addEventListener('message',function(ev){if(ev.data&&ev.data.yawmiRefresh)render()});

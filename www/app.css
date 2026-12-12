@@ -32,3 +32,6 @@ body{background:transparent!important;padding:0!important;margin:0}
 /* مؤقت جوه كارت البلوك، قبل ميعاده أو بعده */
 .bk .timer.bt{padding:10px 14px}
 .bk .timer.bt b{font-size:22px}
+/* أجزاء رقم أمس: «15 من 30» في سطر واحد */
+.parts div{grid-template-columns:78px 1fr auto!important}
+.parts b{white-space:nowrap;min-width:46px}

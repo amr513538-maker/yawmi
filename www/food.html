@@ -209,7 +209,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   var DEF=Y.foodDefaults();
   var PRE=[['بروتين','سكوب',24,120,'post'],['ماس جينر','سكوب',20,380,'post'],['كرياتين','5 جم',0,0,'pre'],['فيتامين د','حباية',0,0,'meal:m1'],['أوميجا 3','كبسولة',0,0,'meal:m2'],['مكمل تاني','جرعة',0,0,'time']];
   var st=Y.food();st.dtype=Y.typeOf(TODAY,S);st.look=S.look;st.day=Y.day(TODAY);
-  function save(){var o=Y.clone(st);delete o.day;delete o.dtype;delete o.look;Y.store(KEY,o);Y.saveDay(TODAY,st.day)}
+  function save(){var o=Y.clone(st);delete o.day;delete o.dtype;delete o.look;Y.store(KEY,o);var cur=Y.day(TODAY);['sel','ate','extra','sup'].forEach(function(k){cur[k]=st.day[k]});Y.saveDay(TODAY,cur);st.day=cur}
   var ui={tab:'day',open:null,fq:'',ff:'all',fed:null,sed:null,err:'',note:'',addm:false,sc:'none'};
 
   // ---- الحساب
@@ -300,10 +300,10 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
     h+='<section class="card"><h2>المراجعة الأسبوعية</h2><p class="hint">بتقارن أكلك باتجاه وزنك، وتقولك تزوّد ولا تقلّل. محتاجة 14 يوم تسجيل.</p><div class="kv"><span>أيام مسجّلة</span><b>'+Math.min(n,14)+' من 14</b></div><div class="bar"><i style="width:'+Math.min(100,Math.round(n/14*100))+'%"></i></div>'
       +(!rv?'<p class="hint">لسه بجمع بيانات. مش هحكم قبل ما تكمل 14 يوم.</p>':(rv.need?'<p class="hint">محتاج قراءتين وزن على الأقل في آخر 4 أسابيع. سجّل وزنك من المتابعة.</p>'
         :'<div class="kv"><span>اتجاه الوزن</span><b><bdi dir="ltr">'+(rv.r>0?'+':'')+(Math.round(rv.r*10)/10)+'</bdi> كجم في الأسبوع</b></div><div class="kv"><span>الهدف</span><b>'+rv.band[0]+' إلى '+rv.band[1]+' كجم</b></div><div class="kv"><span>متوسط أكلك</span><b>'+rv.k+' سعرة</b></div><p class="verdict'+(rv.d?' bad':'')+'" style="font-size:16px">'+(rv.d>0?'وزنك بيزيد أبطأ من الهدف.':(rv.d<0?'بتزيد أسرع من الهدف، والزيادة السريعة أغلبها دهون.':'ماشي على المعدل المستهدف. كمّل زي ما انت.'))+'</p>'
-          +(rv.d?'<button type="button" class="btn primary" data-act="applysc" data-d="'+rv.d+'">'+(rv.d>0?'زوّد':'قلّل')+' هدف السعرات '+Math.abs(rv.d)+'</button>':'')))+'</section>';
+          +(rv.d&&st.kcalAt&&Y.addDays(st.kcalAt,7)>TODAY?'<p class="hint">اتعدّل هدف السعرات يوم '+Y.dmy(st.kcalAt)+'. المراجعة الجاية بعد أسبوع من التعديل، عشان الوزن ياخد وقته.</p>':(rv.d?'<button type="button" class="btn primary" data-act="applysc" data-d="'+rv.d+'">'+(rv.d>0?'زوّد':'قلّل')+' هدف السعرات '+Math.abs(rv.d)+'</button>':''))))+'</section>';
     h+='<section class="card"><div class="row"><h2>شكل المراجعة</h2><span class="ex">مثال</span></div><div class="chipsel" role="group" aria-label="أمثلة">'+[['slow','وزن ثابت'],['ok','ماشي صح'],['fast','أسرع من الهدف']].map(function(x){return '<button type="button" data-act="sc" data-v="'+x[0]+'" aria-pressed="'+(ui.sc===x[0])+'">'+x[1]+'</button>'}).join('')+'</div>';
     if(SC[ui.sc]){var s=SC[ui.sc];h+='<div class="kv"><span>اتجاه الوزن</span><b>'+s.w+'</b></div><div class="kv"><span>الهدف</span><b>ربع إلى نص كيلو</b></div><div class="kv"><span>متوسط أكلك</span><b>'+s.k+' سعرة</b></div><p class="verdict'+(s.d?' bad':'')+'" style="font-size:16px">'+s.v+'</p>'
-      +(s.d?'<button type="button" class="btn primary" data-act="applysc" data-d="'+s.d+'">'+(s.d>0?'زوّد':'قلّل')+' هدف السعرات '+Math.abs(s.d)+'</button><p class="hint">بعد التطبيق، تبويب اليوم هيقترح عليك تضيف أو تشيل إيه بالظبط.</p>':'')}
+      +(s.d?'<button type="button" class="btn" disabled>'+(s.d>0?'زوّد':'قلّل')+' هدف السعرات '+Math.abs(s.d)+'</button><p class="hint">ده مثال للعرض. الزرار بيشتغل في مراجعتك الحقيقية بعد 14 يوم تسجيل.</p>':'')}
     else h+='<p class="hint">اختار مثال عشان تشوف المراجعة هتقولك إيه. الأرقام هنا مش بتاعتك.</p>';
     h+='<div class="kv"><span>هدف السعرات الحالي</span><b>'+st.kcal+'</b></div>'+(ui.note?'<div class="msg" role="status">'+ui.note+'</div>':'')+'</section>';
     var need={};meals().forEach(function(m){optItems(m).forEach(function(q){need[q[0]]=(need[q[0]]||0)+q[1]*7})});var ids=Object.keys(need);
@@ -367,9 +367,10 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
     else if(a==='addsnack')keep(function(){var nm=newMeal(+d.t<720?'سناك الصبح':'سناك',+d.t,[[['yog',1],['banana',1],['peanut',1]].filter(function(q){return food(q[0])})]);ui.open=nm.id;ui.note='اتضافت «'+esc(nm.n)+'» الساعة '+fmt(+d.t)+'.'});
     else if(a==='move')keep(function(){if(st.dtype==='off')m.to=+d.t;else m.t=+d.t;save();ui.note='اتنقلت «'+esc(m.n)+'» لـ'+fmt(+d.t)+'.'});
     else if(a==='auto')keep(auto);
-    else if(a==='repeat')keep(function(){var y=Y.day(Y.addDays(TODAY,-1));st.day.sel=Y.clone(y.sel);st.day.extra=Y.clone(y.extra);save();ui.note='اتنسخت اختيارات امبارح. علّم على اللي أكلته.'});
+    else if(a==='repeat'){var rp=function(){var y=Y.day(Y.addDays(TODAY,-1));st.day.sel=Y.clone(y.sel);st.day.extra=Y.clone(y.extra);save();ui.note='اتنسخت اختيارات امبارح. علّم على اللي أكلته.'};
+      if(Object.keys(st.day.sel).length||Object.keys(st.day.extra).some(function(k){return st.day.extra[k].length}))confirmDel('تستبدل اختيارات النهارده؟','اختيارات وإضافات وجبات النهارده هتتبدل باللي أكلته امبارح.',rp,'استبدل');else keep(rp)}
     else if(a==='sc')keep(function(){ui.sc=d.v});
-    else if(a==='applysc')keep(function(){st.kcal+= +d.d;save();ui.note='هدف السعرات بقى '+st.kcal+'. افتح تبويب اليوم تشوف الاقتراحات.'});
+    else if(a==='applysc')keep(function(){st.kcal=(+st.kcal||0)+(+d.d);st.kcalAt=TODAY;save();ui.note='هدف السعرات بقى '+st.kcal+'. افتح تبويب اليوم تشوف الاقتراحات.'});
     else if(a==='ff')keep(function(){ui.ff=d.v});
     else if(a==='fed')keep(function(){ui.fed=d.id||null});
     else if(a==='delfood'){var f=food(d.id),us=st.meals.filter(function(x){return x.opts.some(function(o){return o.some(function(q){return q[0]===f.id})})}).map(function(x){return x.n});
@@ -403,6 +404,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   document.addEventListener('click',function(ev){var b=ev.target.closest('[data-set],[data-dt]');if(!b||b.closest('#view'))return;
     keep(function(){if(b.dataset.set)st.look=b.dataset.set;else{st.dtype=b.dataset.dt;ui.open=null}save()})});
   [].forEach.call(document.querySelectorAll('.nav a'),function(a){a.addEventListener('click',function(e){e.preventDefault();if(a.classList.contains('on'))keep(function(){ui.tab='day'})})});
+  window.addEventListener('message',function(ev){if(!ev.data||!ev.data.yawmiRefresh)return;if(Y.clock().today!==TODAY){location.reload();return}st.day=Y.day(TODAY);render()});
   render();
 })();
 </script>

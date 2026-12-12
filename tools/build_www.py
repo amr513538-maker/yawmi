@@ -54,13 +54,20 @@ p.rep("<div class=\"kv\"><span>أيام مسجّلة</span><b>'+n+' من 14</b><
 """<div class="kv"><span>أيام مسجّلة</span><b>'+Math.min(n,14)+' من 14</b></div><div class="bar"><i style="width:'+Math.min(100,Math.round(n/14*100))+'%"></i></div>'
       +(!rv?'<p class="hint">لسه بجمع بيانات. مش هحكم قبل ما تكمل 14 يوم.</p>':(rv.need?'<p class="hint">محتاج قراءتين وزن على الأقل في آخر 4 أسابيع. سجّل وزنك من المتابعة.</p>'
         :'<div class="kv"><span>اتجاه الوزن</span><b><bdi dir="ltr">'+(rv.r>0?'+':'')+(Math.round(rv.r*10)/10)+'</bdi> كجم في الأسبوع</b></div><div class="kv"><span>الهدف</span><b>'+rv.band[0]+' إلى '+rv.band[1]+' كجم</b></div><div class="kv"><span>متوسط أكلك</span><b>'+rv.k+' سعرة</b></div><p class="verdict'+(rv.d?' bad':'')+'" style="font-size:16px">'+(rv.d>0?'وزنك بيزيد أبطأ من الهدف.':(rv.d<0?'بتزيد أسرع من الهدف، والزيادة السريعة أغلبها دهون.':'ماشي على المعدل المستهدف. كمّل زي ما انت.'))+'</p>'
-          +(rv.d?'<button type="button" class="btn primary" data-act="applysc" data-d="'+rv.d+'">'+(rv.d>0?'زوّد':'قلّل')+' هدف السعرات '+Math.abs(rv.d)+'</button>':'')))+'</section>';""")
+          +(rv.d&&st.kcalAt&&Y.addDays(st.kcalAt,7)>TODAY?'<p class="hint">اتعدّل هدف السعرات يوم '+Y.dmy(st.kcalAt)+'. المراجعة الجاية بعد أسبوع من التعديل، عشان الوزن ياخد وقته.</p>':(rv.d?'<button type="button" class="btn primary" data-act="applysc" data-d="'+rv.d+'">'+(rv.d>0?'زوّد':'قلّل')+' هدف السعرات '+Math.abs(rv.d)+'</button>':''))))+'</section>';""")
 p.rep("<p class=\"hint\">الحاجات اليدوية (زي الملح والزيت) بتضيفها من الإعدادات.</p></section>';",
 "'+(S.shop||[]).map(function(x){var id='man:'+x,on=!!st.bought[id];return '<label class=\"chk'+(on?' on':'')+'\"><input type=\"checkbox\" data-bought=\"'+esc(id)+'\"'+(on?' checked':'')+'><span>'+esc(x)+'</span></label>'}).join('')+'<p class=\"hint\">الحاجات اليدوية (زي الملح والزيت) بتضيفها من الإعدادات، ثم الوجبات.</p></section>';")
 # كرر أكل امبارح
 p.rep("+'<button type=\"button\" class=\"btn primary\" data-act=\"auto\">اقترح لي يوم كامل</button></section>';",
 "+'<button type=\"button\" class=\"btn primary\" data-act=\"auto\">اقترح لي يوم كامل</button>'+(function(){var y=Y.day(Y.addDays(TODAY,-1));return Object.keys(y.ate).some(function(i){return y.ate[i]})?'<button type=\"button\" class=\"btn\" data-act=\"repeat\">كرر أكل امبارح</button>':''})()+'</section>';")
-p.rep("    else if(a==='auto')keep(auto);","    else if(a==='auto')keep(auto);\n    else if(a==='repeat')keep(function(){var y=Y.day(Y.addDays(TODAY,-1));st.day.sel=Y.clone(y.sel);st.day.extra=Y.clone(y.extra);save();ui.note='اتنسخت اختيارات امبارح. علّم على اللي أكلته.'});")
+p.rep("    else if(a==='auto')keep(auto);","    else if(a==='auto')keep(auto);\n    else if(a==='repeat'){var rp=function(){var y=Y.day(Y.addDays(TODAY,-1));st.day.sel=Y.clone(y.sel);st.day.extra=Y.clone(y.extra);save();ui.note='اتنسخت اختيارات امبارح. علّم على اللي أكلته.'};\n      if(Object.keys(st.day.sel).length||Object.keys(st.day.extra).some(function(k){return st.day.extra[k].length}))confirmDel('تستبدل اختيارات النهارده؟','اختيارات وإضافات وجبات النهارده هتتبدل باللي أكلته امبارح.',rp,'استبدل');else keep(rp)}")
+# الرجوع من الخلفية: لو اليوم اتغير الشاشة بتتفتح من جديد، وإلا بتقرا سجل اليوم من التخزين. والحفظ بيعدّل حقول الأكل بس في سجل اليوم
+p.rep("Y.saveDay(TODAY,st.day)}","var cur=Y.day(TODAY);['sel','ate','extra','sup'].forEach(function(k){cur[k]=st.day[k]});Y.saveDay(TODAY,cur);st.day=cur}")
+p.rep("  render();\n})();","  window.addEventListener('message',function(ev){if(!ev.data||!ev.data.yawmiRefresh)return;if(Y.clock().today!==TODAY){location.reload();return}st.day=Y.day(TODAY);render()});\n  render();\n})();")
+# كارت «مثال»: الزرار للعرض بس، ما بيغيّرش الهدف الحقيقي
+p.rep("""+(s.d?'<button type="button" class="btn primary" data-act="applysc" data-d="'+s.d+'">'+(s.d>0?'زوّد':'قلّل')+' هدف السعرات '+Math.abs(s.d)+'</button><p class="hint">بعد التطبيق، تبويب اليوم هيقترح عليك تضيف أو تشيل إيه بالظبط.</p>':'')""",
+      """+(s.d?'<button type="button" class="btn" disabled>'+(s.d>0?'زوّد':'قلّل')+' هدف السعرات '+Math.abs(s.d)+'</button><p class="hint">ده مثال للعرض. الزرار بيشتغل في مراجعتك الحقيقية بعد 14 يوم تسجيل.</p>':'')""")
+p.rep("else if(a==='applysc')keep(function(){st.kcal+= +d.d;","else if(a==='applysc')keep(function(){st.kcal=(+st.kcal||0)+(+d.d);st.kcalAt=TODAY;")
 shell('food',p.js,'الأكل')
 
 # ---------- الإعدادات
@@ -108,7 +115,7 @@ p.cut("    else if(a==='restore'){var raw=$('rs').value.trim(),obj=null;","},'ا
 """    else if(a==='restore'){var fl=$('rsf').files&&$('rsf').files[0],go2=function(raw){var obj=null;try{obj=JSON.parse(raw)}catch(e){}
         if(!raw){keep(function(){ui.perr='اختار ملف أو الصق النسخة الأول.'});return}
         if(Y.validBackup(obj)){var ss=null;try{ss=JSON.parse(obj.data[KEY])}catch(e){}
-          if(!ss||!ss.sched||!Array.isArray(ss.sched.work)||check(ss.sched.work).err){keep(function(){ui.perr='النسخة دي تالفة أو فيها مواعيد متعارضة، فمش هتتسترجع.'});return}
+          if(!ss||!ss.sched||!Array.isArray(ss.sched.work)||!ss.sched.work.length||check(ss.sched.work).err||(Array.isArray(ss.sched.off)&&check(ss.sched.off).err)){keep(function(){ui.perr='النسخة دي تالفة أو فيها مواعيد متعارضة، فمش هتتسترجع.'});return}
           confirmDel('استرجاع النسخة؟','كل بيانات التطبيق الحالية هتتبدل بنسخة '+Y.dmy(String(obj.at||'').slice(0,10))+' ('+Object.keys(obj.data).length+' عنصر).',function(){Y.importAll(obj);st=Y.settings();save();ui.note='اتسترجعت النسخة.'},'استرجع');return}
         keep(function(){ui.perr='ده مش ملف نسخة احتياطية سليم من يومي.'})};
       if(fl){var fr=new FileReader();fr.onload=function(){go2(String(fr.result||'').trim())};fr.onerror=function(){keep(function(){ui.perr='ما قدرتش أقرا الملف.'})};fr.readAsText(fl)}else go2($('rs').value.trim())}""")
@@ -133,6 +140,13 @@ p.cut("    else if(a==='update')keep(","مثال للرد.'})});",
 p.rep("<p class=\"hint\">في التطبيق بتتحفظ","<p class=\"hint\">بتتحفظ",0)
 left=[m.group(0) for m in re.finditer(r"[^'<>]{0,40}(نموذج|في التطبيق)[^'<>]{0,40}",p.js)]
 print('settings leftovers:',left)
+# «+ بلوك جديد» بيشتغل حتى لو مفيش بلوكات
+p.rep("slot?slot[0]:srt[srt.length-1].e,slot?slot[1]:srt[srt.length-1].e+30,0,{});ui.err=slot?'':","slot?slot[0]:(srt.length?srt[srt.length-1].e:480),slot?slot[1]:(srt.length?srt[srt.length-1].e:480)+30,0,{});ui.err=slot||!srt.length?'':")
+# رجوع الإعدادات الأصلية: البلوكات والمهام اللي بنفس الاسم بتحتفظ بمعرفاتها (عشان علامات الأيام ما تضيعش)، وبياناتي والقفل والأيام الاستثنائية والخط زي ما هم
+p.rep("'المواعيد والبلوكات والوجبات والتنبيهات هترجع زي أول مرة. علاماتك اليومية والوزن مش هيتمسحوا.',function(){var lk=st.look;st=clone(DEF);st.look=lk;",
+      "'الأيام والبلوكات والعلامات والتنبيهات وباقي الإعدادات هترجع زي أول مرة. علاماتك اليومية، والوزن، والأكل، والكورسات، وبياناتي، والرقم السري، والأيام الاستثنائية مش هيتغيروا.',function(){var lk=st.look,old=st;st=clone(DEF);st.look=lk;st.font=old.font;st.me=old.me;st.exc=old.exc;st.lock=old.lock;['work','off'].forEach(function(t){(st.sched[t]||[]).forEach(function(b){var ob=(old.sched[t]||[]).filter(function(x){return x.n===b.n})[0];if(!ob)return;b.id=ob.id;b.tasks.forEach(function(x){var ot=(ob.tasks||[]).filter(function(q){return q.t===x.t})[0];if(ot)x.id=ot.id})})});")
+p.rep("'+tot+' / 100</b>","'+tot+' من 100</b>")
+p.rep("el.textContent=tt+' / 100';","el.textContent=tt+' من 100';")
 shell('settings',p.js,'الإعدادات')
 print('built today, food, settings')
 
@@ -177,6 +191,15 @@ p.rep("if(ui.view==='wiz'&&ui.w.step===3&&/^w-(per|target)$/.test(t.id)){readWiz
 assert '.need' not in p.js, [m.start() for m in re.finditer(r'\.need',p.js)]
 left=[m.group(0) for m in re.finditer(r"[^'<>]{0,50}(نموذج|في التطبيق|للعرض)[^'<>]{0,50}",p.js)]
 print('courses leftovers:',left)
+# الرجوع من الخلفية: النهارده والبيانات بتتقري من جديد
+p.rep("  render();\n})();","  window.addEventListener('message',function(ev){if(ev.data&&ev.data.yawmiRefresh){db=Y.lib();render()}});\n  render();\n})();")
+# المؤقت: مؤقت على كورس اتمسح بيتشال، وحذف الكورس بيمسح مؤقته، و«وقّف الكورس» بيسأل لو المؤقت شغال
+p.rep("db.timer=db.timer||null;","db.timer=db.timer||null;if(db.timer&&!db.courses.some(function(q){return q.id===db.timer.id}))db.timer=null;")
+p.rep("db.courses=db.courses.filter(function(q){return q.id!==c.id});","db.courses=db.courses.filter(function(q){return q.id!==c.id});if(db.timer&&db.timer.id===c.id)db.timer=null;")
+p.rep("(c.status==='paused'?'كمّل':'إيقاف مؤقت')","(c.status==='paused'?'كمّل':'وقّف الكورس')")
+p.rep("    else if(a==='pause'){\n","    else if(a==='pause'&&c.status==='active'&&db.timer&&db.timer.id===c.id&&elapsed()>0&&!t.dataset.ok){confirmDel('توقف الكورس؟','المؤقت شغال على «'+esc(c.name)+'»، ووقته ('+hms(elapsed())+') هيضيع لو ما سجلتش الحصة الأول.',function(){t.dataset.ok='1';t.click()},'وقّف');return}\n    else if(a==='pause'){\n")
+p.rep("+wl.length+' / '+goal+' حصة</b>","+wl.length+' من '+goal+' حصة</b>")
+p.rep("+dn+' / '+sc.count+'</span>","+dn+' من '+sc.count+'</span>")
 shell('courses',p.js,'الكورسات')
 
 # ---------- المتابعة
@@ -208,6 +231,43 @@ p.cut("    h+='<h2 style=\"font-size:14px\">صور قبل وبعد</h2>","هتت
 p.rep("+'<button type=\"button\" class=\"btn\" data-act=\"pdf\">تصدير التقرير PDF</button></section>';","+'</section>';")
 p.rep("function nice(k){var d=toDate(k);return d.getDate()+' '+MON[d.getMonth()]+(d.getFullYear()!==toDate(T).getFullYear()?' '+d.getFullYear():'')}","function nice(k){return Y.dmy(k)}")
 p.rep("<h2>تقرير '+MON[toDate(T).getMonth()]+'</h2>","<h2>تقرير شهر '+T.slice(5,7)+'/'+T.slice(0,4)+'</h2>")
+# رقم يومي واحد مع شاشة اليوم: أجزاء الرقم من Y.record، والعلامة اللي مالهاش بنود ما بتتحسبش، والعلامات المخصصة داخلة
+p.rep("st.goal=+S.me.goal||0;","S.marks.forEach(function(m){st.pts[m.k]=m.on?m.p:0});st.goal=+S.me.goal||0;")
+p.rep("function skipPart(o,k){return (o.off","function skipPart(o,k){if(o.na&&o.na[k]!==undefined)return !!o.na[k];return (o.off")
+p.rep("PARTS.forEach(function(p){var m=S.marks.filter(function(x){return x.k===p[0]})[0];if(m)p[1]=m.n});","PARTS.forEach(function(p){var m=S.marks.filter(function(x){return x.k===p[0]})[0];if(m)p[1]=m.n});S.marks.forEach(function(m){if(!PARTS.some(function(p){return p[0]===m.k}))PARTS.push([m.k,m.n,m.p])});")
+p.rep("function part(o,k){if(k==='meal')return o.meal.filter(Boolean).length/o.meal.length;","function part(o,k){if(o.parts&&typeof o.parts[k]==='number')return o.parts[k];if(k==='meal')return o.meal.length?o.meal.filter(Boolean).length/o.meal.length:0;")
+p.rep("var u=a.filter(function(o){return !(o.off&&(k==='gym'||k==='course'))})","var u=a.filter(function(o){return !skipPart(o,k)})")
+p.rep("PARTS.filter(function(p){return !(y.off&&(p[0]==='gym'||p[0]==='course'))})","PARTS.filter(function(p){return !skipPart(y,p[0])})")
+p.rep("na=o.off&&(k==='gym'||k==='course')","na=k!=='score'&&skipPart(o,k)")
+p.rep("mo.filter(function(o){return !(o.off&&(p[0]==='gym'||p[0]==='course'))})","mo.filter(function(o){return !skipPart(o,p[0])})")
+# الأيام اللي مفيهاش أي تسجيل ما بتتحسبش أيام فاشلة
+p.rep("while(k<T){DAYS.push(Y.record(k,S,FD));k=addDays(k,1)}","while(k<T){var r0=Y.record(k,S,FD);if(r0.has)DAYS.push(r0);k=addDays(k,1)}")
+# النوم: من الأيام اللي ميعاد نومها متسجل بس
+p.rep("function avg(a,f){return a.length?a.reduce(function(x,o){return x+f(o)},0)/a.length:0}","function avg(a,f){var v=a.map(f).map(function(x){return typeof x==='boolean'?+x:x}).filter(function(x){return typeof x==='number'&&isFinite(x)});return v.length?v.reduce(function(x,y){return x+y},0)/v.length:0}\n  function hasSl(a){return a.some(function(o){return o.hrs!==null&&o.hrs!==undefined})}")
+p.rep("var ah=avg(w7,function(o){return o.hrs});if(ah<6.5)","var ah=avg(w7,function(o){return o.hrs});if(hasSl(w7)&&ah<6.5)")
+p.rep("dv=Math.round(b1-b0);","dv=hasSl(c.w7)&&hasSl(c.p7)?Math.round(b1-b0):0;")
+p.rep("for(var i=1;i<a.length;i++)(a[i-1].hrs<6.5?s1:s2).push(a[i].s);","for(var i=1;i<a.length;i++)if(a[i-1].hrs!==null)(a[i-1].hrs<6.5?s1:s2).push(a[i].s);")
+p.rep("function secSleep(c){var P=c.P,","function secSleep(c){if(!hasSl(c.P))return '<p class=\"hint\">مفيش ميعاد نوم متسجل لسه. علّم على مهمة النوم من شاشة اليوم وقت ما تنام فعلًا.</p>';var P=c.P,")
+p.rep("'<div class=\"'+(o.hrs<6.5?'lo':'')+'\"><b>'+num(o.hrs)+'</b><i style=\"height:'+Math.min(100,100*o.hrs/9)+'%\"></i>'","'<div class=\"'+(o.hrs!==null&&o.hrs<6.5?'lo':'')+'\"><b>'+(o.hrs===null?'—':num(o.hrs))+'</b><i style=\"height:'+Math.min(100,100*(o.hrs||0)/9)+'%\"></i>'")
+p.rep("' · نوم '+num(o.hrs)+' س</p>'","(o.hrs===null?'':' · نوم '+num(o.hrs)+' س')+'</p>'")
+p.rep("function(c){return num(avg(c.P,function(o){return o.hrs}))+' س في الليلة'}","function(c){return hasSl(c.P)?num(avg(c.P,function(o){return o.hrs}))+' س في الليلة':'مفيش تسجيل'}")
+# العدادات بصيغة «من»
+p.rep("' ('+y.meal.filter(Boolean).length+'/4)'","' ('+y.meal.filter(Boolean).length+' من '+y.meal.length+')'")
+p.rep("Math.round(p[2]*v)+'/'+p[2]+'</b>","Math.round(p[2]*v)+' من '+p[2]+'</b>")
+p.rep("أكل '+o.meal.filter(Boolean).length+'/4'","أكل '+o.meal.filter(Boolean).length+' من '+o.meal.length")
+p.rep("+'/'+c.P.length+' يوم كامل'","+' من '+c.P.length+' يوم كامل'")
+p.rep("+'/'+c.gD.length+' تمرين'","+' من '+c.gD.length+' تمرين'")
+p.js=p.js.replace("+' / '+","+' من '+"); assert "+' / '+" not in p.js
+p.rep("<small>أيام 4 وجبات كاملة</small>","<small>أيام الأكل الكامل</small>")
+p.rep("في الملخص بيظهر أهم 3 بس.","في الملخص بيظهر أهم '+(S.smart.max||3)+' بس.")
+p.rep("meas:['المقاسات والصور',","meas:['المقاسات',")
+p.sub(r"    else if\(a==='pdf'\)\{[^\n]*?top\(\)\}\n","")
+p.rep("  render();\n})();","  window.addEventListener('message',function(ev){if(ev.data&&ev.data.yawmiRefresh)location.reload()});\n  render();\n})();")
+# بيانات تالفة: الأوزان بتتفلتر وبتتحول أرقام، والحالة الباقية ما بتضيعش لو قايمة الأوزان فاضية
+p.rep("if(sv&&Array.isArray(sv.w)&&sv.w.length)st=sv}catch(e){}","if(sv&&typeof sv==='object'&&!Array.isArray(sv)){var w0=(Array.isArray(sv.w)?sv.w:[]).filter(function(x){return x&&typeof x.d==='string'&&isFinite(+x.v)&&+x.v>0}).map(function(x){x.v=+x.v;return x});sv.w=w0.length?w0:st.w;st=sv}}catch(e){}")
+p.rep("st.notes=st.notes||{};st.meas=st.meas||[];st.hide=st.hide||[];","st.notes=st.notes&&typeof st.notes==='object'&&!Array.isArray(st.notes)?st.notes:{};st.meas=Array.isArray(st.meas)?st.meas:[];st.hide=Array.isArray(st.hide)?st.hide:[];")
+# مسح نص الملاحظة وحفظها فاضية بيسأل قبل الحذف
+p.rep("if(k==='note'){v=$('in-note').value.trim();if(v)st.notes[ui.day]=v;else delete st.notes[ui.day];save()}","if(k==='note'){v=$('in-note').value.trim();if(v)st.notes[ui.day]=v;else if(st.notes[ui.day]){var dd=ui.day;confirmDel('حذف الملاحظة؟','الخانة فاضية، فملاحظة يوم '+nice(dd)+' هتتحذف.',function(){delete st.notes[dd];save()});return}save()}")
 assert not re.search(r'\bY\.',mockjs('progress'))
 p.js=re.sub(r'\bY\.','YW.',p.js)
 left=[m.group(0) for m in re.finditer(r"[^'<>]{0,60}(نموذج|في التطبيق|للعرض|مثال|pdf|PDF)[^'<>]{0,60}",p.js)]
