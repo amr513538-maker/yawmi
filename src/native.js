@@ -2,6 +2,7 @@
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
+import { App } from '@capacitor/app';
 
 const native = () => Capacitor.isNativePlatform();
 const TIMER_ID = 9100;
@@ -197,4 +198,8 @@ async function backup(manual) {
   }
 }
 
-window.YawmiNative = { sync, test, plan, timer, timerAction, backup, backupDue, status, ask, isNative: native };
+// زرار الرجوع: التطبيق هو اللي بيقرر (window.yawmiBack في index.html)، والخروج بـ exit
+function exit() { if (native()) App.exitApp(); }
+if (native()) App.addListener('backButton', () => { if (typeof window.yawmiBack === 'function') window.yawmiBack(); else exit(); });
+
+window.YawmiNative = { sync, test, plan, timer, timerAction, backup, backupDue, status, ask, exit, isNative: native };

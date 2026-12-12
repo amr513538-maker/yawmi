@@ -534,6 +534,11 @@ textarea.field{padding:10px 12px;font-family:inherit}
       if(!(h>=120&&h<=230))ui.perr='الطول من 120 لـ230 سم.';else if(g!==''&&!(+g>=40&&+g<=150))ui.perr='هدف الوزن من 40 لـ150 كجم.';else if(!s||!e||e<=s)ui.perr='نهاية الخطة لازم تكون بعد بدايتها.';
       else{st.me={name:$('me-name').value.trim(),height:h,goal:g,start:s,end:e,rate:st.me.rate};save();ui.note='اتحفظت بياناتك.'}})});
   [].forEach.call(document.querySelectorAll('.nav a'),function(a){a.addEventListener('click',function(e){e.preventDefault();if(a.classList.contains('on'))go('home')})});
+  var edSnap={},render0=render;
+  render=function(){render0();if(ui.page==='blocks'&&ui.ed!==null&&ui.draft&&edSnap.d!==ui.draft){var o=ui.draft;ui.draft=clone(o);readEd();edSnap={d:o,j:JSON.stringify(ui.draft)};ui.draft=o}};
+  window.backStep=function(){
+    if(ui.page==='blocks'&&ui.ed!==null&&ui.draft&&edSnap.d===ui.draft){readEd();return{dirty:JSON.stringify(ui.draft)!==edSnap.j,ask:'التعديلات على البلوك مش هتتحفظ.',run:function(){go('blocks')}}}
+    return null};
   render();
 })();
 // صورة التمرين بالحجم الكامل: دوسة على أي صورة عليها data-zoom
@@ -549,6 +554,27 @@ textarea.field{padding:10px 12px;font-family:inherit}
   var sx=null;document.addEventListener('touchstart',function(ev){if(box)sx=ev.touches[0].clientX},{passive:true});
   document.addEventListener('touchend',function(ev){if(!box||sx===null)return;var dx=ev.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>50){cur.i=1-cur.i;draw()}});
   window.YZoom={open:open,close:close,isOpen:function(){return !!box}};
+})();
+// زرار الرجوع جوه الشاشة: بيقفل أقرب حاجة مفتوحة، وبيرجّع true لو عمل حاجة.
+// backStep() بترجّع {run, form أو dirty, ask}: لو الفورم اتكتب فيه بيسأل «تسيب اللي كتبته؟» قبل run.
+// الترتيب: نافذة مفتوحة، ثم backStep() بتاعة الشاشة (فورم أو حاجة متفتحة أو تبويب أو يوم تاني)، ثم زرار «رجوع» اللي فوق.
+(function(){
+  function changed(e){if(e.disabled||/^(hidden|search|submit|button|reset)$/.test(e.type))return false;
+    if(e.type==='checkbox'||e.type==='radio')return e.checked!==e.defaultChecked;
+    if(e.tagName==='SELECT'){var d=0;[].forEach.call(e.options,function(o,i){if(o.defaultSelected)d=i});return e.options.length>0&&e.selectedIndex!==d}
+    return e.value!==e.defaultValue}
+  function dirty(root){return !!root&&[].some.call(root.querySelectorAll('input,textarea,select'),changed)}
+  function ask(run,text){Y.confirm('تسيب اللي كتبته؟',text||'اللي كتبته مش هيتحفظ.',run,'سيبه','كمّل')}
+  window.yawmiBack=function(){
+    if(window.YZoom&&YZoom.isOpen()){YZoom.close();return 'zoom'}
+    var no=document.getElementById('dlg-no');if(no){no.click();return 'dialog'}
+    var st=typeof window.backStep==='function'?window.backStep():null;
+    if(st){if(st.dirty||(st.form&&dirty(st.form)))ask(st.run,st.ask);else st.run();return st.why||'step'}
+    var hb=document.querySelector('#head .back');
+    if(hb){var f=[].filter.call(document.querySelectorAll('#view form'),function(x){return x.querySelector('[type=submit]')&&dirty(x)})[0];
+      if(f&&hb.dataset.act!=='wcancel')ask(function(){hb.click()});else hb.click();return 'page'}
+    return false};
+  window.YBack={dirty:dirty};
 })();
 </script>
 </body>

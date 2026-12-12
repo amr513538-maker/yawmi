@@ -215,5 +215,14 @@
     if(el&&running(el.dataset.b))el.textContent=hms(elapsed(el.dataset.b));
     [].forEach.call(document.querySelectorAll('.tm-live'),function(x){if(running(x.dataset.b))x.textContent=hms(elapsed(x.dataset.b))})},1000);
   window.addEventListener('message',function(ev){if(ev.data&&ev.data.yawmiRefresh)render()});
+  // زرار الرجوع (src/back.js): فورم الحاجات الثابتة، اختيار المعاد، الشرح المفتوح، ثم يوم تاني يرجع للنهارده
+  window.backStep=function(){
+    if(prepAdd)return{form:document.querySelector('[data-prepform]'),ask:'الحاجة اللي كتبتها مش هتتضاف.',run:function(){prepAdd=false;render()}};
+    if(wkPick)return{run:function(){wkPick=false;render()}};
+    if(slpPick)return{run:function(){slpPick=false;render()}};
+    if(replan!==null)return{run:function(){replan=null;render()}};
+    if(Object.keys(gHow).some(function(k){return gHow[k]}))return{run:function(){gHow={};render()}};
+    if(view!==C.today)return{why:'today',run:function(){go(C.today)}};
+    return null};
   render();
 })();

@@ -21,7 +21,11 @@ def shell(name,js,title,css=()):
     html=re.sub(r'<div class="pick2?">.*?</div>\s*</div>\n?','',html,flags=re.S)
     html=html.replace('</head>',''.join('<link rel="stylesheet" href="%s">\n'%c for c in ('app.css',)+tuple(css))+'</head>')
     assert 'class="pick' not in html.split('</style>')[-1],name
-    wr('www/%s.html'%name,html+'<script src="foodlib.js"></script>\n<script src="core.js"></script>\n<script>\n'+js+'</script>\n</body>\n</html>\n')
+    wr('www/%s.html'%name,html+'<script src="foodlib.js"></script>\n<script src="core.js"></script>\n<script>\n'+js+rd('src/back.js')+'</script>\n</body>\n</html>\n')
+END='\n  render();\n})();'
+def backstep(p,code):
+    """خطوة زرار الرجوع الخاصة بالشاشة (تقرأها src/back.js)، جوه الـIIFE قبل آخر render()."""
+    i=p.js.rindex(END); p.js=p.js[:i]+'\n  window.backStep=function(){'+code+'return null};'+p.js[i:]
 def mockjs(name):
     src=rd('src/mock/%s.html'%name); i=src.rindex('<script>')+len('<script>\n'); return src[i:src.rindex('</script>')]
 
@@ -104,6 +108,7 @@ p.cut("  function tabFoods(){return '<section class=\"card\"><h2>أكلاتي</h
 p.rep("لو عندك رقم أدق من على العلبة، عدّله من القائمة فوق.","لو عندك رقم أدق من على العلبة، افتحها من قسم «أكلاتي» في المكتبة فوق ودوس «تعديل الأكلة».")
 p.rep("    else if(a==='ff')keep(function(){ui.ff=d.v});\n","")
 p.rep("if(ev.target.id==='fq'){ui.fq=ev.target.value;$('flist').innerHTML=foodList()}","")
+backstep(p,"\n    function q(s){return document.querySelector(s)}\n    if(ui.fed!==null)return{form:q('[data-form=fedit]'),run:function(){keep(function(){ui.fed=null})}};\n    if(ui.sed!==null)return{form:q('[data-form=sedit]'),run:function(){keep(function(){ui.sed=null})}};\n    if(ui.addm)return{form:q('[data-form=meal]'),run:function(){keep(function(){ui.addm=false})}};\n    if(ui.tab==='foods'&&lu.open)return{run:function(){lu.open=null;render()}};\n    if(ui.tab==='day'&&ui.open)return{run:function(){keep(function(){ui.open=null})}};\n    if(ui.tab!=='day')return{form:ui.tab==='foods'?q('[data-form=fadd]'):null,run:function(){ui.tab='day';ui.err='';ui.note='';render();window.scrollTo(0,0)}};\n    ")
 shell('food',p.js,'الأكل',css=('food_prov.css','food_protein.css','food_lib.css'))
 
 # ---------- الإعدادات
@@ -194,6 +199,9 @@ p.rep("data:st.abk.on?","train:(Y.trainSys(st.train.active,st)||{n:''}).n,data:s
 p.rep("function render(){var f={home:home,","function render(){var f={train:pTrain,home:home,")
 p.rep("  function go(p){ui.page=p;","  function go(p){if(p==='train'){tu.sub='home';tu.edit=false;tu.pick=null}ui.page=p;")
 p.rep("  function render(){",rd('src/train.js')+"  function render(){")
+# زرار الرجوع في محرر البلوك: نسخة مقروءة من الفورم وقت فتحه (من غير ما نلمس المسودة) عشان نعرف لو اتغير
+i=p.js.rindex(END); p.js=p.js[:i]+"\n  var edSnap={},render0=render;\n  render=function(){render0();if(ui.page==='blocks'&&ui.ed!==null&&ui.draft&&edSnap.d!==ui.draft){var o=ui.draft;ui.draft=clone(o);readEd();edSnap={d:o,j:JSON.stringify(ui.draft)};ui.draft=o}};"+p.js[i:]
+backstep(p,"\n    if(ui.page==='blocks'&&ui.ed!==null&&ui.draft&&edSnap.d===ui.draft){readEd();return{dirty:JSON.stringify(ui.draft)!==edSnap.j,ask:'التعديلات على البلوك مش هتتحفظ.',run:function(){go('blocks')}}}\n    ")
 shell('settings',p.js+rd('src/zoom.js'),'الإعدادات',css=('train.css',))
 print('built today, food, settings')
 
@@ -249,6 +257,7 @@ p.rep("+wl.length+' / '+goal+' حصة</b>","+wl.length+' من '+goal+' حصة</b
 p.rep("+dn+' / '+sc.count+'</span>","+dn+' من '+sc.count+'</span>")
 # المراجعة المتباعدة: الفاصل حسب الصندوق الحالي قبل الترقية (1، 2، 4، 7، 14 يوم) — Cepeda 2006
 p.rep("w.box=Math.min(5,w.box+1);w.due=addDays(T,IV[w.box]);","w.due=addDays(T,IV[Math.min(5,Math.max(1,w.box))]);w.box=Math.min(5,w.box+1);")
+backstep(p,"\n    if(ui.view==='wiz'&&ui.w&&ui.w.step>1)return{run:function(){document.querySelector('[data-act=wprev]').click()}};\n    if(ui.view==='home'&&ui.open)return{run:function(){ui.open=null;render()}};\n    if(ui.view==='home'&&ui.mode!=='courses')return{run:function(){ui.mode='courses';render();window.scrollTo(0,0)}};\n    ")
 shell('courses',p.js,'الكورسات')
 
 # ---------- المتابعة
@@ -371,6 +380,7 @@ assert not re.search(r'\bY\.',mockjs('progress'))
 p.js=re.sub(r'\bY\.','YW.',p.js)
 left=[m.group(0) for m in re.finditer(r"[^'<>]{0,60}(نموذج|في التطبيق|للعرض|مثال|pdf|PDF)[^'<>]{0,60}",p.js)]
 print('progress leftovers:'); [print('   ',x) for x in left]
+backstep(p,"\n    if(ui.edit)return{run:function(){ui.edit=false;render()}};\n    if(ui.day)return{run:function(){keep(function(){ui.day=null})}};\n    if(Object.keys(ui.open).some(function(k){return ui.open[k]}))return{run:function(){keep(function(){ui.open={}})}};\n    if(ui.tab!=='sum')return{run:function(){ui.tab='sum';ui.draft=null;render();window.scrollTo(0,0)}};\n    ")
 shell('progress','var YW=window.Y;\n'+p.js,'المتابعة',css=('progress_train.css',))
 for f in ['core.js','app.css','train.css','progress_train.css','food_prov.css','food_protein.css','food_lib.css','foodlib.js']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
 # صور التمارين (Free Exercise DB، ملكية عامة): src/ex → www/ex

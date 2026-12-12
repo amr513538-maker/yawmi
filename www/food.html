@@ -544,7 +544,37 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
     keep(function(){if(b.dataset.set)st.look=b.dataset.set;else{st.dtype=b.dataset.dt;ui.open=null}save()})});
   [].forEach.call(document.querySelectorAll('.nav a'),function(a){a.addEventListener('click',function(e){e.preventDefault();if(a.classList.contains('on'))keep(function(){ui.tab='day'})})});
   window.addEventListener('message',function(ev){if(!ev.data||!ev.data.yawmiRefresh)return;if(Y.clock().today!==TODAY){location.reload();return}st.day=Y.day(TODAY);render()});
+  window.backStep=function(){
+    function q(s){return document.querySelector(s)}
+    if(ui.fed!==null)return{form:q('[data-form=fedit]'),run:function(){keep(function(){ui.fed=null})}};
+    if(ui.sed!==null)return{form:q('[data-form=sedit]'),run:function(){keep(function(){ui.sed=null})}};
+    if(ui.addm)return{form:q('[data-form=meal]'),run:function(){keep(function(){ui.addm=false})}};
+    if(ui.tab==='foods'&&lu.open)return{run:function(){lu.open=null;render()}};
+    if(ui.tab==='day'&&ui.open)return{run:function(){keep(function(){ui.open=null})}};
+    if(ui.tab!=='day')return{form:ui.tab==='foods'?q('[data-form=fadd]'):null,run:function(){ui.tab='day';ui.err='';ui.note='';render();window.scrollTo(0,0)}};
+    return null};
   render();
+})();
+// زرار الرجوع جوه الشاشة: بيقفل أقرب حاجة مفتوحة، وبيرجّع true لو عمل حاجة.
+// backStep() بترجّع {run, form أو dirty, ask}: لو الفورم اتكتب فيه بيسأل «تسيب اللي كتبته؟» قبل run.
+// الترتيب: نافذة مفتوحة، ثم backStep() بتاعة الشاشة (فورم أو حاجة متفتحة أو تبويب أو يوم تاني)، ثم زرار «رجوع» اللي فوق.
+(function(){
+  function changed(e){if(e.disabled||/^(hidden|search|submit|button|reset)$/.test(e.type))return false;
+    if(e.type==='checkbox'||e.type==='radio')return e.checked!==e.defaultChecked;
+    if(e.tagName==='SELECT'){var d=0;[].forEach.call(e.options,function(o,i){if(o.defaultSelected)d=i});return e.options.length>0&&e.selectedIndex!==d}
+    return e.value!==e.defaultValue}
+  function dirty(root){return !!root&&[].some.call(root.querySelectorAll('input,textarea,select'),changed)}
+  function ask(run,text){Y.confirm('تسيب اللي كتبته؟',text||'اللي كتبته مش هيتحفظ.',run,'سيبه','كمّل')}
+  window.yawmiBack=function(){
+    if(window.YZoom&&YZoom.isOpen()){YZoom.close();return 'zoom'}
+    var no=document.getElementById('dlg-no');if(no){no.click();return 'dialog'}
+    var st=typeof window.backStep==='function'?window.backStep():null;
+    if(st){if(st.dirty||(st.form&&dirty(st.form)))ask(st.run,st.ask);else st.run();return st.why||'step'}
+    var hb=document.querySelector('#head .back');
+    if(hb){var f=[].filter.call(document.querySelectorAll('#view form'),function(x){return x.querySelector('[type=submit]')&&dirty(x)})[0];
+      if(f&&hb.dataset.act!=='wcancel')ask(function(){hb.click()});else hb.click();return 'page'}
+    return false};
+  window.YBack={dirty:dirty};
 })();
 </script>
 </body>

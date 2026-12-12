@@ -267,9 +267,9 @@
   function applyLook(){var st=settings(),p=document.getElementById('phone');if(p){p.dataset.look=st.look||'1';p.dataset.font=st.font||'m'}return st}
 
   // نافذة تأكيد عامة (قاعدة: أي حذف لازم تأكيد)
-  function confirmBox(title,text,yes,label){var o=document.createElement('div'),last=document.activeElement;o.className='ov';
+  function confirmBox(title,text,yes,label,no){var o=document.createElement('div'),last=document.activeElement;o.className='ov';
     o.innerHTML='<div class="dlg" role="alertdialog" aria-modal="true"><h2></h2><p></p><div class="acts"><button type="button" class="btn del"></button><button type="button" class="btn">إلغاء</button></div></div>';
-    o.querySelector('h2').textContent=title;o.querySelector('p').textContent=text;var bs=o.querySelectorAll('button');bs[0].textContent=label||'حذف';bs[0].id='dlg-yes';bs[1].id='dlg-no';
+    o.querySelector('h2').textContent=title;o.querySelector('p').textContent=text;var bs=o.querySelectorAll('button');bs[0].textContent=label||'حذف';if(no)bs[1].textContent=no;bs[0].id='dlg-yes';bs[1].id='dlg-no';
     function close(run){document.removeEventListener('keydown',esc);o.remove();if(run)yes();else if(last&&document.contains(last))last.focus()}
     function esc(e){if(e.key==='Escape')close(false)}
     o.addEventListener('click',function(e){if(e.target===bs[0])close(true);else if(e.target===bs[1]||e.target===o)close(false)});

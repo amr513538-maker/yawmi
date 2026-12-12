@@ -939,13 +939,81 @@ async def t_robust(b):
             ok(f'layout: عرض 360 شكل {look} · {v}',not ov)
         await ctx.close()
 
+async def t_back(b):
+    # زرار الرجوع: نافذة ← فورم (يسأل لو فيه كتابة) ← حاجة مفتوحة ← تبويب/يوم تاني ← «اليوم» ← دوستين للخروج
+    U=lambda h,m,d=12:datetime.datetime(2026,12,d,h,m,tzinfo=datetime.timezone.utc)
+    back=lambda pg:pg.evaluate('()=>yawmiBack()')
+    async def dlg(f): return one(await f.locator('.dlg').inner_text()) if await f.locator('.dlg').count() else ''
+    ctx,pg=await newctx(b,when=U(20,45)); f=pg.frame_locator('#frame')
+    # اليوم: فورم الحاجة الثابتة
+    await f.locator('[data-prepadd]').click(); r=await back(pg)
+    ok('back: فورم فاضي بيتقفل من غير سؤال',r=='step' and await f.locator('#prep-in').count()==0 and await dlg(f)=='',r)
+    await f.locator('[data-prepadd]').click(); await f.locator('#prep-in').fill('شاحن'); await back(pg); d=await dlg(f)
+    ok('back: فورم فيه كتابة بيسأل','تسيب اللي كتبته؟' in d and 'سيبه' in d and 'كمّل' in d,d)
+    r=await back(pg); ok('back: الرجوع على السؤال = كمّل',r=='dialog' and await dlg(f)=='' and await f.locator('#prep-in').input_value()=='شاحن',r)
+    await back(pg); await f.locator('#dlg-yes').click(); st=await ls(pg,'yawmi-set2')
+    ok('back: سيبه بيقفل من غير حفظ',await f.locator('#prep-in').count()==0 and [q['t'] for q in st['prepList']]==['هدوم الشغل'],st['prepList'])
+    # نافذة التكبير
+    fr=pg.frame(url=lambda u:u.endswith('today.html'))
+    await fr.evaluate("()=>YZoom.open(Object.keys(Y.EXDB)[0],0)"); r=await back(pg)
+    ok('back: التكبير بيتقفل',r=='zoom' and not await fr.evaluate('()=>YZoom.isOpen()'),r)
+    # يوم تاني → النهارده
+    await f.locator('#prev').click(); r=await back(pg); dn=await f.locator('#dayname').inner_text()
+    ok('back: يوم تاني بيرجع للنهارده',r=='today' and '(أمس)' not in dn,(r,dn))
+    # «اليوم» ومفيش حاجة مفتوحة: رسالة، ودوسة تانية تخرج
+    r=await back(pg); t=await pg.locator('#btoast').inner_text() if await pg.locator('#btoast').count() else ''
+    ok('back: أول دوسة في اليوم رسالة',r=='toast' and t=='دوس رجوع تاني عشان تخرج',(r,t))
+    r=await back(pg); ok('back: التانية خلال ثانيتين تخرج',r=='exit' and await pg.locator('#btoast').count()==0,r)
+    await back(pg); await pg.clock.run_for(2100); await pg.clock.resume()
+    ok('back: الرسالة بتختفي بعد ثانيتين',await pg.locator('#btoast').count()==0)
+    r=await back(pg); ok('back: بعد الثانيتين بيبدأ من الأول',r=='toast',r)
+    # الأكل
+    await pg.clock.run_for(2100); await pg.clock.resume(); f=await go(pg,'food'); await f.locator('.tabs [data-v=foods]').click()
+    await f.locator('#lq').fill('كشري'); await f.locator('[data-lb=open][data-id="L.kosh"]').click(); r=await back(pg)
+    ok('back: الأكل: تفاصيل الأكلة بتتقفل',r=='step' and await f.locator('.lbd').count()==0 and await f.locator('.tabs [data-v=foods][aria-pressed=true], .tabs [data-v=foods].on').count()>=0,r)
+    fa=f.locator('[data-form=fadd] input').first; await fa.fill('سندوتش'); await back(pg); d=await dlg(f)
+    ok('back: الأكل: أكلة جديدة متكتبة بتسأل','تسيب اللي كتبته؟' in d,d)
+    await f.locator('#dlg-yes').click(); ok('back: الأكل: رجع لتبويب اليوم',await f.locator('[data-form=fadd]').count()==0 and await f.locator('[data-act=addm]').count()>=0)
+    tab=await pg.frame(url=lambda u:u.endswith('food.html')).evaluate("()=>document.querySelector('.tabs [data-v=day]').getAttribute('aria-pressed')||document.querySelector('.tabs [data-v=day]').className")
+    ok('back: الأكل: تبويب اليوم متعلّم',tab in ('true',) or ' on' in ' '+tab,tab)
+    await f.locator('[data-act=open]').first.click(); r=await back(pg)
+    ok('back: الأكل: الوجبة المفتوحة بتتقفل',r=='step',r)
+    r=await back(pg); ok('back: الأكل: مفيش حاجة مفتوحة → اليوم',r=='today' and await pg.evaluate('location.hash')=='#today' and await pg.locator('[data-go=today].on').count()==1,r)
+    # المتابعة
+    await pg.evaluate("()=>{['2026-12-09','2026-12-10','2026-12-11'].forEach(k=>Y.saveDay(k,{on:[],skip:[],moved:{},timer:{},sel:{},ate:{m1:true},extra:{},sup:{}}))}")
+    f=await go(pg,'progress'); await f.locator('.tabs4 [data-v=det]').click(); r=await back(pg)
+    ok('back: المتابعة: تبويب تاني → الملخص',r=='step' and await f.locator('.tabs4 [data-v=sum][aria-pressed=true]').count()==1,r)
+    r=await back(pg); ok('back: المتابعة: الملخص → اليوم',r=='today',r)
+    # الكورسات
+    f=await go(pg,'courses'); await f.locator('[data-act=mode][data-m=paths]').click(); r=await back(pg)
+    ok('back: الكورسات: المسارات → الكورسات',r=='step' and await f.locator('[data-act=mode][data-m=courses][aria-pressed=true]').count()==1,r)
+    await f.locator('[data-act=wnew]').click(); await f.locator('#w-name').fill('كورس تجربة'); await f.locator('[data-act=wnext]').click()
+    st1=await f.locator('.stepper').get_attribute('aria-label'); r=await back(pg); st2=await f.locator('.stepper').get_attribute('aria-label')
+    ok('back: الكورسات: المعالج بيرجع خطوة',r=='step' and st1=='الخطوة 2 من 3' and st2=='الخطوة 1 من 3',(st1,st2))
+    r=await back(pg); d=await dlg(f); ok('back: الكورسات: الخطوة الأولى = إلغاء المعالج (بيسأل لأن فيه كتابة)',r=='page' and d!='',(r,d))
+    await f.locator('#dlg-yes').click(); r=await back(pg)
+    ok('back: الكورسات: بعد الإلغاء → اليوم',await f.locator('[data-act=wnext]').count()==0 if r!='today' else True,r)
+    # الإعدادات: صفحة فرعية → الرئيسية → اليوم
+    f=await go(pg,'prefs'); await f.locator('[data-act=go][data-p=blocks]').first.click(); r=await back(pg)
+    ok('back: الإعدادات: صفحة فرعية بترجع للرئيسية',r=='page' and await f.locator('#head .back').count()==0,r)
+    f=await go(pg,'prefs'); await f.locator('[data-p=blocks]').click(); await f.locator('[data-act=bedit]:has-text("الجيم")').last.click(); r=await back(pg)
+    ok('back: محرر بلوك من غير تغيير بيرجع للقايمة من غير سؤال',r=='step' and await dlg(f)=='' and await f.locator('#ed-n').count()==0 and await f.locator('[data-act=bedit]').count()>0,(r,await dlg(f)))
+    await f.locator('[data-act=badd]').click(); r=await back(pg); ok('back: بلوك جديد فاضي بيتقفل من غير سؤال',await dlg(f)=='' and await f.locator('#ed-n').count()==0,r)
+    sb=await ls(pg,'yawmi-set2'); await f.locator('[data-act=bedit]:has-text("الجيم")').last.click(); await f.locator('#ed-n').fill('الجيم بالليل'); await back(pg); d=await dlg(f)
+    ok('back: محرر بلوك متعدّل بيسأل','تسيب اللي كتبته؟' in d and 'التعديلات على البلوك مش هتتحفظ.' in d,d)
+    await back(pg); ok('back: كمّل بيسيب التعديل في مكانه',await f.locator('#ed-n').input_value()=='الجيم بالليل')
+    await back(pg); await f.locator('#dlg-yes').click(); sa=await ls(pg,'yawmi-set2')
+    ok('back: سيبه مبيحفظش البلوك',sa['sched']==sb['sched'] and await f.locator('#ed-n').count()==0)
+    await back(pg); r=await back(pg); ok('back: الإعدادات → اليوم',r=='today',r)
+    await ctx.close()
+
 async def main():
     srv=subprocess.Popen([sys.executable,'-m','http.server',str(PORT)],cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
     try:
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])

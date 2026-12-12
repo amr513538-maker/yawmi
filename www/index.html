@@ -33,6 +33,7 @@ iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg
 .lock button{min-height:48px;padding:0 28px;border:0;border-radius:var(--r-s);background:var(--accent);color:var(--on);font:inherit;font-weight:700;cursor:pointer}
 .lock .err{color:var(--now);font-weight:700;min-height:22px}
 .phone{position:relative}
+.btoast{position:absolute;inset-inline:16px;bottom:86px;z-index:60;background:var(--ink);color:var(--bg);border-radius:var(--r-s);padding:12px 14px;text-align:center;font-weight:700;font-size:14px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -84,6 +85,14 @@ iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg
     o.querySelector('form').addEventListener('submit',function(e){e.preventDefault();if(inp.value===Y.settings().lock.pin)o.remove();else{o.querySelector('#lock-err').textContent='الرقم غلط';inp.value='';inp.focus()}});
     setTimeout(function(){inp.focus()},50)}
   lockNow();
+  // زرار الرجوع في التليفون: الشاشة تقفل اللي مفتوح فيها، وإلا نرجع لـ«اليوم»، وفي «اليوم» دوستين ورا بعض تخرج
+  var bt=0,bel=null;
+  window.yawmiBack=function(){
+    if(!document.getElementById('lock')){var r=false;try{r=frame.contentWindow.yawmiBack()}catch(e){}if(r)return r;
+      if(cur!=='today'){try{location.hash='today'}catch(x){}show('today');return 'today'}}
+    if(bt&&Date.now()-bt<2000){bt=0;if(bel)bel.remove();if(N)N.exit();return 'exit'}
+    bt=Date.now();if(bel)bel.remove();bel=document.createElement('div');bel.className='btoast';bel.id='btoast';bel.setAttribute('role','status');bel.textContent='دوس رجوع تاني عشان تخرج';phone.appendChild(bel);
+    var me=bel;setTimeout(function(){if(me===bel){me.remove();bel=null;bt=0}},2000);return 'toast'};
   document.addEventListener('visibilitychange',function(){var L=Y.settings().lock;
     if(document.hidden)hiddenAt=Date.now();
     else{if(hiddenAt&&Date.now()-hiddenAt>=((L&&L.after)||0)*60000)lockNow();hiddenAt=0;tidy();
