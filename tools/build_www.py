@@ -326,12 +326,17 @@ p.rep("وزيادة ربع إلى نص كيلو في الأسبوع.</p></sectio
 p.rep("if(st.goal&&r!==null){var rU=Math.max(-.5,Math.min(.5,r));","if(st.goal&&r!==null){var rU=Math.max(-BAND[1],Math.min(BAND[1],r));")
 p.rep("+(st.goal?'<div><span>توصل هدف الوزن ('+num(st.goal)+')<small>'+(rU>0&&st.goal>lastW.v?'باقي '+num(st.goal-lastW.v)+' كجم'",
       "+(st.goal?'<div><span>توصل هدف الوزن ('+num(st.goal)+')<small>'+(rU>0&&st.goal>lastW.v?'باقي '+num(st.goal-lastW.v)+' كجم'+(st.goal>wNow()?'. بمعدلك الحالي التاريخ ده، وبالمعدل العلمي ('+nice(goalEta(wNow()).da)+' – '+nice(goalEta(wNow()).db)+')':'')")
+# التمرين في قسم الجيم: سجل التمارين الواضح بدل الدواير، قياس الأسبوع، مجموعات العضلات الفعلية، والنوم والتمرين
+p.sub(r"'<p class=\"hint\">سجل التمارين: الدايرة أكبر كل ما التمرين أطول\.</p>'\+weekGrid\(P,function\(o\)\{.*?\}\)\s*\+'<div class=\"row\"><span class=\"hint\">خطة 6 شهور","'<h3 class=\"sub\">سجل التمارين</h3>'+gymLog(P)+'<div class=\"row\"><span class=\"hint\">خطة 6 شهور")
+p.rep("""<i style="width:'+(100*el/diff(END,START))+'%"></i></div>';""","""<i style="width:'+(100*el/diff(END,START))+'%"></i></div>'+gymTrain(c);""")
+p.rep("  function secGym(c){",rd('src/progress_train.js')+"  function secGym(c){")
+p.rep("    else if(a==='day')keep(","    else if(a==='gday')keep(function(){GSEL=GSEL===d?null:d});\n    else if(a==='ltip')keep(function(){TT[k]=TT[k]===+d?undefined:+d});\n    else if(a==='day')keep(")
 assert not re.search(r'\bY\.',mockjs('progress'))
 p.js=re.sub(r'\bY\.','YW.',p.js)
 left=[m.group(0) for m in re.finditer(r"[^'<>]{0,60}(نموذج|في التطبيق|للعرض|مثال|pdf|PDF)[^'<>]{0,60}",p.js)]
 print('progress leftovers:'); [print('   ',x) for x in left]
-shell('progress','var YW=window.Y;\n'+p.js,'المتابعة')
-for f in ['core.js','app.css','train.css']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
+shell('progress','var YW=window.Y;\n'+p.js,'المتابعة',css=('progress_train.css',))
+for f in ['core.js','app.css','train.css','progress_train.css']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
 # صور التمارين (Free Exercise DB، ملكية عامة): src/ex → www/ex
 os.makedirs(os.path.join(R,'www','ex'),exist_ok=True)
 for f in sorted(os.listdir(os.path.join(R,'src','ex'))):

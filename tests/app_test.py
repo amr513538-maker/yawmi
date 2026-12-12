@@ -689,6 +689,46 @@ async def t_wake(b):
     r=await pg.evaluate("()=>[Y.day('2026-12-12').wake,Y.day('2026-12-13').wake]"); ok('wake: قيمة تالفة بتتشال',r==[None,None],r)
     await ctx.close()
 
+SEED_GYM="""()=>{var sys=Y.trainSys('arnold'),pos=0,k='2026-11-21',short=['2026-11-23','2026-11-29','2026-12-05','2026-12-08'],bi=0;
+ while(k<'2026-12-12'){var D=Y.dayItems(k),rec=D.rec;rec.bed=short.indexOf(Y.addDays(k,1))>-1?1500:1380;
+  if(D.type!=='off'&&k!=='2026-12-01'){var dd=sys.days[sys.week[pos]],half=short.indexOf(k)>-1,sets={};dd.ex.forEach(function(e){var a=[];for(var j=0;j<e.s;j++)a.push(!half||j===0);sets[e.id]=a});
+   var g={sys:'arnold',pos:pos,sets:sets,test:{}};if(pos===0){g.test.bench={w:75+2.5*bi,r:8};bi++}if(pos===1)g.test.ohp={w:45,r:7};rec.gw=g;pos=(pos+1)%6;
+   D.blocks.forEach(function(o){o.items.forEach(function(x){if(x.k==='gym')Y.setDone(rec,x.id,true)})})}
+  Y.saveDay(k,rec);k=Y.addDays(k,1)}}"""
+async def t_ptrain(b):
+    # المتابعة: سجل التمارين، قياس الأسبوع، مجموعات العضلات الفعلية، والنوم والتمرين
+    async def opengym(pg):
+        f=await go(pg,'progress'); await f.locator('.tabs4 [data-act=tab][data-v=det]').click(); await f.locator('[data-act=per][data-v=all]').click()
+        await f.locator('[data-act=sopen][data-k=gym]').click(); return f
+    ctx,pg=await newctx(b); await pg.evaluate(SEED_GYM); await pg.reload(); await pg.wait_for_timeout(500); f=await opengym(pg)
+    sec=f.locator('#sec-gym')
+    ok('ptrain: شرح الألوان',one(await sec.locator('.glg').inner_text())=='✓ | اتمرنت | × | فوّت | راحة',one(await sec.locator('.glg').inner_text()))
+    n=[await sec.locator('.glog .gc.'+c).count() for c in ['ok','no','rs','td']]
+    ok('ptrain: سجل التمارين 17 تمرين، يوم فايت، 3 راحة، والنهارده',n==[17,1,3,1],n)
+    ok('ptrain: أول يوم فيه الشهر',await sec.locator('.glog .gc').first.locator('b').inner_text()=='21/11')
+    await sec.locator('.glog [data-d="2026-12-01"]').click(); t=await sec.locator('.glog + .tip').inner_text()
+    ok('ptrain: تفاصيل يوم فايت',t=='الثلاثاء 01/12/2026 · فوّت التمرين',t)
+    await sec.locator('.glog [data-d="2026-11-21"]').click(); t=await sec.locator('.glog + .tip').inner_text()
+    ok('ptrain: تفاصيل يوم تمرين','السبت 21/11/2026 · اتمرنت صدر وضهر' in t and '21 من 21 مجموعة' in t,t)
+    await sec.locator('.glog [data-d="2026-11-21"]').click(); ok('ptrain: دوسة تانية بتقفل التفاصيل',await sec.locator('.glog + .tip').count()==0)
+    L=sec.locator('.lift'); ok('ptrain: رسمين للقياس',await L.count()==2)
+    t=one(await L.nth(0).inner_text()); ok('ptrain: البنش 3 قياسات وتغيير','بنش بريس بالبار' in t and '3 قياسات' in t and '80 × 8' in t and '+6.3 كجم' in t and 'ثابت' not in t,t)
+    ok('ptrain: نقطة لكل قياس',await L.nth(0).locator('[data-act=ltip]').count()==3)
+    await L.nth(0).locator('[data-act=ltip]').first.click(); t=await sec.locator('.lift .tip').first.inner_text()
+    ok('ptrain: دوسة على نقطة','21/11/2026 · 75 كجم × 8 عدة · أقصى متوقع 95 كجم' in t,t)
+    t=one(await L.nth(1).inner_text()); ok('ptrain: الكتف ثابت بتحذير','ثابت آخر 3 قياسات' in t and '+0 كجم' in t,t)
+    ok('ptrain: جدول الأرقام',await L.nth(0).locator('.tbl tbody tr').count()==3)
+    rows=await sec.locator('.vol>div').all_inner_texts(); ok('ptrain: مجموعات 9 عضلات',len(rows)==9,rows)
+    cal=[r for r in rows if r.startswith('سمانة')][0]; ok('ptrain: السمانة أقل من 10 برتقالي',await sec.locator('.vol>div.lo:has-text("سمانة")').count()==1,cal)
+    t=one(await sec.inner_text())
+    ok('ptrain: النوم والتمرين','بعد نوم 7 ساعات أو أكتر | 100%' in t and 'في 12 تمرين' in t and 'في 4 تمرين' in t and 'لما بتنام أقل من 7 ساعات بتكمّل' in t and 'مش إثبات' in t,t[-400:])
+    await ctx.close()
+    # من غير تمارين متسجلة
+    ctx,pg=await newctx(b); await pg.evaluate("()=>{for(var i=1;i<=8;i++){var k=Y.addDays('2026-12-12',-i),r=Y.day(k);r.bed=1380;Y.saveDay(k,r)}}"); await pg.reload(); await pg.wait_for_timeout(500); f=await opengym(pg)
+    t=one(await f.locator('#sec-gym').inner_text())
+    ok('ptrain: من غير بيانات تمرين','لسه ما سجلتش قياس' in t and 'مفيش تمارين متسجلة في الفترة دي' in t and 'محتاج 3 تمارين على الأقل' in t,t[-500:])
+    await ctx.close()
+
 async def t_plan(b):
     ctx,pg=await newctx(b)
     P=await pg.evaluate("()=>YawmiNative.plan(Y)")
@@ -760,7 +800,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])
