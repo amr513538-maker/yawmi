@@ -459,6 +459,42 @@ async def t_science(b):
     ok('science: اختيارات النوم 7 وأكتر',o==['7 ساعات','7 ونص','8 ساعات'] and val=='420',(o,val))
     await ctx.close()
 
+async def t_sleep(b):
+    # «ما نمتش قبل 12»: النوم بعد الميعاد بيتسجل بساعته وما بيتحسبش في علامة النوم
+    U=lambda h,m,d=12:datetime.datetime(2026,12,d,h,m,tzinfo=datetime.timezone.utc)
+    K='yawmi-day-2026-12-12'
+    async def card(f):
+        if await f.locator('.items li:has-text("نوم قبل")').count()==0: await f.locator('.bk-h:has-text("والنوم")').click()
+    async def rec(pg): return await pg.evaluate("()=>{var r=Y.record('2026-12-12');return [r.sleep,r.hrs,Y.day('2026-12-12').bed===undefined?null:Y.day('2026-12-12').bed,!!Y.day('2026-12-12').late]}")
+    ctx,pg=await newctx(b,when=U(21,15)); f=pg.frame_locator('#frame'); await card(f)
+    ok('sleep: زرار «ما نمتش قبل 12» من 11 بالليل',await f.locator('[data-slp=late]').inner_text()=='ما نمتش قبل 12 بالليل')
+    await f.locator('[data-slp=late]').click(); r=await rec(pg)
+    ok('sleep: ما نمتش → مش محسوب وساعة النوم لسه',r==[False,None,None,True],r)
+    await pg.clock.set_system_time(U(22,40)); await pg.wait_for_timeout(1200); await card(f)
+    await f.locator('[data-slp=now]').click(); r=await rec(pg)
+    ok('sleep: نمت دلوقتي 12:40 → اتسجلت الساعة ومش في الميعاد',r[0] is False and r[2]==1480 and r[3] and abs(r[1]-350/60)<1e-9,r)
+    ok('sleep: الكارت بيقول نمت إمتى','نمت 12:40 ص' in await f.locator('.items li:has-text("نوم قبل")').inner_text())
+    await f.locator('[data-slp=undo]').click(); r=await rec(pg); ok('sleep: تراجع',r==[False,None,None,False],r)
+    await f.locator('.items li:has-text("نوم قبل") input').click(); r=await rec(pg)
+    ok('sleep: العلامة بعد 12 بتتسجل متأخر',r[0] is False and r[2]==1480 and r[3],r)
+    ok('sleep: العلامة ما بتفضلش متعلمة',not await f.locator('.items li:has-text("نوم قبل") input').is_checked())
+    await f.locator('[data-slp=pick]').click(); await f.locator('#slp-t').fill('23:50'); await f.locator('[data-slp=save]').click(); r=await rec(pg)
+    ok('sleep: اختار ساعة قبل 12 → في الميعاد',r[0] is True and r[2]==1430 and not r[3],r)
+    await f.locator('.items li:has-text("نوم قبل") input').click(); r=await rec(pg); ok('sleep: شيل العلامة بيمسح الساعة',r==[False,None,None,False],r)
+    await ctx.close()
+    # قبل 12 العلامة عادي
+    ctx,pg=await newctx(b,when=U(21,50)); f=pg.frame_locator('#frame'); await card(f)
+    await f.locator('.items li:has-text("نوم قبل") input').click(); r=await rec(pg)
+    ok('sleep: العلامة قبل 12 → في الميعاد',r[0] is True and r[2]==1430 and not r[3],r)
+    await ctx.close()
+    # يوم فات: «نمت الساعة كام؟»
+    ctx,pg=await newctx(b,when=U(5,0,13)); f=pg.frame_locator('#frame'); await f.locator('#prev').click(); await card(f)
+    t=await f.locator('.items li:has-text("نوم قبل")').inner_text()
+    ok('sleep: امبارح بيسأل نمت الساعة كام','نمت الساعة كام؟' in t and await f.locator('[data-slp=now]').count()==0,t)
+    await f.locator('[data-slp=pick]').click(); await f.locator('#slp-t').fill('01:10'); await f.locator('[data-slp=save]').click(); r=await rec(pg)
+    ok('sleep: ساعة يوم فات بعد نص الليل',r[0] is False and r[2]==1510 and r[3],r)
+    await ctx.close()
+
 async def t_plan(b):
     ctx,pg=await newctx(b)
     P=await pg.evaluate("()=>YawmiNative.plan(Y)")
@@ -530,7 +566,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])

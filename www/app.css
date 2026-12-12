@@ -35,3 +35,9 @@ body{background:transparent!important;padding:0!important;margin:0}
 /* أجزاء رقم أمس: «15 من 30» في سطر واحد */
 .parts div{grid-template-columns:78px 1fr auto!important}
 .parts b{white-space:nowrap;min-width:46px}
+/* مهمة النوم: «ما نمتش قبل الميعاد» وساعة النوم */
+.items .slp{display:flex;gap:6px;flex-wrap:wrap;padding:0 0 10px 0;margin-inline-start:34px}
+.items .slp .btn{min-height:40px;font-size:13px;padding:0 12px}
+.items .slp-pick{display:flex;gap:6px;padding:0 0 10px 0;margin-inline-start:34px}
+.items .slp-pick .field{width:auto;flex:1}
+.items li>em{display:block;margin:-4px 0 8px;margin-inline-start:34px;font-style:normal;font-size:12.5px;color:var(--muted)}

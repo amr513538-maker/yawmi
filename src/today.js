@@ -77,7 +77,7 @@
         if(!it.length)h+='<li class="info">'+(b.rest?'راحة':'مفيش مهام في البلوك ده')+'</li>';
         it.forEach(function(q){var x=q.x,sk=has(rec.skip,x.id);
           h+='<li'+(sk?' class="skipd"':'')+'><label><input type="checkbox" data-id="'+esc(x.id)+'"'+(done(x)?' checked':'')+(rel>0?' disabled':'')+'><span><b class="tx">'+esc(x.t)+'</b>'
-            +(x.d&&!(q.from&&x.id.indexOf('sup:')===0)?'<small>'+esc(x.d)+'</small>':'')+(q.from?'<em>منقولة من '+esc(q.from)+'</em>':'')+(sk?'<em>اتلغت النهارده</em>':'')+'</span></label></li>'});
+            +(x.d&&!(q.from&&x.id.indexOf('sup:')===0)?'<small>'+esc(x.d)+'</small>':'')+(q.from?'<em>منقولة من '+esc(q.from)+'</em>':'')+(sk?'<em>اتلغت النهارده</em>':'')+'</span></label>'+(x.k==='sleep'?sleepRow(x,b):'')+'</li>'});
         h+='</ul>'}
       if(s==='miss'){var tg2=targetOf();h+='<div class="miss"><div class="miss-row"><span>فاتك '+missed.length+(missed.length===1?' مهمة':' مهام')+'</span><button type="button" class="btn" data-replan="'+b.id+'">أعد التخطيط</button></div>';
         if(replan===b.id)h+='<div class="miss-opts"><button type="button" class="btn primary" data-move="'+i+'"'+(view===C.today&&tg2>-1?'':' disabled')+'>انقلهم لـ'+(view===C.today&&tg2>-1?esc(B[tg2].b.n):'بلوك جاي')+'</button><button type="button" class="btn" data-skip="'+i+'">الغيهم النهارده</button></div>';
@@ -85,7 +85,7 @@
       h+='</div></li>'});
     $('tl').innerHTML=h}
 
-  document.querySelector('.body').addEventListener('click',function(ev){var t=ev.target.closest('button');if(!t)return;var d=t.dataset,i,b;
+  document.querySelector('.body').addEventListener('click',function(ev){var t=ev.target.closest('button');if(!t)return;var d=t.dataset,i,b;if(d.slp){sleepAct(d.slp);return}
     if(d.open!==undefined){var oi=-1;B.forEach(function(o,j){if(o.b.id===d.open)oi=j});var cur=open[d.open]!==undefined?open[d.open]:(oi>-1&&defOpen(oi));open[d.open]=!cur}
     else if(d.replan!==undefined){replan=replan===d.replan?null:d.replan}
     else if(d.move!==undefined){var tg=targetOf();if(tg<0)return;left(+d.move).forEach(function(q){rec.moved[q.x.id]=B[tg].b.id});open[B[tg].b.id]=true;replan=null;saveDay()}
@@ -96,8 +96,26 @@
     else return;
     render()});
   $('tl').addEventListener('change',function(ev){var id=ev.target.dataset.id;if(!id)return;var on=ev.target.checked,x=null;B.forEach(function(o){o.items.forEach(function(q){if(q.id===id)x=q})});
-    Y.setDone(rec,id,on);if(x&&x.k==='sleep'){var sb=null;B.forEach(function(o){o.items.forEach(function(q){if(q.id===id)sb=o.b})});if(on&&view===C.today&&sb&&C.min>=sb.s-60)rec.bed=C.min;else if(!on)delete rec.bed}saveDay();render()});
-  function go(k){view=k;open={};replan=null;render()}
+    Y.setDone(rec,id,on);if(x&&x.k==='sleep'){var sb=null;B.forEach(function(o){o.items.forEach(function(q){if(q.id===id)sb=o.b})});if(on&&view===C.today&&sb&&C.min>=sb.e){Y.setDone(rec,id,false);rec.late=true;rec.bed=C.min}else if(on&&view===C.today&&sb&&C.min>=sb.s-60){rec.bed=C.min;delete rec.late}else if(!on){delete rec.bed;delete rec.late}}saveDay();render()});
+  // النوم: الميعاد هو نهاية بلوك مهمة النوم. بعده النوم بيتسجل متأخر بساعته
+  var slpPick=false;
+  function dlTxt(m){return m%1440===0?'12 بالليل':fmt(m)}
+  function sleepRow(x,b){var isT=view===C.today,bed=typeof rec.bed==='number'?rec.bed:null,dl=b.e,h='',bt=function(a,l,c){return '<button type="button" class="btn'+(c?' '+c:'')+'" data-slp="'+a+'">'+l+'</button>'};
+    if(done(x))return bed!==null?'<em>نمت '+fmt(bed)+'</em>':'';
+    var pick=slpPick?'<div class="slp-pick"><input class="field" type="time" id="slp-t" aria-label="نمت الساعة كام" value="'+(bed!==null?pad(Math.floor(bed%1440/60))+':'+pad(bed%60):'')+'">'+bt('save','سجّل','primary')+'</div>':'';
+    if(rec.late)return '<em>ما نمتش قبل '+dlTxt(dl)+(bed!==null?' · نمت '+fmt(bed):'')+'</em><div class="slp">'+(bed===null&&isT?bt('now','نمت دلوقتي','primary'):'')+bt('pick',bed===null?'اختار الساعة':'عدّل الساعة')+bt('undo','تراجع')+'</div>'+pick;
+    if(isT&&C.min<dl)return C.min>=b.s-60?'<div class="slp">'+bt('late','ما نمتش قبل '+dlTxt(dl))+'</div>':'';
+    if(isT||view<C.today)return '<em>عدّى ميعاد '+dlTxt(dl)+'. نمت الساعة كام؟</em><div class="slp">'+(isT?bt('now','نمت دلوقتي','primary'):'')+bt('pick','اختار الساعة')+'</div>'+pick;
+    return ''}
+  function setBed(m,b){var x=null;b.items.forEach(function(q){if(q.k==='sleep')x=q});if(!x)return;if(m<b.b.e){Y.setDone(rec,x.id,true);delete rec.late}else{Y.setDone(rec,x.id,false);rec.late=true}rec.bed=m;slpPick=false;saveDay()}
+  function sleepAct(a){var bo=null;B.forEach(function(o){o.items.forEach(function(q){if(q.k==='sleep')bo=o})});if(!bo)return;
+    if(a==='late'){rec.late=true;delete rec.bed}
+    else if(a==='now')setBed(C.min,bo);
+    else if(a==='pick')slpPick=!slpPick;
+    else if(a==='save'){var v=($('slp-t')||{}).value;if(!v)return;var m=+v.slice(0,2)*60+ +v.slice(3,5);if(m<(Y.settings().dayEnd||0))m+=1440;setBed(m,bo)}
+    else if(a==='undo'){delete rec.late;delete rec.bed;slpPick=false}
+    saveDay();render()}
+  function go(k){slpPick=false;view=k;open={};replan=null;render()}
   $('prev').addEventListener('click',function(){go(shift(view,-1))});
   $('next').addEventListener('click',function(){go(shift(view,1))});
   $('tags').addEventListener('click',function(ev){var t=ev.target.closest('button');if(!t)return;
