@@ -207,6 +207,25 @@ async def t_misc(b):
         ok(f'progress: {tab} بـ4 أيام',len(tx)>40 and 'NaN' not in tx and 'undefined' not in tx,[l for l in tx.split('\n') if 'NaN' in l or 'undefined' in l][:3])
     await ctx.close()
 
+async def t_moved(b):
+    ctx,pg=await newctx(b); f=pg.frame_locator('#frame')
+    pre=f.locator('#tl > li:has(.bk-h:has-text("قبل الجيم"))').first
+    await pre.locator('[data-replan]').click(); await pre.locator('[data-move]').click()
+    gym=f.locator('#tl > li.st-now'); 
+    ok('today: العداد بصيغة "من"',one(await gym.locator('.bk-h .c').inner_text())=='0 من 4',await gym.locator('.bk-h .c').inner_text())
+    mv=gym.locator('.items li:has(em)'); ok('today: مهمتين منقولتين',await mv.count()==2)
+    cre=gym.locator('.items li:has-text("كرياتين")'); tx=one(await cre.inner_text())
+    ok('today: المنقولة: الاسم في سطر والعلامة تحته ومن غير سطر "قبل الجيم" القديم',tx=='كرياتين · 5 جم | منقولة من قبل الجيم',tx)
+    await cre.locator('input').check(); cre=gym.locator('.items li:has-text("كرياتين")')
+    st=await cre.evaluate("li=>[getComputedStyle(li.querySelector('.tx')).textDecorationLine,getComputedStyle(li.querySelector('em')).textDecorationLine,getComputedStyle(li.querySelector('label>span')).textDecorationLine]")
+    ok('today: الشطب على الاسم بس',st==['line-through','none','none'],st)
+    ok('today: العداد بعد التعليم',one(await gym.locator('.bk-h .c').inner_text())=='1 من 4')
+    pre=f.locator('#tl > li:has(.bk-h:has-text("قبل الجيم"))').first; await pre.locator('.bk-h').click()
+    await pre.locator('.items li:has-text("قهوة") input').check(); pre=f.locator('#tl > li:has(.bk-h:has-text("قبل الجيم"))').first
+    ok('today: بلوك كل اللي فيه خلص دايرته متعلمة','st-done' in (await pre.get_attribute('class')) and '✓' in await pre.locator('.dot').inner_text() and one(await pre.locator('.bk-h .c').inner_text())=='1 من 1',await pre.get_attribute('class'))
+    w=await gym.evaluate("li=>li.scrollWidth<=li.clientWidth+1"); ok('today: مفيش خروج عن العرض',w)
+    await ctx.close()
+
 async def t_target(b):
     mk=lambda i,n,st,days,tot:{'id':i,'name':n,'platform':'','teacher':'','link':'','cat':'','path':'','color':'#0f7a5c','secs':[{'name':'القسم 1','count':tot}],'total':tot,'hours':0,'done':0,'days':days,'per':1,'target':'','start':'2026-12-01','status':st,'order':1}
     ctx,pg=await newctx(b,seed={'yawmi4-lib':json.dumps({'courses':[mk('acc','المحاسبة','active',[6,1,3],10),mk('xl','إكسل','wait',[],12)],'log':[]})})
@@ -356,7 +375,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_target] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])

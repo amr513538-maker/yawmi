@@ -22,3 +22,10 @@ body{background:transparent!important;padding:0!important;margin:0}
 .days{grid-template-columns:repeat(7,minmax(0,1fr))!important}
 .days button{min-width:0}
 .days-own{margin:6px 0 0;font-size:13px;color:var(--muted)}
+/* مهام اليوم: الشطب على اسم المهمة بس، والعلامة في سطر لوحدها */
+.items label>span{min-width:0;flex:1}
+.items .tx{display:block;font-weight:inherit}
+.items input:checked+span,.items .skipd span{text-decoration:none!important;color:inherit!important}
+.items input:checked+span .tx,.items .skipd .tx{color:var(--muted);text-decoration:line-through}
+.items em{display:inline-block;margin:3px 0 0!important;text-decoration:none}
+.bk-h .c{white-space:nowrap}
