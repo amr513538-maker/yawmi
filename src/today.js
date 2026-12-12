@@ -1,0 +1,99 @@
+(function(){
+  var DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+  var MON=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  var $=function(id){return document.getElementById(id)},pad=function(n){return String(n).padStart(2,'0')},fmt=Y.fmt,shift=Y.addDays,toDate=Y.toDate;
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function dur(m){var h=Math.floor(m/60),r=m%60;return h?(h+':'+pad(r)+' س'):(r+' د')}
+  function hms(ms){var s=Math.floor(ms/1000),h=Math.floor(s/3600);return (h?h+':':'')+pad(Math.floor(s%3600/60))+':'+pad(s%60)}
+  var S=Y.applyLook(),C=Y.clock(S),view=C.today,open={},replan=null,D,rec,B;
+  function has(a,x){return a.indexOf(x)>-1}
+  function done(x){return Y.isDone(rec,x.id)||(x.k==='course'&&D.lib.done)}
+  function saveDay(){Y.saveDay(view,rec)}
+  function itemsOf(i){var id=B[i].b.id,out=B[i].items.filter(function(x){return rec.moved[x.id]===undefined||rec.moved[x.id]===id}).map(function(x){return{x:x}});
+    B.forEach(function(o,j){if(j!==i)o.items.forEach(function(x){if(rec.moved[x.id]===id)out.push({x:x,from:o.b.n})})});return out}
+  function left(i){return itemsOf(i).filter(function(o){return !o.x.opt&&!done(o.x)&&!has(rec.skip,o.x.id)})}
+  function state(i){var rel=view<C.today?-1:(view>C.today?1:0),b=B[i].b,it=itemsOf(i).filter(function(o){return !o.x.opt}),l=left(i).length;
+    var t=rel<0?'past':(rel>0?'next':(C.min>=b.e?'past':(C.min>=b.s?'now':'next')));
+    if(t==='past')return it.length&&!l?'done':(l?'miss':'past');return t}
+  function nowIdx(){if(view!==C.today)return -1;for(var i=0;i<B.length;i++)if(C.min>=B[i].b.s&&C.min<B[i].b.e)return i;return -1}
+  function targetOf(){var n=nowIdx();if(n>-1)return n;for(var i=0;i<B.length;i++)if(B[i].b.s>C.min)return i;return -1}
+  function elapsed(id){var t=rec.timer[id];if(!t)return 0;return (t.acc||0)+(t.start?Date.now()-t.start:0)}
+  function tellTimer(b){var t=rec.timer[b.id];try{window.parent.postMessage({yawmiTimer:{on:!!(t&&t.start),name:b.n,day:view,id:b.id,since:t&&t.start?t.start-(t.acc||0):0,end:b.e}},'*')}catch(e){}}
+  function score(){var all=[];B.forEach(function(o){o.items.forEach(function(x){all.push(x)})});var got=0,of=0,chips='',n=0,dn=0;
+    S.marks.filter(function(m){return m.on}).forEach(function(m){var its=all.filter(function(x){return x.k===m.k});if(!its.length)return;
+      var c=its.filter(done).length,ok=c===its.length;n++;if(ok)dn++;of+=m.p;got+=m.p*c/its.length;
+      chips+='<div class="chip'+(ok?' ok':'')+'">'+esc(m.n)+(its.length>1?' '+c+'/'+its.length:'')+'</div>'});
+    return{chips:chips,n:n,dn:dn,s:of?Math.round(100*got/of):0}}
+
+  function render(){S=Y.applyLook();C=Y.clock(S);D=Y.dayItems(view,S);rec=D.rec;B=D.blocks;
+    var d=toDate(view),rel=view<C.today?-1:(view>C.today?1:0),type=D.type,ni=nowIdx(),auto=type===Y.natural(view,S);
+    $('dayname').textContent=DAYS[d.getDay()]+(rel===0?'':(view===shift(C.today,-1)?' (أمس)':(view===shift(C.today,1)?' (بكرة)':'')));
+    $('date').textContent=d.getDate()+' '+MON[d.getMonth()]+' '+d.getFullYear();
+    $('prev').disabled=view<=shift(C.today,-30);$('next').disabled=view>=shift(C.today,7);
+    var tg='<span class="tagb fill">'+(type==='off'?'أجازة':'يوم شغل')+(auto?'':' (يدوي)')+'</span>';
+    if(D.lib.c)tg+='<span class="tagb">كورس '+esc(D.lib.c.name)+'</span>';
+    if(rel>=0)tg+='<button type="button" class="tagb" id="flip">'+(type==='off'?'خلّيه يوم شغل':'خلّيه أجازة')+'</button>';
+    if(rel!==0)tg+='<button type="button" class="tagb" id="gotoday">ارجع للنهارده</button>';
+    $('tags').innerHTML=tg;
+    var hero=$('hero'),note=$('note');hero.hidden=rel!==0;note.hidden=rel===0;
+    if(rel<0)note.textContent='يوم فات. تقدر تكمل علاماته.';
+    if(rel>0)note.textContent='عرض ليوم جاي. العلامات مقفولة لحد ما ييجي.';
+    if(rel===0){
+      if(ni>-1){var b=B[ni].b,run=rec.timer[b.id]&&rec.timer[b.id].start,el=elapsed(b.id);
+        hero.innerHTML='<div class="hero-top"><small>الآن</small><span class="left" id="h-left">باقي '+dur(b.e-C.min)+'</span></div><h2>'+esc(b.n)+'</h2>'
+          +'<div class="bar"><i style="width:'+(100*(C.min-b.s)/(b.e-b.s))+'%"></i></div><p>'+fmt(b.s)+' – '+fmt(b.e)+(B[ni+1]?' · بعده: '+esc(B[ni+1].b.n)+' '+fmt(B[ni+1].b.s):'')+'</p>'
+          +(b.timer?'<div class="timer"><b><span>مؤقت '+esc(b.n)+'</span><i id="h-timer" data-b="'+b.id+'" style="font-style:normal">'+hms(el)+'</i></b>'
+          +'<button type="button" class="btn'+(run?'':' primary')+'" data-timer="'+ni+'">'+(run?'إيقاف مؤقت':(el?'كمّل':'ابدأ'))+'</button>'
+          +'<button type="button" class="btn" data-treset="'+ni+'"'+(el||run?'':' disabled')+'>صفّر</button></div>':'');
+      }else{var nx=null;B.forEach(function(o){if(!nx&&o.b.s>C.min)nx=o.b});
+        hero.innerHTML=nx?'<div class="hero-top"><small>فاصل</small><span class="left">بعد '+dur(nx.s-C.min)+'</span></div><h2>الجاي: '+esc(nx.n)+'</h2><p>يبدأ '+fmt(nx.s)+'</p>'
+          :'<div class="hero-top"><small>خلص</small></div><h2>اليوم خلص</h2><p>اليوم الجديد يبدأ '+(S.dayEnd?'بعد '+fmt(S.dayEnd):'12 ص')+'.</p>';}
+    }
+    var sc=score();
+    $('sum').innerHTML=sc.n?'<div class="sum-h"><h2>الرقم اليومي</h2><b>'+sc.s+' من 100</b></div><div class="bar"><i style="width:'+sc.s+'%"></i></div><div class="chips">'+sc.chips+'</div>'
+      :'<div class="sum-h"><h2>الرقم اليومي</h2><b>–</b></div><p style="margin:0;font-size:13px">مفيش علامات في اليوم ده.</p>';
+    var h='';
+    if(!B.length)h='<li class="gap"><span></span><span class="rail"></span><span class="gtx">مفيش بلوكات لليوم ده. ضيفها من الإعدادات.</span></li>';
+    B.forEach(function(o,i){var b=o.b;
+      if(i&&b.s-B[i-1].b.e>0)h+='<li class="gap"><span></span><span class="rail"></span><span class="gtx">فاصل '+dur(b.s-B[i-1].b.e)+'</span></li>';
+      var s=state(i),it=itemsOf(i),dn=it.filter(function(q){return done(q.x)}).length,missed=left(i),isOpen=open[b.id]!==undefined?open[b.id]:(i===ni);
+      h+='<li class="st-'+s+'"><div class="tm"><b>'+fmt(b.s).split(' ')[0]+'</b>'+fmt(b.s).split(' ')[1]+'</div><span class="rail"><span class="dot">'+(s==='done'?'✓':(s==='miss'?'!':''))+'</span></span>'
+        +'<div class="card bk"><button type="button" class="bk-h" data-open="'+b.id+'" aria-expanded="'+isOpen+'"><span class="t">'+esc(b.n)+'</span><span class="h">لحد '+fmt(b.e)+' · '+dur(b.e-b.s)+'</span>'
+        +'<span class="c'+(it.length&&dn===it.length?' done':'')+'">'+(it.length?dn+' / '+it.length:'')+'</span></button>';
+      if(isOpen){h+='<ul class="items">';
+        if(!it.length)h+='<li class="info">'+(b.rest?'راحة':'مفيش مهام في البلوك ده')+'</li>';
+        it.forEach(function(q){var x=q.x,sk=has(rec.skip,x.id);
+          h+='<li'+(sk?' class="skipd"':'')+'><label><input type="checkbox" data-id="'+esc(x.id)+'"'+(done(x)?' checked':'')+(rel>0?' disabled':'')+'><span>'+esc(x.t)
+            +(q.from?'<em>منقولة من '+esc(q.from)+'</em>':'')+(sk?'<em>اتلغت النهارده</em>':'')+(x.d?'<small>'+esc(x.d)+'</small>':'')+'</span></label></li>'});
+        h+='</ul>'}
+      if(s==='miss'){var tg2=targetOf();h+='<div class="miss"><div class="miss-row"><span>فاتك '+missed.length+(missed.length===1?' مهمة':' مهام')+'</span><button type="button" class="btn" data-replan="'+b.id+'">أعد التخطيط</button></div>';
+        if(replan===b.id)h+='<div class="miss-opts"><button type="button" class="btn primary" data-move="'+i+'"'+(view===C.today&&tg2>-1?'':' disabled')+'>انقلهم لـ'+(view===C.today&&tg2>-1?esc(B[tg2].b.n):'بلوك جاي')+'</button><button type="button" class="btn" data-skip="'+i+'">الغيهم النهارده</button></div>';
+        h+='</div>'}
+      h+='</div></li>'});
+    $('tl').innerHTML=h}
+
+  document.querySelector('.body').addEventListener('click',function(ev){var t=ev.target.closest('button');if(!t)return;var d=t.dataset,i,b;
+    if(d.open!==undefined){var ni=nowIdx(),cur=open[d.open]!==undefined?open[d.open]:(ni>-1&&B[ni].b.id===d.open);open[d.open]=!cur}
+    else if(d.replan!==undefined){replan=replan===d.replan?null:d.replan}
+    else if(d.move!==undefined){var tg=targetOf();if(tg<0)return;left(+d.move).forEach(function(q){rec.moved[q.x.id]=B[tg].b.id});open[B[tg].b.id]=true;replan=null;saveDay()}
+    else if(d.skip!==undefined){left(+d.skip).forEach(function(q){if(!has(rec.skip,q.x.id))rec.skip.push(q.x.id)});replan=null;saveDay()}
+    else if(d.timer!==undefined){b=B[+d.timer].b;var tm=rec.timer[b.id]||{acc:0,start:0};if(tm.start){tm.acc+=Date.now()-tm.start;tm.start=0}else tm.start=Date.now();rec.timer[b.id]=tm;saveDay();tellTimer(b)}
+    else if(d.treset!==undefined){b=B[+d.treset].b;Y.confirm('تصفّر المؤقت؟','وقت «'+b.n+'» المتسجل النهارده هيتمسح.',function(){delete rec.timer[b.id];saveDay();tellTimer(b);render()},'صفّر');return}
+    else if(t.id==='reset'){Y.confirm('تمسح علامات اليوم ده؟','كل علامات ومؤقتات يوم '+$('date').textContent+' هتتمسح، ومعاها اللي أكلته في اليوم ده.',function(){rec={};Y.saveDay(view,{});render()},'امسح');return}
+    else return;
+    render()});
+  $('tl').addEventListener('change',function(ev){var id=ev.target.dataset.id;if(!id)return;var on=ev.target.checked,x=null;B.forEach(function(o){o.items.forEach(function(q){if(q.id===id)x=q})});
+    Y.setDone(rec,id,on);if(x&&x.k==='sleep'){if(on&&view===C.today)rec.bed=C.min;else if(!on)delete rec.bed}saveDay();render()});
+  function go(k){view=k;open={};replan=null;render()}
+  $('prev').addEventListener('click',function(){go(shift(view,-1))});
+  $('next').addEventListener('click',function(){go(shift(view,1))});
+  $('tags').addEventListener('click',function(ev){var t=ev.target.closest('button');if(!t)return;
+    if(t.id==='gotoday')go(C.today);
+    if(t.id==='flip'){Y.setType(view,D.type==='off'?'work':'off');go(view)}});
+  var lastMin=C.min;
+  setInterval(function(){var c=Y.clock(S),el=$('h-timer');
+    if(c.min!==lastMin||c.today!==C.today){var was=C.today;lastMin=c.min;if(view===was&&c.today!==was)view=c.today;render();return}
+    if(el&&rec.timer[el.dataset.b]&&rec.timer[el.dataset.b].start)el.textContent=hms(elapsed(el.dataset.b))},1000);
+  window.addEventListener('message',function(ev){if(ev.data&&ev.data.yawmiRefresh)render()});
+  render();
+})();

@@ -1,0 +1,13 @@
+/* يومي: طبقة التطبيق فوق الشاشات (بتخفي أدوات العرض وبتملى الشاشة) */
+html,body{height:auto}
+body{background:transparent!important;padding:0!important;margin:0}
+.pick,.pick2,.phone>.nav{display:none!important}
+.phone{max-width:none!important;margin:0!important;border:0!important;border-radius:0!important;min-height:100vh}
+.phone[data-font="s"]{font-size:14px}.phone[data-font="l"]{font-size:18px}
+.phone[data-font="s"] .hint,.phone[data-font="s"] small{font-size:12px}.phone[data-font="l"] .hint,.phone[data-font="l"] small{font-size:15px}
+.phone[data-font="l"] .btn,.phone[data-font="l"] .field{font-size:17px}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;padding:24px;z-index:20}
+.dlg{width:100%;max-width:340px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:12px;font-family:var(--body);box-shadow:0 20px 50px rgba(0,0,0,.3)}
+.dlg h2{margin:0;font:var(--w) 18px var(--display)}.dlg p{margin:0;font-size:14px;color:var(--muted)}
+.dlg .acts{display:flex;gap:8px}.dlg .acts .btn{flex:1;min-height:48px}
+.btn.del{background:var(--now);border-color:var(--now);color:var(--surface)}

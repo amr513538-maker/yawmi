@@ -1,92 +1,103 @@
-// جسر التنبيهات: يقرأ إعدادات يومي ويجدول تنبيهات أسبوعية متكررة على التليفون
+// الجزء الأصلي من يومي: تنبيهات أسبوعية من المخزن الموحد، إشعار المؤقت بأزراره، والنسخ الاحتياطي لملف
 import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
+import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 
-const DEF = [
-  { s: 390, e: 450 }, { s: 480, e: 1020 }, { s: 1020, e: 1080 }, { s: 1080, e: 1100 },
-  { s: 1100, e: 1230 }, { s: 1245, e: 1335 }, { s: 1350, e: 1440 },
-];
-const WORK = [7, 1, 2, 3, 4, 5]; // سبت..خميس (1 = الأحد عند Capacitor)
-const FRI = 6;
-const ENG = [1, 3, 5]; // حد، تلات، خميس
+const native = () => Capacitor.isNativePlatform();
+const TIMER_ID = 9100;
 
-function settings() {
-  let st = { blocks: DEF, lead: 5, notif: {} };
-  try {
-    const sv = JSON.parse(localStorage.getItem('yawmi-settings'));
-    if (sv && Array.isArray(sv.blocks) && sv.blocks.length === 7) st.blocks = sv.blocks;
-    if (sv && typeof sv.lead === 'number') st.lead = sv.lead;
-    if (sv && sv.notif) st.notif = sv.notif;
-  } catch (e) {}
-  return st;
-}
-
-export function plan(st) {
-  const b = st.blocks, on = (k) => st.notif[k] !== false, out = [];
-  if (!on('n-all')) return out;
-  const add = (days, m, title, body, lead = st.lead) => {
-    for (let wd of days) {
-      let t = m - lead;
-      while (t < 0) { t += 1440; wd = wd === 1 ? 7 : wd - 1; }
-      while (t >= 1440) { t -= 1440; wd = wd === 7 ? 1 : wd + 1; }
-      out.push({ weekday: wd, hour: Math.floor(t / 60), minute: t % 60, title, body });
-    }
+// خطة التنبيهات: قايمة {weekday(1=الأحد), hour, minute, title, body}
+export function plan(Y) {
+  const S = Y.settings(), F = Y.food(), n = S.notif || {}, T = n.types || {}, out = [], seen = {};
+  if (!n.all) return out;
+  const lib = Y.lib();
+  const quiet = (t) => {
+    if (!n.q || !n.q.on) return false;
+    const m = ((t % 1440) + 1440) % 1440, s = n.q.s, e = n.q.e;
+    return s <= e ? m >= s && m < e : m >= s || m < e;
   };
-  if (on('n-meal')) {
-    add(WORK, b[0].s + 15, 'الفطار', 'بيض + عيش + جبنة، أو فول');
-    add(WORK, 780, 'الغدا', 'أكل البيت من تلاجة الشغل');
-    add(WORK, 990, 'السناك', 'موز + ساندوتش قبل الجيم');
-    add(WORK, b[5].s, 'العشا', 'أكل البيت + بروتين + لبن');
+  const add = (dow, m, title, body, kind, lead) => {
+    let t = m - (lead === undefined ? n.lead || 0 : lead), wd = dow + 1;
+    while (t < 0) { t += 1440; wd = wd === 1 ? 7 : wd - 1; }
+    while (t >= 1440) { t -= 1440; wd = wd === 7 ? 1 : wd + 1; }
+    if (kind !== 'sleep' && quiet(t)) return;
+    const k = wd + ':' + t + ':' + title;
+    if (seen[k]) return;
+    seen[k] = 1;
+    out.push({ weekday: wd, hour: Math.floor(t / 60), minute: t % 60, title, body: body || '' });
+  };
+  for (let dow = 0; dow < 7; dow++) {
+    const type = S.days[dow] === 'off' ? 'off' : 'work', bl = Y.blocks(type, S);
+    if (T.meal) Y.mealsOf(type, F).forEach((x) => add(dow, x.t, x.m.n, Y.mealLabel(x.m, { sel: {}, extra: {} }, F), 'meal'));
+    if (T.cre) Y.supsOf(type, F, S).filter((x) => x.s.nt).forEach((x) => add(dow, x.t, x.s.n + ' · ' + x.s.dose, x.w, 'cre'));
+    if (T.gym) bl.filter((b) => b.gym).forEach((b) => {
+      add(dow, b.s, 'ميعاد ' + b.n, 'يلا انزل', 'gym');
+      const w = S.timer && S.timer.warn;
+      if (w > 0 && b.e - b.s > w) add(dow, b.e - w, 'باقي ' + w + ' دقايق في ' + b.n, 'اخرج في ميعادك عشان اللي بعده', 'gym', 0);
+    });
+    if (T.course) {
+      const slot = Y.studySlot(type, S), c = (lib.courses || []).filter((x) => x.status === 'active' && (x.days || []).indexOf(dow) > -1)[0];
+      if (slot && c) add(dow, slot.s, 'حصة ' + c.name, Y.fmt(slot.s) + ' – ' + Y.fmt(slot.e), 'course');
+    }
+    if (T.prep) { const b = bl.filter((x) => x.tasks.some((t) => t.m === 'prep'))[0]; if (b) add(dow, b.s, 'جهّز بكرة', 'الأكل، الهدوم، وشنطة الجيم', 'prep'); }
+    if (T.sleep) { const b = bl.filter((x) => x.tasks.some((t) => t.m === 'sleep'))[0]; if (b) add(dow, b.e - 15, 'ميعاد النوم', 'اقفل كل حاجة ونام', 'sleep', 0); }
+    if (T.weight && type === 'off' && bl[0]) add(dow, bl[0].s, 'الوزن قبل الفطار', 'سجّله في شاشة المتابعة', 'weight', 0);
+    const br = S.brief || {};
+    if (br.am && br.am.on) add(dow, br.am.t, 'ملخص الصبح', 'افتح يومي وشوف خطة النهارده', 'brief', 0);
+    if (br.pm && br.pm.on) add(dow, br.pm.t, 'ملخص اليوم', 'علّم على اللي خلصته قبل ما تنام', 'brief', 0);
+    if (dow === 5 && br.fri && br.fri.on) add(dow, br.fri.t, 'تقرير الأسبوع', 'افتح المتابعة وشوف تقرير المدرب', 'brief', 0);
   }
-  if (on('n-cre')) {
-    add(WORK, b[3].s, 'قهوة + كرياتين', 'قبل الجيم');
-    add([FRI], 720, 'كرياتين', 'حتى في يوم الراحة');
-  }
-  if (on('n-gym')) {
-    add(WORK, b[4].s, 'ميعاد الجيم', 'يلا انزل');
-    add(WORK, b[4].e - 10, 'آخر 10 دقايق في الجيم', 'اخرج في ميعادك عشان العشا والكورس', 0);
-  }
-  if (on('n-course')) {
-    for (const wd of WORK) add([wd], b[5].s + 30, ENG.includes(wd) ? 'كورس الإنجليزي' : 'كورس المحاسبة', 'ساعة واحدة، وبعدها تجهيز بكرة');
-  }
-  if (on('n-prep')) {
-    add(WORK, b[6].s, 'جهّز بكرة', '10 دقايق قبل PUBG');
-    add([FRI], b[6].s, 'جهّز بكرة (السبت)', 'الأكل، الهدوم، شنطة الجيم');
-  }
-  if (on('n-sleep')) add(WORK.concat(FRI), b[6].e - 15, 'ميعاد النوم', 'اقفل PUBG ونام');
-  add([FRI], 540, 'الوزن قبل الفطار', 'سجّله في شاشة المتابعة', 0);
   return out;
 }
 
-async function allowed() {
+async function allowed(ask) {
   let p = await LocalNotifications.checkPermissions();
-  if (p.display !== 'granted') p = await LocalNotifications.requestPermissions();
+  if (p.display !== 'granted' && ask) p = await LocalNotifications.requestPermissions();
   return p.display === 'granted';
 }
 async function channel() {
   try { await LocalNotifications.createChannel({ id: 'yawmi', name: 'تنبيهات يومي', importance: 4, visibility: 1 }); } catch (e) {}
+  try { await LocalNotifications.createChannel({ id: 'yawmi-timer', name: 'مؤقت يومي', importance: 2, visibility: 1 }); } catch (e) {}
+}
+async function status() {
+  if (!native()) return { native: false };
+  const out = { native: true, display: false, exact: true };
+  try { out.display = await allowed(false); } catch (e) {}
+  try { const x = await LocalNotifications.checkExactNotificationSetting(); out.exact = x.exact_alarm === 'granted'; } catch (e) {}
+  return out;
+}
+async function ask(i) {
+  if (!native()) return { native: false };
+  try {
+    if (+i === 1) await LocalNotifications.changeExactNotificationSetting();
+    else await LocalNotifications.requestPermissions();
+  } catch (e) {}
+  const s = await status();
+  if (s.display) sync().catch(() => {});
+  return s;
 }
 
 async function sync() {
-  if (!Capacitor.isNativePlatform()) return { native: false };
+  if (!native() || !window.Y) return { native: false };
   const pend = await LocalNotifications.getPending();
-  if (pend.notifications.length) await LocalNotifications.cancel({ notifications: pend.notifications.map((n) => ({ id: n.id })) });
-  const list = plan(settings());
+  const old = pend.notifications.filter((x) => x.id < 9000);
+  if (old.length) await LocalNotifications.cancel({ notifications: old.map((x) => ({ id: x.id })) });
+  const list = plan(window.Y);
   if (!list.length) return { native: true, count: 0 };
-  if (!(await allowed())) return { native: true, granted: false };
+  if (!(await allowed(true))) return { native: true, granted: false };
   await channel();
   await LocalNotifications.schedule({
-    notifications: list.map((n, i) => ({
-      id: i + 1, title: n.title, body: n.body, channelId: 'yawmi',
-      schedule: { on: { weekday: n.weekday, hour: n.hour, minute: n.minute }, allowWhileIdle: true },
+    notifications: list.map((x, i) => ({
+      id: i + 1, title: x.title, body: x.body, channelId: 'yawmi',
+      schedule: { on: { weekday: x.weekday, hour: x.hour, minute: x.minute }, allowWhileIdle: true },
     })),
   });
   return { native: true, granted: true, count: list.length };
 }
 
 async function test() {
-  if (!Capacitor.isNativePlatform()) return { native: false };
-  if (!(await allowed())) return { native: true, granted: false };
+  if (!native()) return { native: false };
+  if (!(await allowed(true))) return { native: true, granted: false };
   await channel();
   await LocalNotifications.schedule({
     notifications: [{ id: 9001, title: 'تنبيه تجريبي من يومي', body: 'التنبيهات شغالة', channelId: 'yawmi', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }],
@@ -94,4 +105,67 @@ async function test() {
   return { native: true, granted: true };
 }
 
-window.YawmiNative = { sync, test, plan, isNative: () => Capacitor.isNativePlatform() };
+// إشعار المؤقت: ثابت في شريط الإشعارات طول ما المؤقت شغال، وفيه زرارين
+async function timer(info) {
+  if (!native()) return { native: false };
+  try { await LocalNotifications.cancel({ notifications: [{ id: TIMER_ID }] }); } catch (e) {}
+  if (!info || !info.on) return { native: true, on: false };
+  if (!(await allowed(true))) return { native: true, granted: false };
+  await channel();
+  try { await LocalNotifications.registerActionTypes({ types: [{ id: 'YTIMER', actions: [{ id: 'pause', title: 'إيقاف مؤقت' }, { id: 'stop', title: 'إنهاء' }] }] }); } catch (e) {}
+  const d = new Date(info.since), hh = d.getHours(), tx = (hh % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (hh < 12 ? ' ص' : ' م');
+  await LocalNotifications.schedule({
+    notifications: [{ id: TIMER_ID, title: 'المؤقت شغال: ' + info.name, body: 'بدأ ' + tx + '. دوس للتحكم.', channelId: 'yawmi-timer', ongoing: true, autoCancel: false, actionTypeId: 'YTIMER', extra: { day: info.day, id: info.id } }],
+  });
+  return { native: true, on: true };
+}
+function stopTimer(extra) {
+  const Y = window.Y;
+  if (!Y || !extra || !extra.day) return;
+  const rec = Y.day(extra.day), t = rec.timer[extra.id];
+  if (t && t.start) { t.acc = (t.acc || 0) + (Date.now() - t.start); t.start = 0; Y.saveDay(extra.day, rec); }
+  const f = document.getElementById('frame');
+  try { if (f && f.contentWindow) f.contentWindow.postMessage({ yawmiRefresh: 1 }, '*'); } catch (e) {}
+}
+if (native()) {
+  LocalNotifications.addListener('localNotificationActionPerformed', (ev) => {
+    const nn = ev && ev.notification;
+    if (!nn || nn.id !== TIMER_ID) return;
+    if (ev.actionId === 'pause' || ev.actionId === 'stop') {
+      stopTimer(nn.extra);
+      LocalNotifications.cancel({ notifications: [{ id: TIMER_ID }] }).catch(() => {});
+    }
+  });
+}
+
+// النسخ الاحتياطي: ملف JSON في Documents/Yawmi
+export function backupDue(Y, now) {
+  const S = Y.settings(), last = Y.load('yawmi-bk', {});
+  if (!S.abk || !S.abk.on) return false;
+  if (!last.ts) return true;
+  const days = { day: 1, week: 7, month: 30 }[S.abk.every] || 7;
+  return now - last.ts >= days * 864e5;
+}
+async function backup(manual) {
+  const Y = window.Y;
+  if (!native() || !Y) return { native: false };
+  if (!manual && !backupDue(Y, Date.now())) return { native: true, skipped: true };
+  const S = Y.settings(), d = new Date(), pad = (x) => String(x).padStart(2, '0');
+  const stamp = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  const name = 'yawmi-backup-' + stamp + (manual ? '-' + pad(d.getHours()) + pad(d.getMinutes()) : '') + '.json';
+  try {
+    await Filesystem.writeFile({ path: 'Yawmi/' + name, data: JSON.stringify(Y.exportAll()), directory: Directory.Documents, encoding: Encoding.UTF8, recursive: true });
+    try { localStorage.setItem('yawmi-bk', JSON.stringify({ ts: Date.now(), at: stamp, path: 'Documents/Yawmi/' + name })); } catch (e) {}
+    if (!manual) {
+      const dir = await Filesystem.readdir({ path: 'Yawmi', directory: Directory.Documents });
+      const files = dir.files.map((f) => f.name).filter((f) => /^yawmi-backup-\d{4}-\d\d-\d\d\.json$/.test(f)).sort();
+      const keep = (S.abk && S.abk.keep) || 4;
+      for (const f of files.slice(0, Math.max(0, files.length - keep))) { try { await Filesystem.deleteFile({ path: 'Yawmi/' + f, directory: Directory.Documents }); } catch (e) {} }
+    }
+    return { native: true, ok: true, path: 'Documents/Yawmi/' + name };
+  } catch (e) {
+    return { native: true, ok: false, error: String(e && e.message || e) };
+  }
+}
+
+window.YawmiNative = { sync, test, plan, timer, backup, backupDue, status, ask, isNative: native };

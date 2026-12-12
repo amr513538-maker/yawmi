@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""يبني شاشات التطبيق (www/*.html) من نماذج src/mock مع ربطها بالمخزن الموحد src/core.js."""
+import re, os, shutil
+R=os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+def rd(p): return open(os.path.join(R,p),encoding='utf-8').read()
+def wr(p,s): open(os.path.join(R,p),'w',encoding='utf-8').write(s)
+class P:
+    def __init__(s,name,js): s.name=name; s.js=js
+    def rep(s,a,b,cnt=1):
+        n=s.js.count(a); assert n==cnt,(s.name,n,a[:90]); s.js=s.js.replace(a,b)
+    def sub(s,pat,b,cnt=1,flags=re.S):
+        s.js,n=re.subn(pat,lambda m:b,s.js,flags=flags); assert n==cnt,(s.name,n,pat[:90])
+    def cut(s,a,b,new,incl=True):
+        i=s.js.index(a); j=s.js.index(b,i)+(len(b) if incl else 0); assert s.js.count(a)==1,(s.name,a[:60]); s.js=s.js[:i]+new+s.js[j:]
+def shell(name,js,title):
+    src=rd('src/mock/%s.html'%name)
+    i=src.rindex('<script>'); html=src[:i]
+    html,n=re.subn(r'<link href="https://fonts\.googleapis\.com[^>]*>','<link rel="stylesheet" href="fonts.css">',html); assert n==1,name
+    html=re.sub(r'<meta name="claude:search"[^>]*>\n?','',html)
+    html=re.sub(r'<title>[^<]*</title>','<title>%s</title>'%title,html)
+    html=re.sub(r'<div class="pick2?">.*?</div>\s*</div>\n?','',html,flags=re.S)
+    html=html.replace('</head>','<link rel="stylesheet" href="app.css">\n</head>')
+    assert 'class="pick' not in html.split('</style>')[-1],name
+    wr('www/%s.html'%name,html+'<script src="core.js"></script>\n<script>\n'+js+'</script>\n</body>\n</html>\n')
+def mockjs(name):
+    src=rd('src/mock/%s.html'%name); i=src.rindex('<script>')+len('<script>\n'); return src[i:src.rindex('</script>')]
+
+# ---------- اليوم
+shell('today',rd('src/today.js'),'اليوم')
+
+# ---------- الأكل
+p=P('food',mockjs('food'))
+p.rep("var KEY='yawmi-food2',W=72,","var KEY=Y.K.food,S=Y.applyLook(),TODAY=Y.clock(S).today,FRIDGE=null,W=Y.weight(),")
+p.cut("  var BL={work:","GYM={s:1100,e:1230};","  function mb(t){return Y.mealBlocks(t,S).map(function(b){return[b.n,b.s,b.e]})}\n  var BL={work:mb('work'),off:mb('off')},G0=Y.gymBlock(S),GYM=G0?{s:G0.s,e:G0.e}:{s:-99999,e:-99999};")
+p.cut("  var DEF={kcal:2900,","day:{sel:{},ate:{},extra:{},sup:{}},bought:{}};","  var DEF=Y.foodDefaults();")
+p.cut("  var st;try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){}","function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}",
+ "  var st=Y.food();st.dtype=Y.typeOf(TODAY,S);st.look=S.look;st.day=Y.day(TODAY);\n  function save(){var o=Y.clone(st);delete o.day;delete o.dtype;delete o.look;Y.store(KEY,o);Y.saveDay(TODAY,st.day)}")
+p.cut("  function sups(){var ms=meals(),","return{s:s,t:t,w:w}})}","  function sups(){return Y.supsOf(st.dtype,st,S)}")
+p.rep("if(st.dtype==='work'&&ms.length){","if(st.dtype==='work'&&ms.length&&G0){")
+p.rep("  function timing(){var ms=meals(),out=[],i;","  function timing(){var ms=meals(),out=[],i;\n    ms.forEach(function(m){if(!validT(mt(m))){var s0=near(mt(m));out.push({t:'ميعاد '+esc(m.n)+' ('+fmt(mt(m))+') بقى خارج بلوكات اليوم بعد تعديل المواعيد.',fix:s0!==null?{a:'move',id:m.id,t:s0,l:'انقل '+esc(m.n)+' لـ'+fmt(s0)}:null})}});")
+p.rep("if(p[0]==='كرياتين')s.days='all';","if(p[0]==='كرياتين'){s.days='all';s.mark=true}")
+# المراجعة الأسبوعية الحقيقية
+p.rep("  function tabWeek(){var n=Object.keys(st.day.ate).filter(function(k){return st.day.ate[k]}).length?1:0,h='';",
+"""  function eatenOf(k){var r=k===TODAY?st.day:Y.day(k),t=Y.typeOf(k,S),p=0,c=0;Y.mealsOf(t,st).forEach(function(x){if(!r.ate[x.m.id])return;var i=r.sel[x.m.id]||0,v=tot((x.m.opts[i]||x.m.opts[0]||[]).concat(r.extra[x.m.id]||[]).filter(function(q){return food(q[0])}));p+=v.p;c+=v.k});
+    Y.supsOf(t,st,S).forEach(function(x){if(r.sup[x.s.id]){p+=x.s.p;c+=x.s.k}});return{p:p,k:c}}
+  function logged(){return Y.dayKeys().filter(function(k){if(k>=TODAY)return false;var a=Y.day(k).ate;return Object.keys(a).some(function(i){return a[i]})})}
+  function review(){var ks=logged().slice(-14);if(ks.length<14)return null;var w=Y.weights().filter(function(x){return x.d>=Y.addDays(TODAY,-28)});if(w.length<2)return{need:'w'};
+    var d0=Y.toDate(w[0].d).getTime(),xs=w.map(function(x){return (Y.toDate(x.d).getTime()-d0)/6048e5}),mx=xs.reduce(function(a,b){return a+b},0)/xs.length,my=w.reduce(function(a,b){return a+b.v},0)/w.length,a=0,b=0;
+    xs.forEach(function(x,i){a+=(x-mx)*(w[i].v-my);b+=(x-mx)*(x-mx)});if(!b)return{need:'w'};
+    var r=a/b,band={low:[.15,.35],mid:[.25,.5],high:[.4,.6]}[S.me.rate||'mid'],k=Math.round(ks.reduce(function(s,q){return s+eatenOf(q).k},0)/ks.length);
+    return{r:r,k:k,d:r<band[0]?250:(r>band[1]?-200:0),band:band}}
+  function tabWeek(){var n=logged().length,h='',rv=review();""")
+p.rep("<div class=\"kv\"><span>أيام مسجّلة</span><b>'+n+' من 14</b></div><div class=\"bar\"><i style=\"width:'+Math.round(n/14*100)+'%\"></i></div><p class=\"hint\">لسه بجمع بيانات. مش هحكم قبل ما تكمل.</p></section>';",
+"""<div class="kv"><span>أيام مسجّلة</span><b>'+Math.min(n,14)+' من 14</b></div><div class="bar"><i style="width:'+Math.min(100,Math.round(n/14*100))+'%"></i></div>'
+      +(!rv?'<p class="hint">لسه بجمع بيانات. مش هحكم قبل ما تكمل 14 يوم.</p>':(rv.need?'<p class="hint">محتاج قراءتين وزن على الأقل في آخر 4 أسابيع. سجّل وزنك من المتابعة.</p>'
+        :'<div class="kv"><span>اتجاه الوزن</span><b><bdi dir="ltr">'+(rv.r>0?'+':'')+(Math.round(rv.r*10)/10)+'</bdi> كجم في الأسبوع</b></div><div class="kv"><span>الهدف</span><b>'+rv.band[0]+' إلى '+rv.band[1]+' كجم</b></div><div class="kv"><span>متوسط أكلك</span><b>'+rv.k+' سعرة</b></div><p class="verdict'+(rv.d?' bad':'')+'" style="font-size:16px">'+(rv.d>0?'وزنك بيزيد أبطأ من الهدف.':(rv.d<0?'بتزيد أسرع من الهدف، والزيادة السريعة أغلبها دهون.':'ماشي على المعدل المستهدف. كمّل زي ما انت.'))+'</p>'
+          +(rv.d?'<button type="button" class="btn primary" data-act="applysc" data-d="'+rv.d+'">'+(rv.d>0?'زوّد':'قلّل')+' هدف السعرات '+Math.abs(rv.d)+'</button>':'')))+'</section>';""")
+p.rep("<p class=\"hint\">الحاجات اليدوية (زي الملح والزيت) بتضيفها من الإعدادات.</p></section>';",
+"'+(S.shop||[]).map(function(x){var id='man:'+x,on=!!st.bought[id];return '<label class=\"chk'+(on?' on':'')+'\"><input type=\"checkbox\" data-bought=\"'+esc(id)+'\"'+(on?' checked':'')+'><span>'+esc(x)+'</span></label>'}).join('')+'<p class=\"hint\">الحاجات اليدوية (زي الملح والزيت) بتضيفها من الإعدادات، ثم الوجبات.</p></section>';")
+# كرر أكل امبارح
+p.rep("+'<button type=\"button\" class=\"btn primary\" data-act=\"auto\">اقترح لي يوم كامل</button></section>';",
+"+'<button type=\"button\" class=\"btn primary\" data-act=\"auto\">اقترح لي يوم كامل</button>'+(function(){var y=Y.day(Y.addDays(TODAY,-1));return Object.keys(y.ate).some(function(i){return y.ate[i]})?'<button type=\"button\" class=\"btn\" data-act=\"repeat\">كرر أكل امبارح</button>':''})()+'</section>';")
+p.rep("    else if(a==='auto')keep(auto);","    else if(a==='auto')keep(auto);\n    else if(a==='repeat')keep(function(){var y=Y.day(Y.addDays(TODAY,-1));st.day.sel=Y.clone(y.sel);st.day.extra=Y.clone(y.extra);save();ui.note='اتنسخت اختيارات امبارح. علّم على اللي أكلته.'});")
+shell('food',p.js,'الأكل')
+
+# ---------- الإعدادات
+p=P('settings',mockjs('settings'))
+p.cut("  function B(n,s,e,c,o){","DEF.meals.forEach(function(m){m.off=true});","  var B=Y.B,tk=Y.tk,DEF=Y.defaults();")
+p.cut("  var st=clone(DEF);\n","if(sv&&sv.sched&&sv.sched.work)st=sv}catch(e){}","  var st=Y.settings();")
+p.rep("function save(){try{localStorage.setItem(KEY,JSON.stringify(st));localStorage.setItem('yawmi-look',st.look)}catch(e){}}",
+      "function save(){Y.store(KEY,st);try{localStorage.setItem('yawmi-look',st.look);window.parent.postMessage({yawmiLook:st.look},'*')}catch(e){}}")
+p.cut("  function pMeals(){","  // 9,10: افتراضيات الكورسات والتصنيفات",
+"""  function pMeals(){head('الوجبات');var f=Y.food();
+    return '<section class="card"><h2>الوجبات والمكملات</h2><p class="hint">المواعيد والاختيارات والمكملات بتتدار من شاشة الأكل نفسها، عشان كل معلومة يبقى ليها مكان واحد.</p><ul class="rows">'+f.meals.slice().sort(function(a,b){return a.t-b.t}).map(function(m){return '<li><span>'+esc(m.n)+'<small>'+(m.work?'يوم الشغل '+fmt(m.t):'')+(m.work&&m.off?' · ':'')+(m.off?'الأجازة '+fmt(m.to):'')+'</small></span></li>'}).join('')+'</ul><button type="button" class="btn primary" data-act="gofood">افتح شاشة الأكل</button></section>'
+      +'<section class="card"><div class="row"><h2>حاجات يدوية لقائمة الشراء</h2><span class="hint">'+st.shop.length+'</span></div><p class="hint">الأكل نفسه بيتحسب لوحده من اختياراتك. هنا الحاجات اللي مش في الوجبات، زي الملح والزيت.</p>'+(st.shop.length?'<ul class="rows">'+st.shop.map(function(x,i){return '<li><span>'+esc(x)+'</span><button type="button" class="x" data-act="shopdel" data-i="'+i+'" aria-label="احذف '+esc(x)+'">×</button></li>'}).join('')+'</ul>':'<p class="hint">القائمة فاضية.</p>')
+      +'<form class="add" data-form="shop"><input class="field" id="in-shop" maxlength="30" placeholder="حاجة جديدة" aria-label="حاجة جديدة للقائمة"><button type="submit" class="btn">إضافة</button></form></section>'}
+""",incl=False)
+p.rep("['meals','الوجبات','المواعيد، الاختيارات، وقائمة الشراء','اكل فطار غدا عشا سناك شراء']","['meals','الوجبات','بتتدار من شاشة الأكل، وحاجات الشراء اليدوية','اكل فطار غدا عشا سناك شراء']")
+# الكورسات: من غير تصنيفات (مش مربوطة)
+p.cut("      +'<section class=\"card\"><h2>التصنيفات</h2>","المسارات بتتدار من شاشة الكورسات.</p></section>'}","}")
+p.rep("['courses','الكورسات','الخطوات الافتراضية والتصنيفات','كورس خطوات تصنيف حصة فيديو']","['courses','الكورسات','الخطوات الافتراضية لأي كورس جديد','كورس خطوات حصة فيديو']")
+# المؤقت: اللي شغال فعلا بس
+p.rep("+gsel('اسألني \"لسه شغال؟\" بعد','timer.ask',[[120,'ساعتين'],[180,'3 ساعات'],[240,'4 ساعات']])+gtg('زرار \"ابدأ المؤقت\" في تنبيه البلوك<small>تبدأ من الإشعار من غير ما تفتح التطبيق</small>','timer.prompt')","")
+# التنبيهات
+p.rep("+sel('الصوت','n-sound',n.sound,[['def','الافتراضي'],['soft','هادي'],['vib','هزاز بس'],['none','صامت']])+sel('زرار التأجيل','n-snooze',n.snooze,[[5,'5 دقايق'],[10,'10 دقايق'],[15,'15 دقيقة']])","")
+p.rep("+[['sleep','النوم'],['food','الأكل'],['gym','الجيم'],['course','الكورسات'],['weight','الوزن'],['wins','الإنجازات']].map(function(x){return gtg(x[1],'smart.fam.'+x[0])}).join('')+'</section>';","+'</section>';")
+p.rep("<h2>التنبيهات الذكية</h2><p class=\"hint\">اللي بتطلع في لوحة المتابعة من تحليل بياناتك.</p>'+gsel('أقصى عدد في اليوم'","<h2>التنبيهات الذكية</h2><p class=\"hint\">اللي بتطلع في ملخص لوحة المتابعة من تحليل بياناتك.</p>'+gsel('أقصى عدد في الملخص'")
+p.cut("    h+='<section class=\"card\"><h2>الصلاحيات</h2>","في التطبيق بيفتح نافذة أندرويد.</p></section>';",
+"""    var N=nat(),ps=ui.pst;if(N&&!ps&&!ui.pstAsk){ui.pstAsk=true;N.status().then(function(x){ui.pst=x;if(ui.page==='notif')keep(function(){})})}
+    h+='<section class="card"><h2>الصلاحيات</h2><p class="hint">التطبيق بيطلبها بنفسه من نافذة أندرويد. مفيش حاجة تتظبط يدوي من إعدادات التليفون.</p>'
+      +(N?'<ul class="rows"><li><span>الإشعارات<small>عشان التنبيهات توصلك</small></span><button type="button" class="btn'+(ps&&ps.display?'':' primary')+'" data-act="perm" data-i="0"'+(ps&&ps.display?' disabled':'')+'>'+(ps&&ps.display?'✓ مسموح':'اطلب')+'</button></li><li><span>التنبيهات الدقيقة<small>عشان التنبيه ييجي في ميعاده بالظبط</small></span><button type="button" class="btn'+(ps&&ps.exact?'':' primary')+'" data-act="perm" data-i="1"'+(ps&&ps.exact?' disabled':'')+'>'+(ps&&ps.exact?'✓ مسموح':'اطلب')+'</button></li></ul><button type="button" class="btn" data-act="ntest">ابعت تنبيه تجريبي بعد 5 ثواني</button>'
+         :'<div class="msg">التنبيهات بتشتغل في التطبيق المثبت على التليفون بس.</div>')+'</section>';""")
+p.rep("    else if(a==='perm')keep(function(){ui.perm=ui.perm||{};ui.perm[i]=true});",
+"""    else if(a==='gofood'){try{window.parent.location.hash='food'}catch(e){}}
+    else if(a==='perm'){var N1=nat();if(N1)N1.ask(i).then(function(s){ui.pst=s;keep(function(){})})}
+    else if(a==='ntest'){var N2=nat();if(N2)N2.test().then(function(r){keep(function(){ui.note=r&&r.granted?'التنبيه التجريبي هييجي بعد 5 ثواني.':'الإشعارات مش مسموحة. دوس "اطلب" الأول.'})})}
+    else if(a==='bksave'){var N3=nat(),bk=Y.exportAll();if(N3)N3.backup(true).then(function(r){keep(function(){if(r&&r.ok)ui.note='اتحفظت النسخة: '+r.path;else ui.perr='ما قدرتش أحفظ الملف على التليفون.'})});
+      else{try{var a2=document.createElement('a');a2.href=URL.createObjectURL(new Blob([JSON.stringify(bk)],{type:'application/json'}));a2.download='yawmi-backup-'+Y.clock(st).today+'.json';document.body.appendChild(a2);a2.click();a2.remove();keep(function(){ui.note='اتنزل ملف النسخة الاحتياطية.'})}catch(e){keep(function(){ui.perr='ما قدرتش أنزّل الملف.'})}}}""")
+p.rep("function check(bl){var err='',warn=[],i,a,b;bl=bl.slice().sort(function(x,y){return x.s-y.s});","function check(bl){var err='',warn=[],i,a,b;bl=bl.slice().sort(function(x,y){return x.s-y.s});if(!bl.length)return{err:'',warn:[],sleep:0};")
+p.rep("  function tg(id,lab,on){","  function nat(){try{var n=window.parent.YawmiNative;return n&&n.isNative()?n:null}catch(e){return null}}\n  function tg(id,lab,on){")
+# البيانات: نسخ حقيقي
+p.cut("<section class=\"card\"><h2>نسخة احتياطية يدوي</h2>","<button type=\"button\" class=\"btn\" data-act=\"restore\">استرجع</button></section>'",
+"""<section class="card"><h2>نسخة احتياطية يدوي</h2><p class="hint">ملف واحد فيه كل حاجة: الإعدادات، العلامات، الأكل، الكورسات، والوزن.</p><button type="button" class="btn primary" data-act="bksave">احفظ نسخة احتياطية دلوقتي</button>'+(ui.note?'<div class="msg" role="status">'+ui.note+'</div>':'')+'</section>'
+      +'<section class="card"><h2>استرجاع</h2><p class="hint">اختار ملف نسخة احتياطية، أو الصق محتواه. هيستبدل كل البيانات الحالية.</p><input class="field" type="file" id="rsf" accept="application/json,.json" aria-label="ملف النسخة" style="padding:8px"><textarea class="field" id="rs" aria-label="نسخة للاسترجاع" placeholder="أو الصق النسخة هنا" style="min-height:60px;direction:ltr;font-size:12px"></textarea>'+(ui.perr?'<div class="msg warn" role="alert">'+ui.perr+'</div>':'')+'<button type="button" class="btn" data-act="restore">استرجع</button></section>'""")
+p.rep("function pData(){head('البيانات');var js=JSON.stringify(st);return","function pData(){head('البيانات');var bkm=Y.load('yawmi-bk',{});return")
+p.rep("<p class=\"hint\">بتتحفظ في مجلد \"يومي\" على التليفون. آخر نسخة: لسه مفيش (نموذج).</p>'","<p class=\"hint\">بتتحفظ كملف في مجلد Documents/Yawmi على التليفون. آخر نسخة: '+(bkm.at?esc(bkm.at):'لسه مفيش')+'.</p>'")
+p.cut("    else if(a==='restore'){var raw=$('rs').value.trim(),obj=null;","},'استرجع')}",
+"""    else if(a==='restore'){var fl=$('rsf').files&&$('rsf').files[0],go2=function(raw){var obj=null;try{obj=JSON.parse(raw)}catch(e){}
+        if(!raw){keep(function(){ui.perr='اختار ملف أو الصق النسخة الأول.'});return}
+        if(Y.validBackup(obj)){var ss=null;try{ss=JSON.parse(obj.data[KEY])}catch(e){}
+          if(!ss||!ss.sched||!Array.isArray(ss.sched.work)||check(ss.sched.work).err){keep(function(){ui.perr='النسخة دي تالفة أو فيها مواعيد متعارضة، فمش هتتسترجع.'});return}
+          confirmDel('استرجاع النسخة؟','كل بيانات التطبيق الحالية هتتبدل بنسخة '+String(obj.at||'').slice(0,10)+' ('+Object.keys(obj.data).length+' عنصر).',function(){Y.importAll(obj);st=Y.settings();save();ui.note='اتسترجعت النسخة.'},'استرجع');return}
+        keep(function(){ui.perr='ده مش ملف نسخة احتياطية سليم من يومي.'})};
+      if(fl){var fr=new FileReader();fr.onload=function(){go2(String(fr.result||'').trim())};fr.onerror=function(){keep(function(){ui.perr='ما قدرتش أقرا الملف.'})};fr.readAsText(fl)}else go2($('rs').value.trim())}""")
+p.sub(r"    else if\(a==='copy'\)\{.*?\n","")
+p.cut("    else if(a==='wipe')confirmDel(","},'امسح الكل');","    else if(a==='wipe')confirmDel('تمسح كل بيانات التطبيق؟','كل حاجة هتتمسح: العلامات، الوزن، الأكل، الكورسات، الملاحظات، والإعدادات. ما بيترجعش.',function(){Y.wipe();st=Y.settings();save();ui.note='اتمسحت كل البيانات، والتطبيق رجع زي أول مرة.'},'امسح الكل');")
+# القفل: رقم سري بس
+p.rep("gsel('طريقة الفتح','lock.how',[['bio','البصمة'],['pin','رقم سري']],1)+","")
+p.rep("'+(l.how==='bio'?'الرقم السري احتياطي لو البصمة ما اشتغلتش.':'الرقم السري هو طريقة الفتح.')+' '+(l.pin?'في رقم محفوظ.':'لسه ما حددتش رقم.')+'","'+(l.pin?'في رقم محفوظ.':'لسه ما حددتش رقم، والقفل مش هيشتغل من غيره.')+'")
+p.rep("بياناتك كلها على التليفون بس. مفيش حساب ولا سيرفر. في النموذج القفل مش بيشتغل فعليًا.","بياناتك كلها على التليفون بس. مفيش حساب ولا سيرفر. لو نسيت الرقم، امسح بيانات التطبيق من أندرويد واسترجع آخر نسخة احتياطية.")
+p.rep("st.lock.pin='set';","st.lock.pin=a;")
+p.rep("lock:st.lock.on?'مقفول بـ'+(st.lock.how==='bio'?'البصمة':'رقم سري'):'من غير قفل'","lock:st.lock.on&&st.lock.pin?'مقفول برقم سري':(st.lock.on?'حدد الرقم السري':'من غير قفل')")
+p.rep("['lock','القفل والخصوصية','رقم سري أو بصمة','قفل بصمة رقم سري خصوصية']","['lock','القفل والخصوصية','رقم سري','قفل رقم سري خصوصية']")
+p.rep("<small>يطلب بصمة أو رقم سري لما تفتحه</small>","<small>يطلب الرقم السري لما تفتحه</small>")
+# عن التطبيق
+p.cut("  function pAbout(){","هيظهر لك إشعار وتتثبت فوق القديمة من غير ما بياناتك تتمسح.</p></section>'}",
+"""  function build(){try{return window.parent.YAWMI_BUILD||0}catch(e){return 0}}
+  function pAbout(){head('عن التطبيق');var b=build();return '<section class="card"><h2>يومي</h2><dl class="kv"><dt>النسخة</dt><dd>2.0'+(b?' (بناء '+b+')':'')+'</dd><dt>التخزين</dt><dd>على التليفون فقط، من غير حساب</dd></dl>'
+      +'<button type="button" class="btn primary" data-act="update">تحقق من التحديثات</button>'+(ui.note?'<div class="msg" role="status">'+ui.note+'</div>':'')+(ui.upd?'<a class="btn primary" style="display:grid;place-items:center;text-decoration:none" href="'+ui.upd+'" target="_blank" rel="noopener">نزّل النسخة الجديدة</a>':'')+'<p class="hint">النسخة الجديدة بتتثبت فوق القديمة من غير ما بياناتك تتمسح. اعمل نسخة احتياطية الأول للاحتياط.</p></section>'}""")
+p.cut("    else if(a==='update')keep(","مثال للرد.'})});",
+"""    else if(a==='update'){keep(function(){ui.note='بتحقق...'});fetch('https://api.github.com/repos/amr513538-maker/yawmi/releases/latest').then(function(r){return r.json()}).then(function(j){var n=+String(j.tag_name||'').replace('build-',''),b=build();
+        keep(function(){if(!n)ui.note='ما قدرتش أعرف آخر نسخة.';else if(b&&n<=b)ui.note='أنت على آخر نسخة (بناء '+b+').';else{ui.note='في نسخة أحدث: بناء '+n+'.';ui.upd=(j.assets&&j.assets[0]&&j.assets[0].browser_download_url)||j.html_url}})}).catch(function(){keep(function(){ui.note='مفيش نت، أو الخدمة مش متاحة دلوقتي.'})})}});""")
+p.rep("<p class=\"hint\">في التطبيق بتتحفظ","<p class=\"hint\">بتتحفظ",0)
+left=[m.group(0) for m in re.finditer(r"[^'<>]{0,40}(نموذج|في التطبيق)[^'<>]{0,40}",p.js)]
+print('settings leftovers:',left)
+shell('settings',p.js,'الإعدادات')
+print('built today, food, settings')
+
+# ---------- الكورسات
+p=P('courses',mockjs('courses'))
+p.rep("  var SLOT={s:1275,e:1335,name:'العشا والكورس'},OFF=[5],SLOTMIN=SLOT.e-SLOT.s;\n  var DAY=864e5,CUT=180,KEY='yawmi4-lib';",
+"""  var S=Y.applyLook(),SL=Y.studySlot('work',S)||Y.studySlot('off',S)||{s:1275,e:1335,name:'بلوك المذاكرة'};
+  var SLOT={s:SL.s,e:SL.e,name:SL.name},OFF=[0,1,2,3,4,5,6].filter(function(d){return !Y.studySlot(S.days[d]==='off'?'off':'work',S)}),SLOTMIN=SLOT.e-SLOT.s;
+  var DAY=864e5,CUT=S.dayEnd||0,KEY=Y.K.lib;""")
+p.cut("  var T=today(),db=null;","],log:[]};","  var T=today(),db=Y.lib();")
+p.rep("function save(){try{localStorage.setItem(KEY,JSON.stringify(db))}catch(e){}}","function save(){Y.store(KEY,db)}")
+p.rep("function isOff(k){return OFF.indexOf(dow(k))>-1||!!db.offs[k]}","function isOff(k){return !Y.studySlot(Y.typeOf(k,S),S)||!!db.offs[k]}")
+p.rep("c.steps=c.steps||(c.lang?['مشاهدة الدرس','تطبيق عملي','تلخيص الدرس','مراجعة المفردات']:['مشاهدة الدرس','تطبيق عملي','تلخيص الدرس']);","c.steps=c.steps||S.cdef.steps.concat(c.lang&&S.cdef.steps.indexOf('مراجعة المفردات')<0?['مراجعة المفردات']:[]);")
+p.rep("lang:false,secs:[{name:'',count:''}],hours:'',mode:'wait',days:[],per:1,","lang:false,secs:[{name:'',count:''}],hours:'',mode:'wait',days:[],per:S.cdef.per||1,")
+p.cut("  var phone=$('phone'),lb=[].slice.call(document.querySelectorAll('[data-set]'));","if(lk==='2'||lk==='3')setLook(lk);","")
+p.cut("+'<button type=\"button\" class=\"btn\" data-act=\"offtoggle\">'","والكورسات بتتظبط عليها لوحدها.</p>'","+'<p class=\"hint\">الأجازة بتتحدد من شاشة اليوم أو الإعدادات، والكورسات بتتظبط عليها لوحدها.</p>'")
+p.rep("+(db.offs[T]?'<div class=\"msg\">النهارده متسجل أجازة","+(isOff(T)?'<div class=\"msg\">النهارده متسجل أجازة")
+p.rep("+(db.offs[T]&&cur.days.indexOf(d)>-1?","+(isOff(T)&&cur.days.indexOf(d)>-1?")
+p.rep("<p class=\"hint\">في التطبيق المؤقت هيفضل شغال في الخلفية وله إشعار تتحكم منه.</p>","")
+p.rep(" صورة الشهادة هتتضاف في التطبيق.","")
+left=[m.group(0) for m in re.finditer(r"[^'<>]{0,50}(نموذج|في التطبيق|للعرض)[^'<>]{0,50}",p.js)]
+print('courses leftovers:',left)
+shell('courses',p.js,'الكورسات')
+
+# ---------- المتابعة
+p=P('progress',mockjs('progress'))
+p.rep("  var DAY=864e5,CUT=180,START='2026-11-21',END='2027-05-21',KEY='yawmi-dash';","  var S=Y.applyLook(),FD=Y.food(),DAY=864e5,CUT=S.dayEnd||0,START=S.me.start||'2026-11-21',END=S.me.end||'2027-05-21',KEY=Y.K.dash;")
+p.rep("st.fixes=st.fixes||{};st.pts=st.pts||JSON.parse(JSON.stringify(DEFPTS));","st.fixes=st.fixes||{};st.pts={};Object.keys(DEFPTS).forEach(function(k){var m=S.marks.filter(function(x){return x.k===k})[0];st.pts[k]=m&&m.on?m.p:0});st.goal=+S.me.goal||0;")
+p.rep("function save(){try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}}","function save(){Y.store(KEY,st);var s2=Y.settings(),g=st.goal?String(st.goal):'';if(String(s2.me.goal||'')!==g){s2.me.goal=g;Y.store(Y.K.set,s2)}}")
+p.cut("  var DAYS=[];(function(){var n=diff(T,START);","DAYS.push(o)}})();","  var DAYS=[];(function(){var ks=Y.dayKeys().filter(function(k){return k<T});if(!ks.length)return;var k=ks[0];while(k<T){DAYS.push(Y.record(k,S,FD));k=addDays(k,1)}})();")
+p.rep("var PARTS=[['meal','الأكل',30],['gym','الجيم',25],['course','الكورس',20],['sleep','النوم',15],['prep','التجهيز',5],['cre','الكرياتين',5]];",
+      "var PARTS=[['meal','الأكل',30],['gym','الجيم',25],['course','الكورس',20],['sleep','النوم',15],['prep','التجهيز',5],['cre','الكرياتين',5]];PARTS.forEach(function(p){var m=S.marks.filter(function(x){return x.k===p[0]})[0];if(m)p[1]=m.n});\n  function skipPart(o,k){return (o.off&&(k==='gym'||k==='course'))||(o.noc&&k==='course')||(o.nog&&k==='gym')}")
+p.rep("if(k==='meal')return o.meal.filter(Boolean).length/4;","if(k==='meal')return o.meal.filter(Boolean).length/o.meal.length;")
+p.rep("PARTS.forEach(function(p){if(o.off&&(p[0]==='gym'||p[0]==='course'))return;of+=p[2];got+=p[2]*part(o,p[0])});return Math.round(100*got/of)}","PARTS.forEach(function(p){if(skipPart(o,p[0]))return;of+=p[2];got+=p[2]*part(o,p[0])});return of?Math.round(100*got/of):0}")
+p.rep("PARTS.forEach(function(p){if(y.off&&(p[0]==='gym'||p[0]==='course'))return;var v=part(y,p[0]);","PARTS.forEach(function(p){if(skipPart(y,p[0]))return;var v=part(y,p[0]);",2)
+p.rep("function brief(c){var y=c.y,off=dow(T)===5,eng=[0,2,4].indexOf(dow(T))>-1,","function brief(c){var y=c.y,off=Y.typeOf(T,S)==='off',LT=Y.libToday(T),")
+p.rep("'شغل، جيم، وكورس '+(eng?'الإنجليزي':'المحاسبة')+' بالليل.'","'شغل، جيم'+(LT.c?'، وكورس '+esc(LT.c.name)+' بالليل.':'، ومفيش كورس محجوز النهارده.')")
+p.rep("var MN=['الفطار','الغدا','السناك','العشا'],","var MN=Y.mealsOf('work',FD).map(function(x){return x.m.n}),",2)
+p.rep("var cm={acc:0,eng:0};P.forEach(function(o){cm[o.cid]+=o.smin});var mx=Math.max(cm.acc,cm.eng,1),",
+      "var cm={};P.forEach(function(o){if(o.cid&&o.course)cm[o.cid]=(cm[o.cid]||0)+o.smin});var LB=Y.load(Y.K.lib,{courses:[]}),cn=function(id){var x=(LB.courses||[]).filter(function(q){return q.id===id})[0];return x?x.name:'كورس'},mx=Math.max.apply(null,Object.keys(cm).map(function(k){return cm[k]}).concat([1])),")
+p.sub(r"\+'<div class=\"hb\"><div><span>المحاسبة</span>.*?hm\(cm\.eng\)\+' س</b></div></div>'","+(Object.keys(cm).length?'<div class=\"hb\">'+Object.keys(cm).map(function(k){return '<div><span>'+esc(cn(k))+'</span><span class=\"bar\"><i style=\"width:'+(100*cm[k]/mx)+'%\"></i></span><b>'+hm(cm[k])+' س</b></div>'}).join('')+'</div>':'')")
+p.rep("<span class=\"pill\">أسبوع '+Math.min(26,Math.floor(diff(T,START)/7)+1)+' من 26</span>'","<span class=\"pill\">أسبوع '+Math.max(1,Math.min(Math.round(diff(END,START)/7),Math.floor(diff(T,START)/7)+1))+' من '+Math.round(diff(END,START)/7)+'</span>'")
+n=p.js.count('<span class="ex">مثال</span>'); p.js=p.js.replace('<span class="ex">مثال</span>',''); print('ex removed',n)
+p.rep("    if(ui.tab==='sum')h+='<div class=\"msg\">الوزن أرقامك الحقيقية. باقي الأرقام <b>بيانات مثال</b>، وفي التطبيق هتتحسب من علاماتك اليومية.</div>';",
+"""    if(!DAYS.length){$('bar').innerHTML='';$('view').innerHTML=h+'<section class="card"><h2>اللوحة هتبدأ من بكرة</h2><p class="hint">المتابعة بتتحسب من الأيام اللي خلصت. علّم على مهامك ووجباتك النهارده من شاشة اليوم، وبكرة هتلاقي هنا رقمك اليومي والتنبيهات والتوقعات.</p></section><section class="card"><h2>الوزن</h2>'+secW(c)+'</section>';return}
+    if(DAYS.length<7&&ui.tab==='sum')h+='<div class="msg">عندك '+DAYS.length+' '+(DAYS.length>2?'أيام':'يوم')+' مسجلة بس. الأرقام هتبقى أدق بعد أسبوع.</div>';""")
+p.rep("alHtml(al.slice(0,3))+(al.length>3?","alHtml(al.slice(0,S.smart.max||3))+(al.length>(S.smart.max||3)?")
+p.rep("+(x.fix?'<button","+(false&&x.fix?'<button")
+p.rep("<p class=\"hint\">في التطبيق هدف الوزن بيتحدد من مكان واحد: الإعدادات، ثم بياناتي. الخانة دي هنا للتجربة في النموذج بس.</p>","<p class=\"hint\">هدف الوزن هو نفسه اللي في الإعدادات، ثم بياناتي. لو عدلته هنا بيتعدل هناك.</p>")
+p.cut("    h+='<h2 style=\"font-size:14px\">صور قبل وبعد</h2>","هتتحفظ على التليفون بتاريخها.</p>';","")
+p.rep("+'<button type=\"button\" class=\"btn\" data-act=\"pdf\">تصدير التقرير PDF</button></section>';","+'</section>';")
+assert not re.search(r'\bY\.',mockjs('progress'))
+p.js=re.sub(r'\bY\.','YW.',p.js)
+left=[m.group(0) for m in re.finditer(r"[^'<>]{0,60}(نموذج|في التطبيق|للعرض|مثال|pdf|PDF)[^'<>]{0,60}",p.js)]
+print('progress leftovers:'); [print('   ',x) for x in left]
+shell('progress','var YW=window.Y;\n'+p.js,'المتابعة')
+for f in ['core.js','app.css']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
+print('built all')

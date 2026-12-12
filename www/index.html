@@ -26,6 +26,13 @@ iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg
 .phone[data-look="2"] .nav a.on{box-shadow:inset 0 -3px 0 var(--accent)}
 .nav{flex:none}
 .nav a{cursor:pointer}
+.lock{position:absolute;inset:0;background:var(--bg);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+.lock h1{margin:0;font:var(--w) 26px var(--display)}.lock p{margin:0;color:var(--muted);font-size:14px}
+.lock form{display:flex;flex-direction:column;align-items:center;gap:10px}
+.lock input{width:180px;min-height:52px;text-align:center;font-size:26px;letter-spacing:10px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);color:var(--ink)}
+.lock button{min-height:48px;padding:0 28px;border:0;border-radius:var(--r-s);background:var(--accent);color:var(--on);font:inherit;font-weight:700;cursor:pointer}
+.lock .err{color:var(--now);font-weight:700;min-height:22px}
+.phone{position:relative}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -40,23 +47,23 @@ iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg
     <a href="#prefs" data-go="prefs"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>الإعدادات</a>
   </nav>
 </main>
+<script src="core.js"></script>
+<script src="build.js"></script>
 <script src="native.js"></script>
 <script>
 (function(){
   var FILES={today:['today.html','شاشة اليوم'],food:['food.html','شاشة الأكل'],courses:['courses.html','شاشة الكورسات'],progress:['progress.html','شاشة المتابعة'],prefs:['settings.html','شاشة الإعدادات']};
-  var phone=document.getElementById('phone'),frame=document.getElementById('frame'),links=[].slice.call(document.querySelectorAll('[data-go]')),cur='today';
+  var phone=document.getElementById('phone'),frame=document.getElementById('frame'),links=[].slice.call(document.querySelectorAll('[data-go]')),cur='today',N=window.YawmiNative;
   function look(n){if(n==='1'||n==='2'||n==='3')phone.dataset.look=n}
-  try{look(localStorage.getItem('yawmi-look'))}catch(e){}
-  window.addEventListener('message',function(ev){if(ev.source===frame.contentWindow&&ev.data&&ev.data.yawmiLook)look(String(ev.data.yawmiLook))});
+  look(Y.settings().look);
   var nt=null;
-  function syncN(){if(window.YawmiNative)window.YawmiNative.sync().catch(function(){})}
-  window.addEventListener('message',function(ev){
-    if(ev.source!==frame.contentWindow||!ev.data)return;
-    if(ev.data.yawmiSettings){clearTimeout(nt);nt=setTimeout(syncN,1500)}
-    if(ev.data.yawmiTest&&window.YawmiNative)window.YawmiNative.test().then(function(r){frame.contentWindow.postMessage({yawmiTestResult:r},'*')}).catch(function(){frame.contentWindow.postMessage({yawmiTestResult:{error:true}},'*')});
-  });
-  setTimeout(syncN,800);
-  window.addEventListener('storage',function(ev){if(ev.key==='yawmi-look')look(ev.newValue)});
+  function syncN(){if(N)N.sync().catch(function(){})}
+  var SYNC=[Y.K.set,Y.K.food,Y.K.lib,'all'];
+  window.addEventListener('message',function(ev){var d=ev.data;if(ev.source!==frame.contentWindow||!d)return;
+    if(d.yawmiLook)look(String(d.yawmiLook));
+    if(d.yawmiChanged&&SYNC.indexOf(d.yawmiChanged)>-1){clearTimeout(nt);nt=setTimeout(syncN,1500);if(d.yawmiChanged==='all')look(Y.settings().look)}
+    if(d.yawmiTimer&&N)N.timer(d.yawmiTimer).catch(function(){})});
+  setTimeout(function(){syncN();if(N)N.backup(false).catch(function(){})},1200);
   function show(v,force){
     if(!FILES[v])v='today';
     if(v!==cur||force){frame.src=FILES[v][0];frame.title=FILES[v][1]}
@@ -65,6 +72,19 @@ iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg
   links.forEach(function(a){a.addEventListener('click',function(e){e.preventDefault();var v=a.dataset.go;try{location.hash=v}catch(x){}show(v,v===cur)})});
   window.addEventListener('hashchange',function(){show(location.hash.slice(1))});
   if(location.hash.length>1)show(location.hash.slice(1));
+  // القفل برقم سري
+  var hiddenAt=0;
+  function lockNow(){var L=Y.settings().lock;if(!L||!L.on||!L.pin||document.getElementById('lock'))return;
+    var o=document.createElement('div');o.className='lock';o.id='lock';
+    o.innerHTML='<h1>يومي</h1><p>اكتب الرقم السري</p><form><input id="lock-in" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="الرقم السري"><p class="err" id="lock-err" role="alert"></p><button type="submit">افتح</button></form>';
+    phone.appendChild(o);var inp=o.querySelector('input');
+    o.querySelector('form').addEventListener('submit',function(e){e.preventDefault();if(inp.value===Y.settings().lock.pin)o.remove();else{o.querySelector('#lock-err').textContent='الرقم غلط';inp.value='';inp.focus()}});
+    setTimeout(function(){inp.focus()},50)}
+  lockNow();
+  document.addEventListener('visibilitychange',function(){var L=Y.settings().lock;
+    if(document.hidden)hiddenAt=Date.now();
+    else{if(hiddenAt&&Date.now()-hiddenAt>=((L&&L.after)||0)*60000)lockNow();hiddenAt=0;
+      try{frame.contentWindow.postMessage({yawmiRefresh:1},'*')}catch(e){}}});
 })();
 </script>
 </body>

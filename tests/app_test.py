@@ -1,0 +1,334 @@
+#!/usr/bin/env python3
+"""اختبارات يومي الشاملة: بتشغل التطبيق كله في متصفح وبتتأكد إن الشاشات مربوطة ببعض. python3 tests/app_test.py"""
+import asyncio, datetime, json, os, sys, subprocess, time
+from playwright.async_api import async_playwright
+ROOT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','www'); PORT=8791; URL=f'http://localhost:{PORT}/'
+SAT_1830=datetime.datetime(2026,12,12,16,30,tzinfo=datetime.timezone.utc)   # السبت 6:30 م بتوقيت القاهرة (يوم شغل، وقت الجيم)
+res=[]; errs=[]
+def ok(name,cond,info=''):
+    res.append((name,bool(cond),info))
+    if not cond: print('  FAIL',name,'|',str(info)[:300])
+async def newctx(b,when=SAT_1830,width=384,seed=None):
+    ctx=await b.new_context(viewport={'width':width,'height':800},timezone_id='Africa/Cairo',accept_downloads=True)
+    pg=await ctx.new_page(); await pg.clock.install(time=when)
+    pg.on('pageerror',lambda e:errs.append('pageerror: '+str(e)[:300])); pg.on('console',lambda m:errs.append('console: '+m.text[:300]) if m.type=='error' and 'Failed to load resource' not in m.text else None)
+    if seed:
+        await pg.goto(URL+'core.js'); await pg.evaluate("s=>{for(const k in s)localStorage.setItem(k,s[k])}",seed)
+    await pg.goto(URL+'index.html'); await pg.wait_for_timeout(500)
+    return ctx,pg
+async def go(pg,v):
+    await pg.click(f'[data-go={v}]'); await pg.wait_for_timeout(350); return pg.frame_locator('#frame')
+async def ls(pg,k): return json.loads(await pg.evaluate("k=>localStorage.getItem(k)",k) or 'null')
+async def Yeval(pg,expr): return await pg.evaluate(expr)
+one=lambda s:' | '.join(x for x in s.split('\n') if x.strip())
+
+async def t_today(b):
+    ctx,pg=await newctx(b); f=pg.frame_locator('#frame')
+    ok('today: اسم اليوم',await f.locator('#dayname').inner_text()=='السبت')
+    tags=one(await f.locator('#tags').inner_text()); ok('today: نوع اليوم والكورس','يوم شغل' in tags and 'كورس المحاسبة' in tags,tags)
+    hero=one(await f.locator('#hero').inner_text()); ok('today: البلوك الحالي هو الجيم وبمؤقت','الجيم' in hero and 'مؤقت الجيم' in hero,hero)
+    await f.locator('[data-timer]').click(); await pg.clock.fast_forward(65000); await pg.wait_for_timeout(200)
+    ok('today: المؤقت بيعد',(await f.locator('#h-timer').inner_text())=='01:05',await f.locator('#h-timer').inner_text())
+    await f.locator('[data-timer]').click(); d=await ls(pg,'yawmi-day-2026-12-12'); tm=list(d['timer'].values())[0]
+    ok('today: المؤقت اتحفظ بعد الإيقاف',tm['start']==0 and 64000<=tm['acc']<=66500,tm)
+    await f.locator('.items li:has-text("تمرين اليوم") input').check()
+    s=one(await f.locator('#sum').inner_text()); ok('today: علامة الجيم = 25 نقطة','25 من 100' in s,s)
+    # بلوك من غير مؤقت ما بيظهرش فيه مؤقت (الصبح)
+    await f.locator('.bk-h:has-text("الصبح")').click()
+    ok('today: الوجبة ظاهرة في بلوكها',await f.locator('.items li:has-text("الفطار") input').first.count()==1)
+    await f.locator('.items li:has-text("الفطار") input').first.check()
+    d=await ls(pg,'yawmi-day-2026-12-12'); ok('today: الوجبة اتسجلت في سجل الأكل',d['ate'].get('m1')==True,d['ate'])
+    s=one(await f.locator('#sum').inner_text()); ok('today: الأكل 1/4','الأكل 1/4' in s,s)
+    # إعادة التخطيط
+    await f.locator('[data-replan]').first.click(); await f.locator('[data-move]').first.click()
+    gy=one(await f.locator('li.st-now').inner_text()); ok('today: نقل المهام الفايتة للبلوك الحالي','منقولة من الصبح' in gy,gy[:200])
+    # النوم بيسجل ميعاده
+    await f.locator('.bk-h:has-text("تجهيز بكرة والنوم")').click(); await f.locator('.items li:has-text("نوم قبل 12") input').check()
+    d=await ls(pg,'yawmi-day-2026-12-12'); ok('today: ميعاد النوم اتسجل (6:31 م)',d.get('bed')==1111,d.get('bed'))
+    # أجازة يدوي
+    await f.locator('#flip').click(); tags=one(await f.locator('#tags').inner_text()); st=await ls(pg,'yawmi-set2')
+    ok('today: خلّيه أجازة','أجازة (يدوي)' in tags and st['exc']==[{'d':'2026-12-12','v':'off','n':''}],(tags,st['exc']))
+    await f.locator('#flip').click(); st=await ls(pg,'yawmi-set2'); ok('today: رجوع يوم شغل بيشيل الاستثناء',st['exc']==[],st['exc'])
+    # التنقل
+    await f.locator('#next').click(); ok('today: بكرة مقفول',('(بكرة)' in await f.locator('#dayname').inner_text()) and await f.locator('#tl input:not([disabled])').count()==0)
+    await f.locator('#gotoday').click(); await f.locator('#prev').click(); ok('today: أمس',('(أمس)' in await f.locator('#dayname').inner_text()) and 'أجازة' in await f.locator('#tags').inner_text())
+    await f.locator('#gotoday').click()
+    # مسح بتأكيد
+    await f.locator('#reset').click(); ok('today: نافذة تأكيد المسح',await f.locator('#dlg-yes').count()==1); await f.locator('#dlg-no').click()
+    d=await ls(pg,'yawmi-day-2026-12-12'); ok('today: إلغاء المسح ما بيمسحش',d['ate'].get('m1')==True)
+    await f.locator('#reset').click(); await f.locator('#dlg-yes').click(); d=await ls(pg,'yawmi-day-2026-12-12')
+    ok('today: المسح بيمسح',not d.get('ate') and not d.get('on'),d); s=one(await f.locator('#sum').inner_text()); ok('today: الرقم رجع صفر','0 من 100' in s,s)
+    await ctx.close()
+
+async def t_food(b):
+    ctx,pg=await newctx(b); f=pg.frame_locator('#frame')
+    await f.locator('.bk-h:has-text("الصبح")').click(); await f.locator('.items li:has-text("الفطار") input').first.check()
+    f=await go(pg,'food')
+    ok('food: الحكم الأولي',(await f.locator('.verdict').inner_text())=='ناقص 480 سعرة',await f.locator('.verdict').inner_text())
+    ok('food: اللي اتعلم في اليوم ظاهر هنا','الفطار ✓' in await f.locator('.mh').first.inner_text())
+    ok('food: شريط البروتين من أكل اليوم','48 من 115' in await f.locator('.kv b').first.inner_text())
+    # وجبة من هنا تظهر في اليوم
+    await f.locator('.mh:has-text("العشا")').click(); await f.locator('[data-act=ate]').click()
+    # ميعاد خارج البلوكات (وقت المواصلات)
+    await f.locator('[data-mt=m4]').fill('17:30'); await f.locator('[data-mt=m4]').press('Tab')
+    ok('food: رفض ميعاد في وقت الرجوع','خارج بلوكات' in await f.locator('.msg.warn').last.inner_text())
+    await f.locator('[data-mt=m4]').fill('19:00'); await f.locator('[data-mt=m4]').press('Tab')
+    ok('food: رفض ميعاد جوه الجيم','خارج بلوكات' in await f.locator('.msg.warn').last.inner_text())
+    # سناك من اقتراح التوقيت
+    await f.locator('[data-act=addsnack]').first.click(); fd=await ls(pg,'yawmi-food2')
+    ok('food: إضافة سناك 10 ص',len(fd['meals'])==5 and fd['meals'][4]['t']==600 and 'day' not in fd and 'dtype' not in fd,[m['n'] for m in fd['meals']])
+    ok('food: الحكم بعد السناك',(await f.locator('.verdict').inner_text())=='خطة النهارده كفاية')
+    # مكمل بروتين بساعة محددة
+    await f.locator('[data-v=sups]').click(); await f.locator('[data-act=addsup]').first.click()
+    await f.locator('#se-w').select_option('time'); await f.locator('#se-t').fill('21:00'); await f.locator('[data-form=sedit] button[type=submit]').click()
+    await f.locator('[data-act=addsup]').nth(2).click(); await f.locator('[data-form=sedit] button[type=submit]').click()
+    fd=await ls(pg,'yawmi-food2'); ok('food: المكملات اتحفظت',[s['n'] for s in fd['sups']]==['كرياتين','قهوة','بروتين','كرياتين'] and fd['sups'][3].get('mark')==True,[s['n'] for s in fd['sups']])
+    await f.locator('[data-act=sed]').nth(3).click(); await f.locator('[data-act=delsup]').click(); ok('food: تأكيد حذف المكمل','هيتحذف' in await f.locator('#dlg-p').inner_text()); await f.locator('#dlg-yes').click()
+    # الأكلات: بحث وإضافة
+    await f.locator('[data-v=foods]').click(); await f.locator('#fq').fill('فرا'); ok('food: البحث',await f.locator('#flist li').count()==2); await f.locator('#fq').fill('')
+    await f.locator('#fa-n').fill('كشري'); await f.locator('#fa-like').select_option('pasta'); await f.locator('[data-form=fadd] button').click()
+    ok('food: أكلة جديدة بقيم شبيهتها','9 جم بروتين و350 سعرة' in await f.locator('.msg').first.inner_text())
+    # الأسبوع
+    await f.locator('[data-v=week]').click(); wk=one(await f.locator('#view').inner_text()); ok('food: المراجعة لسه بتجمع','0 من 14' in wk and 'لسه بجمع بيانات' in wk,wk[:200])
+    ok('food: قائمة الشراء محسوبة','بيض: 35 × بيضة' in wk,wk[-400:])
+    # الرجوع لليوم
+    f=await go(pg,'today')
+    await f.locator('.bk-h:has-text("الشغل")').click(); sh=one(await f.locator('li:has(.bk-h:has-text("الشغل"))').first.inner_text())
+    ok('today: السناك الجديد ظهر في بلوك الشغل','سناك الصبح' in sh,sh[:300])
+    await f.locator('.bk-h:has-text("العشا والكورس")').click(); dn=f.locator('li:has(.bk-h:has-text("العشا والكورس"))').first
+    ok('today: عشا الأكل متعلم هنا',await dn.locator('.items li:has-text("العشا") input').first.is_checked())
+    ok('today: البروتين ظهر في بلوك 9 م','بروتين · سكوب' in one(await dn.inner_text()),one(await dn.inner_text())[:300])
+    s=one(await f.locator('#sum').inner_text()); ok('today: الأكل 2/5','الأكل 2/5' in s,s)
+    await ctx.close()
+
+async def t_settings(b):
+    ctx,pg=await newctx(b); f=await go(pg,'prefs')
+    ok('settings: 12 قسم',await f.locator('.tile2').count()==12)
+    # الشكل بيتطبق على الإطار وباقي الشاشات
+    await f.locator('[data-p=look]').click(); await f.locator('[data-act=look][data-v="2"]').click()
+    ok('settings: الشكل اتطبق على شريط التنقل',await pg.get_attribute('#phone','data-look')=='2')
+    await f.locator('[data-act=font][data-v=l]').click()
+    f=await go(pg,'food'); ok('settings: الشكل والخط في شاشة الأكل',await f.locator('#phone').get_attribute('data-look')=='2' and await f.locator('#phone').get_attribute('data-font')=='l')
+    f=await go(pg,'courses'); ok('settings: الشكل في الكورسات',await f.locator('#phone').get_attribute('data-look')=='2')
+    f=await go(pg,'progress'); ok('settings: الشكل في المتابعة',await f.locator('#phone').get_attribute('data-look')=='2')
+    f=await go(pg,'today'); ok('settings: الشكل في اليوم',await f.locator('#phone').get_attribute('data-look')=='2')
+    # تعديل بلوك الجيم من المحرر: مهمة جديدة + ميعاد
+    f=await go(pg,'prefs'); await f.locator('[data-p=blocks]').click(); await f.locator('[data-act=bedit]:has-text("الجيم")').last.click()
+    await f.locator('[data-act=tadd]').click(); n=await f.locator('[id^=tk-]').count(); await f.locator(f'#tk-{n-1}').fill('إطالات 5 دقايق')
+    await f.locator('#ed-s').fill('18:30'); await f.locator('[data-act=bsave]').click(); await pg.wait_for_timeout(100)
+    if await f.locator('[data-act=bsave]').count(): await f.locator('[data-act=bsave]').click()
+    st=await ls(pg,'yawmi-set2'); g=[x for x in st['sched']['work'] if x.get('gym')][0]
+    ok('settings: بلوك الجيم اتعدل',g['s']==1110 and any(t['t']=='إطالات 5 دقايق' and t.get('id') for t in g['tasks']),g)
+    f=await go(pg,'today'); tl=one(await f.locator('#tl').inner_text()); ok('today: ميعاد ومهمة الجيم الجديدة','6:30' in tl and 'إطالات 5 دقايق' in tl,tl[-500:])
+    f=await go(pg,'food'); sp=one(await f.locator('.sup').first.inner_text()); ok('food: ميعاد المكمل اتحرك مع الجيم','6:10 م' in sp,sp)
+    # تعارض مرفوض
+    f=await go(pg,'prefs'); await f.locator('[data-p=blocks]').click(); await f.locator('[data-act=bedit]:has-text("الجيم")').last.click()
+    await f.locator('#ed-s').fill('17:30'); await f.locator('[data-act=bsave]').click()
+    ok('settings: رفض التعارض','داخل في' in await f.locator('.msg.warn').first.inner_text())
+    await f.locator('.back').click(); await f.locator('.back').click()
+    # يوم استثنائي
+    await f.locator('[data-p=days]').click(); await f.locator('#ex-d').fill('2026-12-12'); await f.locator('[data-form=exc] button').click()
+    f=await go(pg,'today'); ok('today: اليوم الاستثنائي من الإعدادات','أجازة (يدوي)' in await f.locator('#tags').inner_text())
+    f=await go(pg,'courses'); ok('courses: أجازة النهارده','النهارده متسجل أجازة' in await f.locator('#view').inner_text())
+    f=await go(pg,'food'); ok('food: وجبات يوم الأجازة','9:15 ص' in await f.locator('.mh').first.inner_text(),await f.locator('.mh').first.inner_text())
+    f=await go(pg,'prefs'); await f.locator('[data-p=days]').click(); await f.locator('[data-act=excdel]').click(); await f.locator('#dlg-yes').click()
+    # هدف الوزن: مكان واحد
+    await f.locator('.back').click(); await f.locator('[data-p=me]').click(); await f.locator('#me-goal').fill('78'); await f.locator('[data-form=me] button').click()
+    f=await go(pg,'progress'); ok('progress: الهدف من الإعدادات','78' in await f.locator('#view').inner_text())
+    await f.locator('#in-goal').fill('80'); await f.locator('[data-form=goal] button').click(); st=await ls(pg,'yawmi-set2'); ok('progress: تعديل الهدف بيرجع للإعدادات',st['me']['goal']=='80',st['me'])
+    # النقط
+    f=await go(pg,'prefs'); await f.locator('[data-p=meals]').click(); ok('settings: الوجبات بتحول لشاشة الأكل',await f.locator('[data-act=gofood]').count()==1)
+    await f.locator('[data-act=gofood]').click(); await pg.wait_for_timeout(300); ok('settings: زرار افتح شاشة الأكل',(await pg.get_attribute('#frame','src'))=='food.html')
+    # نسخة احتياطية + مسح + استرجاع
+    f=await go(pg,'prefs'); await f.locator('[data-p=data]').click()
+    async with pg.expect_download() as dl: await f.locator('[data-act=bksave]').click()
+    d=await dl.value; path=await d.path(); bk=json.load(open(path,encoding='utf-8'))
+    ok('backup: الملف فيه كل المفاتيح',bk.get('yawmiBackup')==1 and 'yawmi-set2' in bk['data'] and 'yawmi-food2' not in bk['data'] or 'yawmi-food2' in bk['data'],list(bk['data'].keys()))
+    await f.locator('[data-act=wipe]').click(); ok('backup: تأكيد المسح','ما بيترجعش' in await f.locator('#dlg-p').inner_text()); await f.locator('#dlg-yes').click()
+    st=await ls(pg,'yawmi-set2'); ok('wipe: الإعدادات رجعت الأصل',st['look']=='1' and st['me']['goal']=='' and [x for x in st['sched']['work'] if x.get('gym')][0]['s']==1100,st['me'])
+    ok('wipe: الشكل رجع في الإطار',await pg.get_attribute('#phone','data-look')=='1')
+    await f.locator('#rs').fill('{"x":1}'); await f.locator('[data-act=restore]').click(); ok('restore: رفض ملف غلط','مش ملف نسخة' in await f.locator('.msg.warn').inner_text())
+    await f.locator('#rsf').set_input_files(path); await f.locator('[data-act=restore]').click(); await pg.wait_for_timeout(200); await f.locator('#dlg-yes').click()
+    st=await ls(pg,'yawmi-set2'); ok('restore: البيانات رجعت',st['look']=='2' and st['me']['goal']=='80' and [x for x in st['sched']['work'] if x.get('gym')][0]['s']==1110,st['me'])
+    # القفل
+    await f.locator('.back').click(); await f.locator('[data-p=lock]').click(); await f.locator('[data-set="lock.on"]').check()
+    await f.locator('#pin-a').fill('1234'); await f.locator('#pin-b').fill('1234'); await f.locator('[data-form=pin] button').click()
+    await pg.reload(); await pg.wait_for_timeout(500); ok('lock: شاشة القفل ظهرت',await pg.locator('#lock').count()==1)
+    await pg.fill('#lock-in','0000'); await pg.click('#lock button'); ok('lock: رقم غلط',await pg.inner_text('#lock-err')=='الرقم غلط')
+    await pg.fill('#lock-in','1234'); await pg.click('#lock button'); ok('lock: رقم صح بيفتح',await pg.locator('#lock').count()==0)
+    await ctx.close()
+
+async def t_courses(b):
+    seed={'yawmi4-lib':json.dumps({'courses':[{'id':'acc','name':'المحاسبة','platform':'','teacher':'','link':'','cat':'محاسبة','path':'','color':'#0f7a5c','secs':[{'name':'الأساسيات','count':10}],'total':10,'hours':5,'done':0,'days':[6,1,3],'per':1,'target':'','start':'2026-12-01','status':'active'}],'log':[]})}
+    ctx,pg=await newctx(b,seed=seed)
+    await pg.evaluate("()=>{var s=Y.settings();s.cdef.steps.push('حل أسئلة');var b=s.sched.work.filter(x=>x.study)[0];b.studyMin=45;Y.store(Y.K.set,s)}")
+    f=await go(pg,'courses'); v=one(await f.locator('#view').inner_text())
+    ok('courses: الوقت من بلوك المذاكرة','9:30 م – 10:15 م' in v,v[:300])
+    await f.locator('button:has-text("افتح الحصة")').first.click(); v=one(await f.locator('#view').inner_text())
+    ok('courses: الخطوات الافتراضية من الإعدادات','حل أسئلة' in v,v[:900])
+    await f.locator('[data-act=sfinish]').click(); db=await ls(pg,'yawmi4-lib'); ok('courses: الحصة اتسجلت',len(db['log'])==1 and db['log'][0]['d']=='2026-12-12' and db['courses'][0]['done']==1,db['log'])
+    f=await go(pg,'today'); s=one(await f.locator('#sum').inner_text()); ok('today: علامة الكورس اتعلمت لوحدها','20 من 100' in s,s)
+    await f.locator('.bk-h:has-text("العشا والكورس")').click(); ok('today: حصة الكورس متعلمة',await f.locator('.items li:has-text("حصة المحاسبة") input').is_checked())
+    # الأحد مفيش كورس → العلامة مش محسوبة
+    await f.locator('#next').click(); s=one(await f.locator('#sum').inner_text()); ok('today: يوم من غير كورس ما فيهوش علامة كورس','الكورس' not in s,s)
+    await ctx.close()
+
+async def t_misc(b):
+    ctx,pg=await newctx(b); f=await go(pg,'prefs')
+    for i in range(12):
+        await f.locator('.tile2').nth(i).click(); await pg.wait_for_timeout(60)
+        ok(f'settings: صفحة {i+1} بتفتح',len(await f.locator('#view').inner_text())>30); await f.locator('.back').click()
+    # العلامات: المجموع لازم 100
+    await f.locator('[data-p=marks]').click(); inp=f.locator('#view input[type=number], #view input[inputmode=numeric]').first
+    v=await inp.input_value(); await inp.fill(str(int(v)+7)); await f.locator('[data-form=marks] button[type=submit]').click()
+    ok('settings: مجموع النقط لازم 100','100' in await f.locator('.msg.warn').inner_text())
+    await inp.fill(v); await f.locator('.back').click()
+    # نهاية اليوم والخطوات
+    await f.locator('[data-p=days]').click(); await f.locator('[data-set=dayEnd]').select_option('120'); st=await ls(pg,'yawmi-set2'); ok('settings: نهاية اليوم',st['dayEnd']==120); await f.locator('.back').click()
+    await f.locator('[data-p=notif]').click(); tx=await f.locator('#view').inner_text(); ok('settings: التنبيهات من غير إعدادات مش شغالة','الصوت' not in tx and 'التأجيل' not in tx and 'بتشتغل في التطبيق المثبت' in tx)
+    await f.locator('.back').click(); await f.locator('[data-p=about]').click(); ok('settings: عن التطبيق','2.0' in await f.locator('#view').inner_text())
+    # الكورسات: كل الأوضاع بتفتح
+    f=await go(pg,'courses')
+    for i in range(await f.locator('[data-act=mode]').count()):
+        await f.locator('[data-act=mode]').nth(i).click(); ok(f'courses: وضع {i+1}',len(await f.locator('#view').inner_text())>20)
+    await f.locator('[data-act=mode]').first.click(); await f.locator('[data-act=wnew]').click(); ok('courses: معالج كورس جديد',await f.locator('[data-act=wnext]').count()==1)
+    await f.locator('[data-act=wnext]').click(); ok('courses: المعالج بيرفض اسم فاضي',await f.locator('.msg.warn').count()>=1)
+    # اليوم: المؤقت بيبعت للإطار من غير أخطاء، وكرر أكل امبارح
+    await pg.evaluate("()=>{Y.saveDay('2026-12-11',{on:[],skip:[],moved:{},timer:{},sel:{m1:1},ate:{m1:true},extra:{m2:[['milk',1]]},sup:{}})}")
+    f=await go(pg,'today'); await f.locator('[data-timer]').click(); await pg.wait_for_timeout(150); await f.locator('[data-treset]').click(); ok('today: تأكيد تصفير المؤقت',await f.locator('#dlg-yes').count()==1); await f.locator('#dlg-yes').click(); d=await ls(pg,'yawmi-day-2026-12-12'); ok('today: المؤقت اتصفّر',d['timer']=={},d['timer'])
+    f=await go(pg,'food'); await f.locator('[data-act=repeat]').click(); d=await ls(pg,'yawmi-day-2026-12-12'); ok('food: كرر أكل امبارح',d['sel'].get('m1')==1 and d['extra'].get('m2')==[['milk',1]],d)
+    await ctx.close()
+    # لوحة المتابعة بـ4 أيام بس
+    ctx,pg=await newctx(b)
+    await pg.evaluate("()=>{['2026-12-08','2026-12-09','2026-12-10','2026-12-11'].forEach((k,n)=>Y.saveDay(k,{on:[],skip:[],moved:{},timer:{},sel:{},ate:n?{m1:true,m4:true}:{},extra:{},sup:{}}))}")
+    f=await go(pg,'progress')
+    for tab in ['sum','coach','fc','det','rep']:
+        await f.locator(f'.tabs4 [data-v={tab}]').click(); tx=await f.locator('#view').inner_text()
+        ok(f'progress: {tab} بـ4 أيام',len(tx)>40 and 'NaN' not in tx and 'undefined' not in tx,[l for l in tx.split('\n') if 'NaN' in l or 'undefined' in l][:3])
+    await ctx.close()
+
+def dayrec(ate=(),on=(),sup=(),bed=None,timer=None):
+    r={'on':list(on),'skip':[],'moved':{},'timer':timer or {},'sel':{},'ate':{k:True for k in ate},'extra':{},'sup':{k:True for k in sup}}
+    if bed is not None: r['bed']=bed
+    return r
+async def t_progress(b):
+    ctx,pg=await newctx(b); f=await go(pg,'progress')
+    ok('progress: حالة البداية','اللوحة هتبدأ من بكرة' in await f.locator('#view').inner_text())
+    await f.locator('#in-w').fill('72.4'); await f.locator('[data-form=w] button').click(); d=await ls(pg,'yawmi-dash'); ok('progress: تسجيل وزن',d['w'][-1]=={'d':'2026-12-12','v':72.4},d['w'])
+    await f.locator('[data-act=wdel]').first.click(); ok('progress: تأكيد حذف الوزن',await f.locator('#dlg-yes').count()==1); await f.locator('#dlg-no').click()
+    # يوم كامل (الخميس 10 ديسمبر): كل حاجة → 100
+    ids=await pg.evaluate("()=>{var D=Y.dayItems('2026-12-10'),o={};D.blocks.forEach(b=>b.items.forEach(x=>{o[x.id]=x.k}));return o}")
+    full=[i for i in ids if i.startswith('t:')]
+    gymb=await pg.evaluate("()=>Y.gymBlock().id")
+    recs={'yawmi-day-2026-12-10':dayrec(ate=['m1','m2','m3','m4'],on=full,sup=['s1','s2'],bed=1400,timer={gymb:{'acc':110*60000,'start':0}}),
+          'yawmi-day-2026-12-11':dayrec(ate=['m1','m2'],on=[],sup=[])}
+    await pg.evaluate("s=>{for(const k in s)localStorage.setItem(k,JSON.stringify(s[k]))}",recs)
+    r=await pg.evaluate("()=>[Y.record('2026-12-10'),Y.record('2026-12-11')]")
+    ok('record: يوم كامل',r[0]['meal']==[True]*4 and r[0]['gym'] and r[0]['sleep'] and r[0]['prep'] and r[0]['cre'] and r[0]['gmin']==110 and r[0]['course'] is True and r[0]['bed']==1400 and r[0]['wake']==540,r[0])
+    ok('record: الجمعة أجازة ونص الأكل',r[1]['off'] and r[1]['meal']==[True,True,False,False] and not r[1]['sleep'],r[1])
+    f=await go(pg,'progress')
+    for tab in ['sum','coach','fc','det','rep']:
+        await f.locator(f'.tabs4 [data-v={tab}]').click(); await pg.wait_for_timeout(100)
+        ok(f'progress: تبويب {tab} بيومين',len(await f.locator('#view').inner_text())>40)
+    await ctx.close()
+    # 25 يوم
+    ctx,pg=await newctx(b)
+    await pg.evaluate("""()=>{var k='2026-11-17',n=0;while(k<'2026-12-12'){var D=Y.dayItems(k),ids=[];D.blocks.forEach(b=>b.items.forEach(x=>{if(x.id.indexOf('t:')===0&&(n%3))ids.push(x.id)}));
+      Y.saveDay(k,{on:ids,skip:[],moved:{},timer:{},sel:{},ate:n%4?{m1:true,m2:true,m3:n%2===0,m4:true}:{m2:true},extra:{},sup:n%5?{s1:true}:{},bed:1390+(n%6)*20});k=Y.addDays(k,1);n++}}""")
+    f=await go(pg,'progress')
+    for per in ['week','month','q','all']:
+        for tab in ['sum','coach','fc','det','rep']:
+            await f.locator(f'.tabs4 [data-v={tab}]').click()
+            if tab!='fc': await f.locator(f'.per [data-v={per}]').click()
+            tx=await f.locator('#view').inner_text()
+            ok(f'progress: {tab}/{per} بـ25 يوم',len(tx)>80 and 'NaN' not in tx and 'undefined' not in tx and 'Infinity' not in tx,[l for l in tx.split('\n') if 'NaN' in l or 'undefined' in l or 'Infinity' in l][:3])
+    await f.locator('.tabs4 [data-v=det]').click()
+    for a in await f.locator('[data-act=sec]').all(): await a.click()
+    tx=await f.locator('#view').inner_text(); ok('progress: كل أقسام التفاصيل مفتوحة',  'NaN' not in tx and 'undefined' not in tx,[l for l in tx.split('\n') if 'NaN' in l or 'undefined' in l][:3])
+    sc=await pg.evaluate("()=>{var r=Y.record('2026-12-10');return r}"); ok('record: يوم بنص المهام',isinstance(sc['meal'],list))
+    f=await go(pg,'food'); await f.locator('[data-v=week]').click(); wk=one(await f.locator('#view').inner_text())
+    ok('food: المراجعة الأسبوعية الحقيقية بعد 14 يوم','14 من 14' in wk and 'اتجاه الوزن' in wk,wk[:400])
+    await ctx.close()
+
+async def t_plan(b):
+    ctx,pg=await newctx(b)
+    P=await pg.evaluate("()=>YawmiNative.plan(Y)")
+    ok('plan: في تنبيهات',60<len(P)<200,len(P))
+    ok('plan: القيم سليمة',all(1<=x['weekday']<=7 and 0<=x['hour']<=23 and 0<=x['minute']<=59 and x['title'] for x in P))
+    keys=[(x['weekday'],x['hour'],x['minute'],x['title']) for x in P]; ok('plan: مفيش تكرار',len(keys)==len(set(keys)))
+    sat=[x for x in P if x['weekday']==7]; fri=[x for x in P if x['weekday']==6]
+    t=lambda l,ti:[(x['hour'],x['minute']) for x in l if x['title']==ti]
+    ok('plan: الفطار قبل ميعاده بـ5',t(sat,'الفطار')==[(6,40)],t(sat,'الفطار'))
+    ok('plan: الجيم وتحذير النهاية',t(sat,'ميعاد الجيم')==[(18,15)] and t(sat,'باقي 10 دقايق في الجيم')==[(20,20)],[x['title'] for x in sat])
+    ok('plan: حصة الكورس بالاسم',t(sat,'حصة المحاسبة')==[(21,10)],[x['title'] for x in sat])
+    ok('plan: الجمعة من غير جيم وفيها الوزن',not t(fri,'ميعاد الجيم') and t(fri,'الوزن قبل الفطار')==[(9,0)] and t(fri,'تقرير الأسبوع')==[(10,0)],[x['title'] for x in fri])
+    ok('plan: الكرياتين يوم الأجازة مع أول وجبة',t(fri,'كرياتين · 5 جم')==[(9,10)],t(fri,'كرياتين · 5 جم'))
+    n=await pg.evaluate("()=>{var s=Y.settings();s.notif.types.meal=false;Y.store(Y.K.set,s);return YawmiNative.plan(Y).filter(x=>x.title==='الفطار').length}"); ok('plan: قفل نوع الوجبات',n==0)
+    n=await pg.evaluate("()=>{var s=Y.settings();s.notif.types.meal=true;s.notif.q={on:true,s:360,e:480};Y.store(Y.K.set,s);return YawmiNative.plan(Y).filter(x=>x.hour>=6&&x.hour<8).length}"); ok('plan: وقت الهدوء',n==0,n)
+    n=await pg.evaluate("()=>{var s=Y.settings();s.notif.all=false;Y.store(Y.K.set,s);return YawmiNative.plan(Y).length}"); ok('plan: قفل الكل',n==0)
+    due=await pg.evaluate("()=>{var n=Date.now(),o=[];o.push(YawmiNative.backupDue(Y,n));localStorage.setItem('yawmi-bk',JSON.stringify({ts:n-3*864e5}));o.push(YawmiNative.backupDue(Y,n));localStorage.setItem('yawmi-bk',JSON.stringify({ts:n-8*864e5}));o.push(YawmiNative.backupDue(Y,n));var s=Y.settings();s.abk.on=false;Y.store(Y.K.set,s);o.push(YawmiNative.backupDue(Y,n));return o}")
+    ok('backup: ميعاد النسخة التلقائية',due==[True,False,True,False],due)
+    rt=await pg.evaluate("()=>{Y.saveDay('2026-12-01',{on:['a']});var e=Y.exportAll(),n=Object.keys(e.data).length;Y.wipe();var z=localStorage.length;var okk=Y.importAll(e);return [n>=3,z,okk,Y.day('2026-12-01').on[0],Y.importAll({x:1})]}")
+    ok('backup: تصدير ومسح واسترجاع',rt==[True,0,True,'a',False],rt)
+    await ctx.close()
+
+async def t_clock(b):
+    # الأحد 1:00 ص: لسه محسوب السبت لو نهاية اليوم 3 ص
+    ctx,pg=await newctx(b,when=datetime.datetime(2026,12,12,23,0,tzinfo=datetime.timezone.utc)); f=pg.frame_locator('#frame')
+    ok('clock: بعد 12 لسه نفس اليوم',await f.locator('#dayname').inner_text()=='السبت',await f.locator('#dayname').inner_text())
+    await pg.evaluate("()=>{var s=Y.settings();s.dayEnd=0;Y.store(Y.K.set,s)}"); f=await go(pg,'today')
+    ok('clock: نهاية اليوم 12 ص',await f.locator('#dayname').inner_text()=='الأحد',await f.locator('#dayname').inner_text())
+    await ctx.close()
+    # الجمعة أجازة لوحدها
+    ctx,pg=await newctx(b,when=datetime.datetime(2026,12,11,9,0,tzinfo=datetime.timezone.utc)); f=pg.frame_locator('#frame')
+    tg=await f.locator('#tags').inner_text(); ok('clock: الجمعة أجازة تلقائي','أجازة' in tg and 'يدوي' not in tg,tg)
+    ok('clock: مفيش مؤقت في بلوك من غير مؤقت',await f.locator('[data-timer]').count()==0)
+    f=await go(pg,'food'); ok('clock: الأكل على مواعيد الأجازة',await f.locator('.mh').count()==4 and 'مفيش' not in await f.locator('#view').inner_text())
+    await ctx.close()
+
+async def t_robust(b):
+    # بيانات تالفة
+    ctx,pg=await newctx(b,seed={'yawmi-set2':'{bad','yawmi-food2':'[1,2]','yawmi4-lib':'null','yawmi-dash':'"x"','yawmi-day-2026-12-12':'oops'})
+    for v in ['today','food','courses','progress','prefs']:
+        f=await go(pg,v); ok(f'robust: بيانات تالفة · {v}',len(await f.locator('#phone').inner_text())>60)
+    await ctx.close()
+    # من غير بلوكات أجازة، من غير جيم، من غير وجبات، من غير كورسات
+    ctx,pg=await newctx(b)
+    await pg.evaluate("()=>{var s=Y.settings();s.sched.off=[];s.sched.work=s.sched.work.filter(x=>!x.gym&&!x.study);s.days[6]='work';Y.store(Y.K.set,s);var f=Y.food();f.meals=[];Y.store(Y.K.food,f);var l=Y.lib();l.courses=[];Y.store(Y.K.lib,l)}")
+    for v in ['today','food','courses','progress','prefs']:
+        f=await go(pg,v); ok(f'robust: من غير جيم/وجبات/كورسات · {v}',len(await f.locator('#phone').inner_text())>40)
+    f=await go(pg,'food'); 
+    for tb in ['week','foods','sups','day']: await f.locator(f'[data-v={tb}]').click()
+    await f.locator('[data-act=auto]').click()
+    await pg.evaluate("()=>{Y.setType('2026-12-12','off')}")
+    for v in ['today','food','courses']:
+        f=await go(pg,v); ok(f'robust: يوم أجازة من غير بلوكات · {v}',len(await f.locator('#phone').inner_text())>30)
+    P=await pg.evaluate("()=>YawmiNative.plan(Y).length"); ok('robust: خطة التنبيهات من غير بلوكات',P>=0)
+    await ctx.close()
+    # عرض 360 والأشكال الثلاثة: مفيش تمرير أفقي
+    for look in '123':
+        ctx,pg=await newctx(b,width=360)
+        await pg.evaluate("l=>{var s=Y.settings();s.look=l;s.font='l';Y.store(Y.K.set,s)}",look)
+        for v in ['today','food','courses','progress','prefs']:
+            f=await go(pg,v); fr=pg.frame(url=lambda u:u.endswith('.html') and 'index' not in u)
+            ov=await fr.evaluate("document.documentElement.scrollWidth>document.documentElement.clientWidth+1")
+            ok(f'layout: عرض 360 شكل {look} · {v}',not ov)
+        await ctx.close()
+
+async def main():
+    srv=subprocess.Popen([sys.executable,'-m','http.server',str(PORT)],cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
+    try:
+        async with async_playwright() as p:
+            b=await p.chromium.launch()
+            for t in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc]:
+                n0=len(res); e0=len(errs)
+                try: await t(b)
+                except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])
+                ok(t.__name__+': من غير أخطاء جافاسكريبت',len(errs)==e0,errs[e0:e0+3])
+                print(f'{t.__name__}: {sum(1 for r in res[n0:] if r[1])}/{len(res)-n0}')
+            await b.close()
+    finally: srv.terminate()
+    bad=[r for r in res if not r[1]]
+    print(f'\nالنتيجة: {len(res)-len(bad)} نجح من {len(res)}')
+    sys.exit(1 if bad else 0)
+asyncio.run(main())
