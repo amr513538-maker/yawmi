@@ -19,6 +19,7 @@ button,input,select{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="food_prov.css">
 </head>
 <body>
 
@@ -296,6 +297,57 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
     xs.forEach(function(x,i){a+=(x-mx)*(w[i].v-my);b+=(x-mx)*(x-mx)});if(!b)return{need:'w'};
     var r=a/b,band=Y.gainBand(w[w.length-1].v).kg.map(function(v){return Math.round(v*100)/100}),k=Math.round(ks.reduce(function(s,q){return s+eatenOf(q).k},0)/ks.length);
     return{r:r,k:k,d:r<band[0]?250:(r>band[1]?-200:0),band:band}}
+  // ---- التموين: نظامين (طبخ كمية / تجهيز مكونات)، جلسات الأسبوع، هتطبخ إيه، التلاجة (3 لـ 4 أيام)، وقائمة الشراء
+  var DNS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'],FRESH=4,RAW=2;
+  function pv(){return st.prov}
+  function ck(f){return f&&+f.cook||0}
+  function dnm(k){return DNS[Y.toDate(k).getDay()]}
+  function dk(k){return dnm(k)+' '+Y.dmy(k)}
+  function wd(k){return Y.toDate(k).getDay()}
+  function nextWd(k,w,incl){var x=k;if(!incl)x=Y.addDays(x,1);while(wd(x)!==w)x=Y.addDays(x,1);return x}
+  function prepBlock(){var b=Y.blocks('off',S).filter(function(x){return /تجهيز الأسبوع/.test(x.n)})[0];return b}
+  // الجلسات: الجمعة بتغطي الجمعة لحد يوم قبل الجلسة التانية، والجلسة التانية بتغطي لحد الخميس
+  function sessions(){var P=pv(),f1=nextWd(TODAY,5,true),out=[];
+    if(P.sys==='batch'){var s2=nextWd(TODAY,1,true);
+      out.push({k:f1,from:f1,to:Y.addDays(f1,3),n:1});out.push({k:s2,from:Y.addDays(s2,1),to:Y.addDays(s2,3),n:2})}
+    else out.push({k:f1,from:f1,to:Y.addDays(f1,6),n:1});
+    return out.sort(function(a,b){return a.k<b.k?-1:1})}
+  function dayNeed(k,acc,filt){var t=Y.typeOf(k,S);st.meals.filter(function(m){return t==='off'?m.off:m.work}).forEach(function(m){optItems(m).forEach(function(q){var f=food(q[0]);if(f&&filt(f))acc[q[0]]=(acc[q[0]]||0)+q[1]})});return acc}
+  function rangeNeed(a,b,filt){var acc={},k=a;while(k<=b){dayNeed(k,acc,filt);k=Y.addDays(k,1)}return acc}
+  function nDays(a,b){return Math.round((Y.toDate(b)-Y.toDate(a))/864e5)+1}
+  function plDay(n){return n===1?'يوم':(n===2?'يومين':(n<=10?n+' أيام':n+' يوم'))}
+  function qty(id,n){var f=food(id);return n+' × '+esc(f.u)}
+  function fridgeState(b){var age=Math.round((Y.toDate(TODAY)-Y.toDate(b.d))/864e5),left=FRESH-1-age,last=Y.addDays(b.d,FRESH-1);
+    return age>FRESH-1?{c:'bad',t:'عدّى '+(age)+' أيام من الطبخ. ارميه، ما تاكلوش.',last:last}:(left===0?{c:'warn',t:'النهارده آخر يوم تاكل منه.',last:last}:{c:'ok',t:'كُله لحد '+dk(last)+' · فاضل '+plDay(left)+' بعد النهارده.',last:last})}
+  function tabProv(){var P=pv(),h='',ss=sessions(),pb=prepBlock();
+    h+='<section class="card"><h2>نظام التموين</h2><div class="sys2" role="group" aria-label="نظام التموين">'
+      +[['batch','طبخ كمية','بتطبخ مرتين في الأسبوع وتقسّم في علب. الأيام العادية من غير طبخ.'],['prep','تجهيز مكونات','بتجهّز المكونات مرة في الأسبوع، وتطبخ كل يوم أكل بكرة طازة.']].map(function(x){return '<button type="button" data-act="psys" data-v="'+x[0]+'" aria-pressed="'+(P.sys===x[0])+'"><b>'+x[1]+'</b><small>'+x[2]+'</small></button>'}).join('')+'</div>'
+      +'<p class="hint">الأكل المطبوخ يقعد في التلاجة من 3 لـ 4 أيام بس، والفراخ واللحمة النية يومين (وزارة الزراعة الأمريكية USDA).'+(P.sys==='batch'?' عشان كده الطبخ مرتين في الأسبوع.':'')+'</p></section>';
+    // الجلسات
+    h+='<section class="card"><h2>'+(P.sys==='batch'?'جلسات الطبخ':'يوم التجهيز')+'</h2><ul class="rows ses">'+ss.map(function(s,i){var nx=i===0;return '<li class="'+(nx?'nx':'')+'"><span><b>'+(nx?'الجاية: ':'')+dk(s.k)+'</b><small>'+(s.n===1&&pb?'بلوك «'+esc(pb.n)+'» '+Y.fmt(pb.s)+' · ':(s.n===2?'بالليل بعد الشغل · ':''))+(P.sys==='batch'?'بتغطي من '+dnm(s.from)+' لحد '+dnm(s.to)+' ('+plDay(nDays(s.from,s.to))+')':'تجهيز الأسبوع كله')+'</small></span></li>'}).join('')+'</ul>'
+      +(P.sys==='batch'?'<p class="hint">ليه الاثنين؟ أكل الجمعة آخره الاثنين (يوم 4)، وأكل الاثنين آخره الخميس. أي يوم تاني يخلّي الأكل يعدّي 4 أيام.</p>'
+        :'<p class="hint">كل يوم بالليل: اطبخ أكل بكرة من المكونات الجاهزة، وحطه في علب.</p>')+'</section>';
+    // هتطبخ / هتجهّز إيه
+    var s0=ss[0];
+    if(P.sys==='batch'){var nd=rangeNeed(s0.from,s0.to,function(f){return ck(f)>0}),ids=Object.keys(nd),box=0,k=s0.from;
+      while(k<=s0.to){var t=Y.typeOf(k,S);st.meals.filter(function(m){return t==='off'?m.off:m.work}).forEach(function(m){if(optItems(m).some(function(q){return ck(food(q[0]))>0}))box++});k=Y.addDays(k,1)}
+      h+='<section class="card"><h2>هتطبخ إيه '+dnm(s0.k)+'</h2><p class="hint">من اختياراتك الحالية في الوجبات، لـ '+plDay(nDays(s0.from,s0.to))+'.</p>'+(ids.length?'<ul class="rows">'+ids.map(function(id){return '<li><span>'+esc(food(id).n)+(ck(food(id))===2?' <span class="tg2">نية</span>':'')+'</span><b>'+qty(id,nd[id])+'</b></li>'}).join('')+'</ul><div class="kv"><span>علب</span><b>'+(box===1?'علبة واحدة':(box===2?'علبتين':(box<=10?box+' علب':box+' علبة')))+'</b></div>'+(ids.some(function(id){return ck(food(id))===2})?'<p class="hint">الفراخ واللحمة النية: اشتريها قبل الطبخ بيومين بالكتير، أو حطها في الفريزر.</p>':''):'<p class="hint">مفيش أكلات بتتطبخ في اختياراتك.</p>')
+        +'<button type="button" class="btn primary" data-act="cooked">طبخت النهارده</button><p class="hint">لما تدوس، الأكل ده بيتسجل في التلاجة بتاريخ النهارده.</p></section>'}
+    else{var nd2=rangeNeed(s0.from,s0.to,function(f){return ck(f)>0}),ids2=Object.keys(nd2);
+      h+='<section class="card"><h2>هتجهّز إيه '+dnm(s0.k)+'</h2><p class="hint">من اختياراتك الحالية، لأسبوع كامل.</p>'+(ids2.length?'<ul class="rows">'+ids2.map(function(id){var f=food(id),c=ck(f);return '<li class="pr"><span><b>'+esc(f.n)+': '+qty(id,nd2[id])+'</b><small>'+(c===2?'قسّمها حصة لكل يوم في أكياس. حصص أول يومين في التلاجة، والباقي في الفريزر، وانقل حصة كل يوم للتلاجة من الليلة اللي قبلها.':'نقّي واغسل وقيس حصة كل يوم في علبة أو كيس.')+'</small></span></li>'}).join('')+'</ul>':'<p class="hint">مفيش أكلات بتتطبخ في اختياراتك.</p>')+'</section>'}
+    // التلاجة
+    var fr=st.fridge.slice().sort(function(a,b){return a.d<b.d?1:-1});
+    h+='<section class="card"><h2>التلاجة</h2>'+(fr.length?'<ul class="rows fr">'+fr.map(function(b){var s=fridgeState(b);return '<li class="'+s.c+'"><span><b>اتطبخ '+dk(b.d)+'</b><small>'+b.items.map(function(q){var f=food(q[0]);return f?esc(f.n):''}).filter(Boolean).join('، ')+'</small><small class="st"><i aria-hidden="true">'+(s.c==='ok'?'✓':'!')+'</i>'+s.t+'</small></span><button type="button" class="btn'+(s.c==='bad'?' primary':'')+'" data-act="frdel" data-d="'+b.d+'">'+(s.c==='bad'?'رميته':'خلص')+'</button></li>'}).join('')+'</ul>'
+      :'<p class="hint">مفيش أكل مطبوخ متسجل. '+(P.sys==='batch'?'بعد ما تطبخ، دوس «طبخت النهارده».':'في نظام تجهيز المكونات الأكل بيتطبخ يوم بيوم.')+'</p>')+'</section>';
+    // الأكلات اللي بتتطبخ
+    var cn=st.foods.filter(function(f){return ck(f)>0}).length;
+    h+='<details class="card ckd"><summary><b>الأكلات اللي بتتطبخ</b><span class="hint">'+cn+' من '+st.foods.length+'</span></summary><p class="hint">اللي بتتطبخ بتدخل في جلسات الطبخ والتلاجة. الفراخ واللحمة النية ليها مدة أقصر.</p><ul class="rows">'+st.foods.map(function(f){return '<li><span>'+esc(f.n)+'</span><select class="field" data-ck="'+f.id+'" aria-label="'+esc(f.n)+': بتتطبخ؟">'+[[0,'مش بتتطبخ'],[1,'بتتطبخ'],[2,'فراخ أو لحمة نية']].map(function(x){return '<option value="'+x[0]+'"'+(ck(f)===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></li>'}).join('')+'</ul></details>';
+    // قائمة الشراء (اتنقلت هنا)
+    h+=shopCard();
+    return h}
+  function shopCard(){var h='',need={};meals().forEach(function(m){optItems(m).forEach(function(q){need[q[0]]=(need[q[0]]||0)+q[1]*7})});var ids=Object.keys(need);
+    h+='<section class="card"><h2>قائمة شراء الأسبوع</h2><p class="hint">محسوبة من اختياراتك الحالية في 7 أيام.</p>'+(ids.length?ids.map(function(id){var f=food(id),on=!!st.bought[id];return '<label class="chk'+(on?' on':'')+'" for="bo-'+id+'"><input type="checkbox" id="bo-'+id+'" data-bought="'+id+'"'+(on?' checked':'')+'><span>'+esc(f.n)+': '+need[id]+' × '+esc(f.u)+'</span></label>'}).join(''):'<p class="hint">مفيش اختيارات.</p>')+''+(S.shop||[]).map(function(x){var id='man:'+x,on=!!st.bought[id];return '<label class="chk'+(on?' on':'')+'"><input type="checkbox" data-bought="'+esc(id)+'"'+(on?' checked':'')+'><span>'+esc(x)+'</span></label>'}).join('')+'<p class="hint">الحاجات اليدوية (زي الملح والزيت) بتضيفها من الإعدادات، ثم الوجبات.</p></section>';
+    return h}
   function tabWeek(){var n=logged().length,h='',rv=review();
     h+='<section class="card"><h2>المراجعة الأسبوعية</h2><p class="hint">بتقارن أكلك باتجاه وزنك، وتقولك تزوّد ولا تقلّل. محتاجة 14 يوم تسجيل.</p><div class="kv"><span>أيام مسجّلة</span><b>'+Math.min(n,14)+' من 14</b></div><div class="bar"><i style="width:'+Math.min(100,Math.round(n/14*100))+'%"></i></div>'
       +(!rv?'<p class="hint">لسه بجمع بيانات. مش هحكم قبل ما تكمل 14 يوم.</p>':(rv.need?'<p class="hint">محتاج قراءتين وزن على الأقل في آخر 4 أسابيع. سجّل وزنك من المتابعة.</p>'
@@ -306,8 +358,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
       +(s.d?'<button type="button" class="btn" disabled>'+(s.d>0?'زوّد':'قلّل')+' هدف السعرات '+Math.abs(s.d)+'</button><p class="hint">ده مثال للعرض. الزرار بيشتغل في مراجعتك الحقيقية بعد 14 يوم تسجيل.</p>':'')}
     else h+='<p class="hint">اختار مثال عشان تشوف المراجعة هتقولك إيه. الأرقام هنا مش بتاعتك.</p>';
     h+='<div class="kv"><span>هدف السعرات الحالي</span><b>'+st.kcal+'</b></div>'+(ui.note?'<div class="msg" role="status">'+ui.note+'</div>':'')+'</section>';
-    var need={};meals().forEach(function(m){optItems(m).forEach(function(q){need[q[0]]=(need[q[0]]||0)+q[1]*7})});var ids=Object.keys(need);
-    h+='<section class="card"><h2>قائمة شراء الأسبوع</h2><p class="hint">محسوبة من اختياراتك الحالية في 7 أيام.</p>'+(ids.length?ids.map(function(id){var f=food(id),on=!!st.bought[id];return '<label class="chk'+(on?' on':'')+'" for="bo-'+id+'"><input type="checkbox" id="bo-'+id+'" data-bought="'+id+'"'+(on?' checked':'')+'><span>'+esc(f.n)+': '+need[id]+' × '+esc(f.u)+'</span></label>'}).join(''):'<p class="hint">مفيش اختيارات.</p>')+''+(S.shop||[]).map(function(x){var id='man:'+x,on=!!st.bought[id];return '<label class="chk'+(on?' on':'')+'"><input type="checkbox" data-bought="'+esc(id)+'"'+(on?' checked':'')+'><span>'+esc(x)+'</span></label>'}).join('')+'<p class="hint">الحاجات اليدوية (زي الملح والزيت) بتضيفها من الإعدادات، ثم الوجبات.</p></section>';
+    h+='<section class="card"><h2>قائمة الشراء</h2><p class="hint">اتنقلت لتبويب «التموين».</p><button type="button" class="btn" data-act="tab" data-v="prov">افتح التموين</button></section>';
     return h}
 
   function foodList(){var q=ui.fq.trim(),l=st.foods.filter(function(f){return (!q||f.n.indexOf(q)>=0)&&(ui.ff==='all'||(ui.ff==='cheap'&&f.c===1)||(ui.ff==='prot'&&f.p>=10))});
@@ -330,8 +381,8 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   function render(){$('phone').dataset.look=st.look;
     [].forEach.call(document.querySelectorAll('[data-set]'),function(b){b.setAttribute('aria-pressed',b.dataset.set===st.look)});
     [].forEach.call(document.querySelectorAll('[data-dt]'),function(b){b.setAttribute('aria-pressed',b.dataset.dt===st.dtype)});
-    var T=[['day','اليوم'],['week','الأسبوع'],['foods','الأكلات'],['sups','المكملات']];
-    $('view').innerHTML='<div class="tabs" role="group" aria-label="أقسام الأكل">'+T.map(function(t){return '<button type="button" data-act="tab" data-v="'+t[0]+'" aria-pressed="'+(ui.tab===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>'+{day:tabDay,week:tabWeek,foods:tabFoods,sups:tabSups}[ui.tab]()}
+    var T=[['day','اليوم'],['week','الأسبوع'],['prov','التموين'],['foods','الأكلات'],['sups','المكملات']];
+    $('view').innerHTML='<div class="tabs" role="group" aria-label="أقسام الأكل">'+T.map(function(t){return '<button type="button" data-act="tab" data-v="'+t[0]+'" aria-pressed="'+(ui.tab===t[0])+'">'+t[1]+'</button>'}).join('')+'</div>'+{day:tabDay,week:tabWeek,prov:tabProv,foods:tabFoods,sups:tabSups}[ui.tab]()}
   function keep(fn){var y=window.scrollY;ui.err='';ui.note='';fn();render();window.scrollTo(0,y)}
 
   // ---- نافذة التأكيد (قاعدة عامة لأي حذف)
@@ -353,7 +404,10 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
     var v=verdict();ui.note=v.bad.length?'دي أقرب تشكيلة من اختياراتك للهدف. كمّل الباقي من الاقتراحات فوق.':'اخترت أرخص تشكيلة من اختياراتك توصل للهدف.'}
 
   $('view').addEventListener('click',function(ev){var b=ev.target.closest('[data-act]');if(!b)return;var a=b.dataset.act,d=b.dataset,m=d.id?meal(d.id):null;
-    if(a==='tab')keep(function(){ui.tab=d.v;ui.fed=null;ui.sed=null;ui.addm=false});
+    if(a==='psys')keep(function(){pv().sys=d.v;save()});
+    else if(a==='cooked'){var ss=sessions(),s0=ss[0],nd=rangeNeed(s0.from,s0.to,function(f){return ck(f)>0}),it=Object.keys(nd).map(function(id){return[id,nd[id]]});if(!it.length)return;keep(function(){st.fridge=st.fridge.filter(function(b){return b.d!==TODAY});st.fridge.push({d:TODAY,items:it});save()})}
+    else if(a==='frdel'){var b0=st.fridge.filter(function(b){return b.d===d.d})[0];if(!b0)return;confirmDel('تشيل أكل '+dk(b0.d)+' من التلاجة؟','هيتشال من قايمة التلاجة بس. لو لسه فيه أكل، سيبه.',function(){st.fridge=st.fridge.filter(function(b){return b.d!==d.d});save()},'شيل')}
+    else if(a==='tab')keep(function(){ui.tab=d.v;ui.fed=null;ui.sed=null;ui.addm=false});
     else if(a==='open')keep(function(){ui.open=ui.open===d.id?null:d.id});
     else if(a==='sel')keep(function(){st.day.sel[d.id]=+d.i;save()});
     else if(a==='ate')keep(function(){st.day.ate[d.id]=!st.day.ate[d.id];save()});
@@ -379,7 +433,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
     else if(a==='addsup')keep(function(){var p=PRE[+d.i],w=p[4];if(w.indexOf('meal:')===0&&!meal(w.slice(5)))w='time';var s={id:uid(),n:p[0],dose:p[1],when:w,t:540,days:w==='pre'||w==='post'?'gym':'all',p:p[2],k:p[3],nt:true};if(p[0]==='كرياتين'){s.days='all';s.mark=true}st.sups.push(s);save();ui.sed=s.id});
     else if(a==='delsup'){var s=st.sups.filter(function(x){return x.id===d.id})[0];confirmDel('حذف المكمل؟','«'+esc(s.n)+'» هيتحذف هو وتنبيهه.',function(){st.sups=st.sups.filter(function(x){return x.id!==s.id});ui.sed=null})}
   });
-  $('view').addEventListener('change',function(ev){var t=ev.target,d=t.dataset;
+  $('view').addEventListener('change',function(ev){var t=ev.target,d=t.dataset;if(d.ck){var f0=food(d.ck);if(f0){f0.cook=+t.value;save();var cd=document.querySelector('.ckd'),op=cd&&cd.open,y=window.scrollY;render();cd=document.querySelector('.ckd');if(cd)cd.open=op;window.scrollTo(0,y)}return}
     if(d.sup)keep(function(){st.day.sup[d.sup]=t.checked;save()});
     else if(d.bought)keep(function(){st.bought[d.bought]=t.checked;save()});
     else if(d.mt)keep(function(){var m=meal(d.mt),v=parse(t.value),b=isNaN(v)?null:blockOf(v,st.dtype);

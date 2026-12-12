@@ -82,10 +82,15 @@
       {id:'m4',n:'العشا',t:1245,to:1245,work:true,off:true,opts:[[['home',1],['egg',2],['bread',1]],[['chicken',1],['rice',1]]]}],
     sups:[{id:'s1',n:'كرياتين',dose:'5 جم',when:'pre',t:1080,days:'all',p:0,k:0,nt:true,mark:true},{id:'s2',n:'قهوة',dose:'كوباية',when:'pre',t:1080,days:'gym',p:0,k:0,nt:true}],
     bought:{}}}
+  var CK0={chicken:2,liver:2,rice:1,pasta:1,adas:1,ful:1,potato:1,home:1};
   function food(){var f=load(K.food,null);if(!f||!Array.isArray(f.foods)||!Array.isArray(f.meals))f=foodDefaults();
     f.foods=f.foods.filter(function(x){return isObj(x)&&x.id}).map(function(x){x.p=numv(x.p,0);x.k=numv(x.k,0);x.c=numv(x.c,1);return x});
     f.meals=f.meals.filter(isObj).map(function(m){m.opts=arr(m.opts).filter(Array.isArray).map(function(o){return o.filter(Array.isArray)});m.t=numv(m.t,480);m.to=numv(m.to,m.t);return m});
     f.sups=arr(f.sups).filter(isObj).map(function(x){if(typeof x.when!=='string')x.when='time';x.t=numv(x.t,480);x.p=numv(x.p,0);x.k=numv(x.k,0);return x});
+    // التموين: النظام، الأكل المطبوخ في التلاجة، وكل أكلة بتتطبخ ولا لأ (0 لأ، 1 بتتطبخ، 2 فراخ أو لحمة نية)
+    f.foods.forEach(function(x){if([0,1,2].indexOf(x.cook)<0)x.cook=CK0[x.id]||0});
+    if(!isObj(f.prov)||['batch','prep'].indexOf(f.prov.sys)<0)f.prov={sys:'batch'};
+    f.fridge=arr(f.fridge).filter(function(b){return isObj(b)&&/^\d{4}-\d\d-\d\d$/.test(b.d)&&Array.isArray(b.items)}).map(function(b){return{d:b.d,items:b.items.filter(function(q){return Array.isArray(q)&&typeof q[0]==='string'&&q[1]>0})}});
     f.bought=isObj(f.bought)?f.bought:{};f.kcal=numv(f.kcal,0)||2900;return f}
 
   // ---- الوقت واليوم

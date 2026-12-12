@@ -68,7 +68,20 @@ p.rep("  render();\n})();","  window.addEventListener('message',function(ev){if(
 p.rep("""+(s.d?'<button type="button" class="btn primary" data-act="applysc" data-d="'+s.d+'">'+(s.d>0?'زوّد':'قلّل')+' هدف السعرات '+Math.abs(s.d)+'</button><p class="hint">بعد التطبيق، تبويب اليوم هيقترح عليك تضيف أو تشيل إيه بالظبط.</p>':'')""",
       """+(s.d?'<button type="button" class="btn" disabled>'+(s.d>0?'زوّد':'قلّل')+' هدف السعرات '+Math.abs(s.d)+'</button><p class="hint">ده مثال للعرض. الزرار بيشتغل في مراجعتك الحقيقية بعد 14 يوم تسجيل.</p>':'')""")
 p.rep("else if(a==='applysc')keep(function(){st.kcal+= +d.d;","else if(a==='applysc')keep(function(){st.kcal=(+st.kcal||0)+(+d.d);st.kcalAt=TODAY;")
-shell('food',p.js,'الأكل')
+# التموين: تبويب جديد، وقائمة الشراء بتتنقل له من «الأسبوع»
+i=p.js.index("    var need={};meals().forEach(");j=p.js.index("ثم الوجبات.</p></section>';",i)+len("ثم الوجبات.</p></section>';")
+shop=p.js[i:j]
+p.js=p.js[:i]+"    h+='<section class=\"card\"><h2>قائمة الشراء</h2><p class=\"hint\">اتنقلت لتبويب «التموين».</p><button type=\"button\" class=\"btn\" data-act=\"tab\" data-v=\"prov\">افتح التموين</button></section>';"+p.js[j:]
+shop=shop.replace("    var need={};","  function shopCard(){var h='',need={};",1)+"\n    return h}\n"
+p.rep("  function tabWeek(){",rd('src/food_prov.js')+shop+"  function tabWeek(){")
+p.rep("var T=[['day','اليوم'],['week','الأسبوع'],['foods','الأكلات'],['sups','المكملات']];","var T=[['day','اليوم'],['week','الأسبوع'],['prov','التموين'],['foods','الأكلات'],['sups','المكملات']];")
+p.rep("{day:tabDay,week:tabWeek,","{day:tabDay,week:tabWeek,prov:tabProv,")
+p.rep("    if(a==='tab')keep(","""    if(a==='psys')keep(function(){pv().sys=d.v;save()});
+    else if(a==='cooked'){var ss=sessions(),s0=ss[0],nd=rangeNeed(s0.from,s0.to,function(f){return ck(f)>0}),it=Object.keys(nd).map(function(id){return[id,nd[id]]});if(!it.length)return;keep(function(){st.fridge=st.fridge.filter(function(b){return b.d!==TODAY});st.fridge.push({d:TODAY,items:it});save()})}
+    else if(a==='frdel'){var b0=st.fridge.filter(function(b){return b.d===d.d})[0];if(!b0)return;confirmDel('تشيل أكل '+dk(b0.d)+' من التلاجة؟','هيتشال من قايمة التلاجة بس. لو لسه فيه أكل، سيبه.',function(){st.fridge=st.fridge.filter(function(b){return b.d!==d.d});save()},'شيل')}
+    else if(a==='tab')keep(""")
+p.rep("  $('view').addEventListener('change',function(ev){var t=ev.target,d=t.dataset;","  $('view').addEventListener('change',function(ev){var t=ev.target,d=t.dataset;if(d.ck){var f0=food(d.ck);if(f0){f0.cook=+t.value;save();var cd=document.querySelector('.ckd'),op=cd&&cd.open,y=window.scrollY;render();cd=document.querySelector('.ckd');if(cd)cd.open=op;window.scrollTo(0,y)}return}")
+shell('food',p.js,'الأكل',css=('food_prov.css',))
 
 # ---------- الإعدادات
 p=P('settings',mockjs('settings'))
@@ -336,7 +349,7 @@ p.js=re.sub(r'\bY\.','YW.',p.js)
 left=[m.group(0) for m in re.finditer(r"[^'<>]{0,60}(نموذج|في التطبيق|للعرض|مثال|pdf|PDF)[^'<>]{0,60}",p.js)]
 print('progress leftovers:'); [print('   ',x) for x in left]
 shell('progress','var YW=window.Y;\n'+p.js,'المتابعة',css=('progress_train.css',))
-for f in ['core.js','app.css','train.css','progress_train.css']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
+for f in ['core.js','app.css','train.css','progress_train.css','food_prov.css']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
 # صور التمارين (Free Exercise DB، ملكية عامة): src/ex → www/ex
 os.makedirs(os.path.join(R,'www','ex'),exist_ok=True)
 for f in sorted(os.listdir(os.path.join(R,'src','ex'))):

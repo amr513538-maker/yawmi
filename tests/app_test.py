@@ -94,7 +94,8 @@ async def t_food(b):
     ok('food: أكلة جديدة بقيم شبيهتها','9 جم بروتين و350 سعرة' in await f.locator('.msg').first.inner_text())
     # الأسبوع
     await f.locator('[data-v=week]').click(); wk=one(await f.locator('#view').inner_text()); ok('food: المراجعة لسه بتجمع','0 من 14' in wk and 'لسه بجمع بيانات' in wk,wk[:200])
-    ok('food: قائمة الشراء محسوبة','بيض: 35 × بيضة' in wk,wk[-400:])
+    await f.locator('.tabs [data-v=prov]').click(); pv=one(await f.locator('#view').inner_text()); ok('food: قائمة الشراء محسوبة (في التموين)','بيض: 35 × بيضة' in pv,pv[-400:])
+    await f.locator('.tabs [data-v=week]').click()
     # الرجوع لليوم
     f=await go(pg,'today')
     await f.locator('.bk-h:has-text("الشغل")').click(); sh=one(await f.locator('li:has(.bk-h:has-text("الشغل"))').first.inner_text())
@@ -729,6 +730,49 @@ async def t_ptrain(b):
     ok('ptrain: من غير بيانات تمرين','لسه ما سجلتش قياس' in t and 'مفيش تمارين متسجلة في الفترة دي' in t and 'محتاج 3 تمارين على الأقل' in t,t[-500:])
     await ctx.close()
 
+async def t_prov(b):
+    # التموين: النظام، الجلسات، الكميات، التلاجة (3 لـ 4 أيام)، الأكلات اللي بتتطبخ، وقائمة الشراء
+    U=lambda d:datetime.datetime(2026,12,d,16,30,tzinfo=datetime.timezone.utc)
+    async def fd(pg): return await ls(pg,'yawmi-food2')
+    async def tab(pg):
+        f=await go(pg,'food'); await f.locator('.tabs [data-v=prov]').click(); return f
+    ctx,pg=await newctx(b); f=await tab(pg); v=one(await f.locator('#view').inner_text())
+    tops=await f.locator('.tabs button').evaluate_all('l=>l.map(function(b){return Math.round(b.getBoundingClientRect().top)})'); ok('prov: التبويبات الخمسة في صف واحد',len(tops)==5 and len(set(tops))==1,tops)
+    ok('prov: طبخ كمية افتراضي',await f.locator('[data-act=psys][data-v=batch]').get_attribute('aria-pressed')=='true')
+    ok('prov: الجلسات','الجاية: الاثنين 14/12/2026' in v and 'بتغطي من الثلاثاء لحد الخميس (3 أيام)' in v and 'الجمعة 18/12/2026' in v and 'بلوك «تجهيز الأسبوع» 2:00 م' in v and 'بتغطي من الجمعة لحد الاثنين (4 أيام)' in v,v[:600])
+    ok('prov: هتطبخ إيه','هتطبخ إيه الاثنين' in v and 'رز | 3 × طبق' in v and 'فراخ صدور نية | 3 × قطعة 120 جم' in v and 'خضار مطبوخ | 3 × طبق' in v and '6 علب' in v and 'اشتريها قبل الطبخ بيومين' in v,v[600:1400])
+    await f.locator('[data-act=cooked]').click(); F=await fd(pg)
+    ok('prov: طبخت النهارده اتسجل في التلاجة',F['fridge']==[{'d':'2026-12-12','items':[['rice',3],['chicken',3],['home',3]]}],F.get('fridge'))
+    t=one(await f.locator('.fr').inner_text()); ok('prov: حالة التلاجة','اتطبخ السبت 12/12/2026' in t and 'كُله لحد الثلاثاء 15/12/2026 · فاضل 3 أيام بعد النهارده.' in t,t)
+    await f.locator('[data-act=psys][data-v=prep]').click(); F=await fd(pg); v=one(await f.locator('#view').inner_text())
+    ok('prov: تجهيز مكونات',F['prov']=={'sys':'prep'} and 'يوم التجهيز' in v and 'هتجهّز إيه الجمعة' in v and 'رز: 7 × طبق' in v and 'حصص أول يومين في التلاجة' in v,v[:900])
+    await f.locator('.ckd summary').click(); await f.locator('[data-ck=egg]').select_option('1'); F=await fd(pg)
+    ok('prov: البيض بقى بيتطبخ',[x['cook'] for x in F['foods'] if x['id']=='egg']==[1] and await f.locator('.ckd').evaluate('e=>e.open') and 'بيض: 35 × بيضة' in await f.locator('.pr').first.inner_text())
+    ok('prov: قائمة الشراء هنا',await f.locator('#view [data-bought]').count()>5)
+    await f.locator('#view [data-bought=rice]').check(); F=await fd(pg); ok('prov: علامة الشراء اتحفظت',F['bought'].get('rice')==True,F['bought'])
+    await f.locator('.tabs [data-v=week]').click(); v=one(await f.locator('#view').inner_text())
+    ok('prov: الأسبوع بيقول إنها اتنقلت','اتنقلت لتبويب «التموين»' in v and await f.locator('#view [data-bought]').count()==0)
+    await f.locator('#view .btn[data-act=tab][data-v=prov]').click(); ok('prov: زرار افتح التموين',await f.locator('.tabs [data-v=prov]').get_attribute('aria-pressed')=='true')
+    await ctx.close()
+    # التلاجة مع الأيام
+    async def seedfr(pg):
+        await pg.evaluate("()=>{var f=Y.food();f.fridge=[{d:'2026-12-11',items:[['rice',4],['chicken',4]]}];Y.store(Y.K.food,f)}"); await pg.reload(); await pg.wait_for_timeout(500)
+    ctx,pg=await newctx(b,when=U(14)); await seedfr(pg); f=await tab(pg); t=one(await f.locator('.fr').inner_text())
+    ok('prov: الاثنين آخر يوم','النهارده آخر يوم تاكل منه.' in t and await f.locator('.fr li.warn').count()==1,t)
+    v=one(await f.locator('.ses').inner_text()); ok('prov: الجلسة الجاية النهارده','الجاية: الاثنين 14/12/2026' in v,v)
+    await ctx.close()
+    ctx,pg=await newctx(b,when=U(15)); await seedfr(pg); f=await tab(pg); t=one(await f.locator('.fr').inner_text())
+    ok('prov: الثلاثاء ارميه','عدّى 4 أيام من الطبخ. ارميه، ما تاكلوش.' in t and 'رميته' in t and await f.locator('.fr li.bad').count()==1,t)
+    await f.locator('[data-act=frdel]').click(); ok('prov: تأكيد قبل الشيل',await f.locator('#dlg-yes').count()==1); await f.locator('#dlg-no').click()
+    ok('prov: إلغاء الشيل',len((await fd(pg))['fridge'])==1)
+    await f.locator('[data-act=frdel]').click(); await f.locator('#dlg-yes').click(); ok('prov: الشيل',(await fd(pg))['fridge']==[] and 'مفيش أكل مطبوخ متسجل' in await f.locator('#view').inner_text())
+    await ctx.close()
+    # بيانات قديمة وتالفة
+    ctx,pg=await newctx(b); await pg.evaluate("()=>{var f=Y.foodDefaults();f.foods.forEach(function(x){delete x.cook});f.foods[0].cook=7;f.prov='x';f.fridge=[null,{d:'bad',items:[]},{d:'2026-12-11',items:[['rice',2],['x',0],5]}];localStorage.setItem('yawmi-food2',JSON.stringify(f))}")
+    r=await pg.evaluate("()=>{var f=Y.food();return [f.foods.filter(function(x){return x.id==='chicken'})[0].cook,f.foods.filter(function(x){return x.id==='rice'})[0].cook,f.foods[0].cook,f.prov,f.fridge]}")
+    ok('prov: بيانات قديمة وتالفة بتتصلح',r==[2,1,0,{'sys':'batch'},[{'d':'2026-12-11','items':[['rice',2]]}]],r)
+    await ctx.close()
+
 async def t_plan(b):
     ctx,pg=await newctx(b)
     P=await pg.evaluate("()=>YawmiNative.plan(Y)")
@@ -800,7 +844,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])
