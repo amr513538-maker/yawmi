@@ -11,6 +11,7 @@ export function plan(Y) {
   const S = Y.settings(), F = Y.food(), n = S.notif || {}, T = n.types || {}, out = [], seen = {};
   if (!n.all) return out;
   const lib = Y.lib();
+  const hasCourse = (dow) => (lib.courses || []).some((x) => x.status === 'active' && (x.days || []).indexOf(dow) > -1);
   const quiet = (t) => {
     if (!n.q || !n.q.on) return false;
     const m = ((t % 1440) + 1440) % 1440, s = n.q.s, e = n.q.e;
@@ -30,10 +31,11 @@ export function plan(Y) {
     const type = S.days[dow] === 'off' ? 'off' : 'work', bl = Y.blocks(type, S);
     if (T.meal) Y.mealsOf(type, F).forEach((x) => add(dow, x.t, x.m.n, Y.mealLabel(x.m, { sel: {}, extra: {} }, F), 'meal'));
     if (T.cre) Y.supsOf(type, F, S).filter((x) => x.s.nt).forEach((x) => add(dow, x.t, x.s.n + ' · ' + x.s.dose, x.w, 'cre'));
-    if (T.gym) bl.filter((b) => b.gym).forEach((b) => {
-      add(dow, b.s, 'ميعاد ' + b.n, 'يلا انزل', 'gym');
-      const w = S.timer && S.timer.warn;
-      if (w > 0 && b.e - b.s > w) add(dow, b.e - w, 'باقي ' + w + ' دقايق في ' + b.n, 'اخرج في ميعادك عشان اللي بعده', 'gym', 0);
+    if (T.gym) bl.filter((b) => b.gym).forEach((b) => add(dow, b.s, 'ميعاد ' + b.n, 'يلا انزل', 'gym'));
+    const w = S.timer && S.timer.warn;
+    if (w > 0) bl.filter((b) => b.timer && b.e - b.s > w).forEach((b) => {
+      if (b.gym ? !T.gym : b.study && (!T.course || !hasCourse(dow))) return;
+      add(dow, b.e - w, 'باقي ' + w + ' دقايق في ' + b.n, b.study ? 'خلّص الحصة في ميعادها عشان اللي بعدها' : 'اخرج في ميعادك عشان اللي بعده', 'warn', 0);
     });
     if (T.course) {
       const slot = Y.studySlot(type, S), c = (lib.courses || []).filter((x) => x.status === 'active' && (x.days || []).indexOf(dow) > -1)[0];
@@ -109,32 +111,59 @@ async function test() {
 async function timer(info) {
   if (!native()) return { native: false };
   try { await LocalNotifications.cancel({ notifications: [{ id: TIMER_ID }] }); } catch (e) {}
-  if (!info || !info.on) return { native: true, on: false };
+  if (!info || (!info.on && !info.paused)) return { native: true, on: false };
   if (!(await allowed(true))) return { native: true, granted: false };
   await channel();
-  try { await LocalNotifications.registerActionTypes({ types: [{ id: 'YTIMER', actions: [{ id: 'pause', title: 'إيقاف مؤقت' }, { id: 'stop', title: 'إنهاء' }] }] }); } catch (e) {}
-  const d = new Date(info.since), hh = d.getHours(), tx = (hh % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (hh < 12 ? ' ص' : ' م');
+  try {
+    await LocalNotifications.registerActionTypes({ types: [
+      { id: 'YTIMER', actions: [{ id: 'pause', title: 'إيقاف مؤقت' }, { id: 'stop', title: 'إنهاء' }] },
+      { id: 'YTIMERP', actions: [{ id: 'resume', title: 'تكملة' }, { id: 'stop', title: 'إنهاء' }] },
+    ] });
+  } catch (e) {}
+  const extra = { day: info.day, id: info.id, name: info.name, end: info.end };
+  let n;
+  if (info.on) {
+    const d = new Date(info.since), hh = d.getHours(), tx = (hh % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (hh < 12 ? ' ص' : ' م');
+    n = { title: 'المؤقت شغال: ' + info.name, body: 'بدأ ' + tx + '. دوس للتحكم.', ongoing: true, actionTypeId: 'YTIMER' };
+  } else {
+    n = { title: 'المؤقت واقف: ' + info.name, body: 'اتسجل ' + hms(info.acc || 0) + '. دوس «تكملة» عشان يكمل.', ongoing: false, actionTypeId: 'YTIMERP' };
+  }
   await LocalNotifications.schedule({
-    notifications: [{ id: TIMER_ID, title: 'المؤقت شغال: ' + info.name, body: 'بدأ ' + tx + '. دوس للتحكم.', channelId: 'yawmi-timer', smallIcon: 'ic_stat_yawmi', iconColor: '#0F7A5C', ongoing: true, autoCancel: false, actionTypeId: 'YTIMER', extra: { day: info.day, id: info.id } }],
+    notifications: [Object.assign(n, { id: TIMER_ID, channelId: 'yawmi-timer', smallIcon: 'ic_stat_yawmi', iconColor: '#0F7A5C', autoCancel: false, extra })],
   });
-  return { native: true, on: true };
+  return { native: true, on: !!info.on, paused: !info.on };
 }
-function stopTimer(extra) {
-  const Y = window.Y;
-  if (!Y || !extra || !extra.day) return;
-  const rec = Y.day(extra.day), t = rec.timer[extra.id];
-  if (t && t.start) { t.acc = (t.acc || 0) + (Date.now() - t.start); t.start = 0; Y.saveDay(extra.day, rec); }
+function hms(ms) {
+  const s = Math.floor(ms / 1000), h = Math.floor(s / 3600), p = (x) => String(x).padStart(2, '0');
+  return (h ? h + ':' : '') + p(Math.floor((s % 3600) / 60)) + ':' + p(s % 60);
+}
+// أزرار إشعار المؤقت: pause / resume / stop. بترجع حالة الإشعار الجديدة {on, paused, ...} أو null لو يتقفل
+export function timerAction(Y, act, extra, now) {
+  if (!Y || !extra || !extra.day || !extra.id) return null;
+  const rec = Y.day(extra.day), t = rec.timer[extra.id] || { acc: 0, start: 0 };
+  if (t.start) { t.acc = (t.acc || 0) + (now - t.start); t.start = 0; }
+  // تكملة بس لو لسه نفس اليوم، ومؤقت واحد شغال في نفس الوقت
+  if (act === 'resume' && Y.clock().today === extra.day) {
+    Object.keys(rec.timer).forEach((k) => { const o = rec.timer[k]; if (k !== extra.id && o && o.start) { o.acc = (o.acc || 0) + (now - o.start); o.start = 0; } });
+    t.start = now;
+  }
+  rec.timer[extra.id] = t;
+  Y.saveDay(extra.day, rec);
+  if (act === 'stop' || (act === 'resume' && !t.start)) return null;
+  return { on: !!t.start, paused: !t.start, name: extra.name || '', day: extra.day, id: extra.id, end: extra.end, since: t.start ? t.start - t.acc : 0, acc: t.acc };
+}
+function refreshFrame() {
   const f = document.getElementById('frame');
   try { if (f && f.contentWindow) f.contentWindow.postMessage({ yawmiRefresh: 1 }, '*'); } catch (e) {}
 }
 if (native()) {
   LocalNotifications.addListener('localNotificationActionPerformed', (ev) => {
     const nn = ev && ev.notification;
-    if (!nn || nn.id !== TIMER_ID) return;
-    if (ev.actionId === 'pause' || ev.actionId === 'stop') {
-      stopTimer(nn.extra);
-      LocalNotifications.cancel({ notifications: [{ id: TIMER_ID }] }).catch(() => {});
-    }
+    if (!nn || nn.id !== TIMER_ID || ['pause', 'resume', 'stop'].indexOf(ev.actionId) < 0) return;
+    const next = timerAction(window.Y, ev.actionId, nn.extra, Date.now());
+    refreshFrame();
+    if (next) timer(next).catch(() => {});
+    else LocalNotifications.cancel({ notifications: [{ id: TIMER_ID }] }).catch(() => {});
   });
 }
 
@@ -168,4 +197,4 @@ async function backup(manual) {
   }
 }
 
-window.YawmiNative = { sync, test, plan, timer, backup, backupDue, status, ask, isNative: native };
+window.YawmiNative = { sync, test, plan, timer, timerAction, backup, backupDue, status, ask, isNative: native };

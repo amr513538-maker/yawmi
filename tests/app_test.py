@@ -38,7 +38,7 @@ async def t_today(b):
     ok('today: الوجبة ظاهرة في بلوكها',await f.locator('.items li:has-text("الفطار") input').first.count()==1)
     await f.locator('.items li:has-text("الفطار") input').first.check()
     d=await ls(pg,'yawmi-day-2026-12-12'); ok('today: الوجبة اتسجلت في سجل الأكل',d['ate'].get('m1')==True,d['ate'])
-    s=one(await f.locator('#sum').inner_text()); ok('today: الأكل 1/4','الأكل 1/4' in s,s)
+    s=one(await f.locator('#sum').inner_text()); ok('today: الأكل 1 من 4','الأكل 1 من 4' in s,s)
     # إعادة التخطيط
     await f.locator('[data-replan]').first.click(); await f.locator('[data-move]').first.click()
     gy=one(await f.locator('li.st-now').inner_text()); ok('today: نقل المهام الفايتة للبلوك الحالي','منقولة من الصبح' in gy,gy[:200])
@@ -98,7 +98,7 @@ async def t_food(b):
     await f.locator('.bk-h:has-text("العشا والكورس")').click(); dn=f.locator('li:has(.bk-h:has-text("العشا والكورس"))').first
     ok('today: عشا الأكل متعلم هنا',await dn.locator('.items li:has-text("العشا") input').first.is_checked())
     ok('today: البروتين ظهر في بلوك 9 م','بروتين · سكوب' in one(await dn.inner_text()),one(await dn.inner_text())[:300])
-    s=one(await f.locator('#sum').inner_text()); ok('today: الأكل 2/5','الأكل 2/5' in s,s)
+    s=one(await f.locator('#sum').inner_text()); ok('today: الأكل 2 من 5','الأكل 2 من 5' in s,s)
     await ctx.close()
 
 async def t_settings(b):
@@ -304,6 +304,61 @@ async def t_progress(b):
     ok('food: المراجعة الأسبوعية الحقيقية بعد 14 يوم','14 من 14' in wk and 'اتجاه الوزن' in wk,wk[:400])
     await ctx.close()
 
+async def t_timer(b):
+    # الخامسة العصر: البلوك الحالي "الرجوع" من غير مؤقت، والجيم لسه جاي
+    ctx,pg=await newctx(b,when=datetime.datetime(2026,12,12,15,0,tzinfo=datetime.timezone.utc)); f=pg.frame_locator('#frame')
+    gym=f.locator('#tl > li:has(.bk-h .t:text-is("الجيم"))'); crs=f.locator('#tl > li:has(.bk-h .t:text-is("العشا والكورس"))')
+    ok('timer: مفيش مؤقت في كارت الآن',await f.locator('[data-timer]').count()==0)
+    ok('timer: الكارت المقفول من غير مؤقت',await f.locator('[data-btimer]').count()==0)
+    await gym.locator('.bk-h').click()
+    ok('timer: مؤقت الجيم جوه الكارت قبل ميعاده',await gym.locator('[data-btimer]').count()==1 and (await gym.locator('[data-btimer]').inner_text())=='ابدأ')
+    ok('timer: صفّر مقفول قبل البداية',await gym.locator('[data-btreset]').is_disabled())
+    await gym.locator('[data-btimer]').click(); await pg.clock.fast_forward(65000); await pg.wait_for_timeout(200)
+    ok('timer: بيعد جوه الكارت',(await gym.locator('.tm-live').inner_text())=='01:05',await gym.locator('.tm-live').inner_text())
+    ok('timer: الكارت مكتوب فيه المؤقت شغال','المؤقت شغال' in await gym.locator('.bk-h').inner_text())
+    f=await go(pg,'food'); f=await go(pg,'today'); gym=f.locator('#tl > li:has(.bk-h .t:text-is("الجيم"))'); crs=f.locator('#tl > li:has(.bk-h .t:text-is("العشا والكورس"))')
+    ok('timer: الكارت بيتفتح لوحده لو مؤقته شغال',await gym.locator('[data-btimer]').count()==1 and (await gym.locator('[data-btimer]').inner_text())=='إيقاف مؤقت')
+    await crs.locator('.bk-h').click(); await crs.locator('[data-btimer]').click(); await pg.wait_for_timeout(150)
+    d=await ls(pg,'yawmi-day-2026-12-12'); g=[v for v in d['timer'].values() if v['start']==0]; r=[v for v in d['timer'].values() if v['start']]
+    ok('timer: مؤقت واحد شغال بس',len(r)==1 and len(g)==1 and g[0]['acc']>=65000,d['timer'])
+    ok('timer: كارت الجيم اتقفل لما مؤقته وقف',await gym.locator('[data-btimer]').count()==0)
+    await gym.locator('.bk-h').click(); ok('timer: الجيم وقف وبيقول كمّل',(await gym.locator('[data-btimer]').inner_text())=='كمّل')
+    await crs.locator('[data-btreset]').click(); ok('timer: تأكيد التصفير من الكارت',await f.locator('#dlg-yes').count()==1); await f.locator('#dlg-yes').click()
+    d=await ls(pg,'yawmi-day-2026-12-12'); ok('timer: اتصفّر مؤقت الكورس بس',len(d['timer'])==1,d['timer'])
+    await f.locator('#prev').click(); await f.locator('#prev').click(); await f.locator('#tl > li:has(.bk-h .t:text-is("الجيم")) .bk-h').click()
+    ok('timer: مفيش مؤقت في يوم فات',await f.locator('[data-btimer]').count()==0)
+    for _ in range(3): await f.locator('#next').click()
+    await f.locator('#tl > li:has(.bk-h .t:text-is("الجيم")) .bk-h').click()
+    ok('timer: مفيش مؤقت في يوم جاي',await f.locator('[data-btimer]').count()==0)
+    # أزرار إشعار المؤقت: إيقاف مؤقت، تكملة، إنهاء
+    R=await pg.evaluate("""()=>{var k='2026-12-12',r=Y.day(k),now=Date.now();r.timer={a:{acc:1000,start:now-5000},b:{acc:0,start:0}};Y.saveDay(k,r);
+      var ex={day:k,id:'a',name:'الجيم',end:1230},o=[];
+      var p=YawmiNative.timerAction(Y,'pause',ex,now);o.push([p.paused,p.on,p.acc,Y.day(k).timer.a.start]);
+      r=Y.day(k);r.timer.b={acc:0,start:now};Y.saveDay(k,r);
+      var q=YawmiNative.timerAction(Y,'resume',ex,now+1000);o.push([q.on,q.since===now+1000-6000,Y.day(k).timer.a.start,Y.day(k).timer.b.start,Y.day(k).timer.b.acc]);
+      var z=YawmiNative.timerAction(Y,'stop',ex,now+3000);o.push([z,Y.day(k).timer.a.start,Y.day(k).timer.a.acc]);
+      var y=YawmiNative.timerAction(Y,'resume',{day:'2026-12-11',id:'c',name:'x'},now);o.push([y,Y.day('2026-12-11').timer.c.start]);
+      return o}""")
+    ok('timer: إيقاف مؤقت من الإشعار',R[0]==[True,False,6000,0],R[0])
+    ok('timer: تكملة من الإشعار بتوقف أي مؤقت تاني',R[1][0]==True and R[1][1]==True and R[1][2]>0 and R[1][3]==0 and R[1][4]==1000,R[1])
+    ok('timer: إنهاء بيقفل الإشعار ويحفظ الوقت',R[2]==[None,0,8000],R[2])
+    ok('timer: تكملة ليوم خلص بتقفل الإشعار بس',R[3]==[None,0],R[3])
+    # تحذير قرب نهاية بلوك الكورس
+    t=lambda P,wd,ti:[(x['hour'],x['minute']) for x in P if x['weekday']==wd and x['title']==ti]
+    P=await pg.evaluate("()=>YawmiNative.plan(Y)")
+    ok('timer: تحذير نهاية الكورس يوم السبت',t(P,7,'باقي 10 دقايق في العشا والكورس')==[(22,5)],[x['title'] for x in P if x['weekday']==7])
+    ok('timer: تحذير الجيم لسه موجود',t(P,7,'باقي 10 دقايق في الجيم')==[(20,20)])
+    ok('timer: مفيش تحذير كورس يوم الجمعة',not [x for x in P if x['weekday']==6 and x['title'].startswith('باقي')])
+    P=await pg.evaluate("()=>{var l=Y.lib();l.courses.forEach(function(c){if(c.id==='eng')c.status='paused'});Y.store(Y.K.lib,l);return YawmiNative.plan(Y)}")
+    ok('timer: مفيش تحذير كورس في يوم من غير كورس',not t(P,1,'باقي 10 دقايق في العشا والكورس') and t(P,2,'باقي 10 دقايق في العشا والكورس')==[(22,5)])
+    P=await pg.evaluate("()=>{var s=Y.settings();s.notif.types.course=false;Y.store(Y.K.set,s);return YawmiNative.plan(Y)}")
+    ok('timer: قفل تنبيهات الكورس بيقفل تحذيره',not [x for x in P if 'العشا والكورس' in x['title']] and t(P,7,'باقي 10 دقايق في الجيم')==[(20,20)])
+    P=await pg.evaluate("()=>{var s=Y.settings();s.notif.types.course=true;s.notif.types.gym=false;Y.store(Y.K.set,s);return YawmiNative.plan(Y)}")
+    ok('timer: قفل تنبيهات الجيم بيقفل تحذيره بس',not t(P,7,'باقي 10 دقايق في الجيم') and t(P,7,'باقي 10 دقايق في العشا والكورس')==[(22,5)])
+    P=await pg.evaluate("()=>{var s=Y.settings();s.notif.types.gym=true;s.timer.warn=0;Y.store(Y.K.set,s);return YawmiNative.plan(Y)}")
+    ok('timer: من غير تنبيه قبل النهاية',not [x for x in P if x['title'].startswith('باقي')])
+    await ctx.close()
+
 async def t_plan(b):
     ctx,pg=await newctx(b)
     P=await pg.evaluate("()=>YawmiNative.plan(Y)")
@@ -375,7 +430,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])

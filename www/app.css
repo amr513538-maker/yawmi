@@ -29,3 +29,6 @@ body{background:transparent!important;padding:0!important;margin:0}
 .items input:checked+span .tx,.items .skipd .tx{color:var(--muted);text-decoration:line-through}
 .items em{display:inline-block;margin:3px 0 0!important;text-decoration:none}
 .bk-h .c{white-space:nowrap}
+/* مؤقت جوه كارت البلوك، قبل ميعاده أو بعده */
+.bk .timer.bt{padding:10px 14px}
+.bk .timer.bt b{font-size:22px}
