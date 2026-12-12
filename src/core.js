@@ -176,6 +176,40 @@
     return o}
   // آخر لحظة في اليوم k (بعد نص الليل لحد نهاية اليوم)
   function dayEndAt(k,st){return toDate(addDays(k,1)).getTime()+((st||settings()).dayEnd||0)*60000}
+  // ---- التنبيهات بالتاريخ: 14 يوم قدام من النهارده. نوع كل يوم من typeOf (بالأيام الاستثنائية)،
+  // واللي اتعلّم عليه قبل ميعاده بيتلغى، و«اقفله اليوم ده» (notif.skip)، و«إيقاف مؤقت» (notif.pause).
+  // كل بند: {d يوم الخطة، id ثابت للنوع، at وقت التنبيه، title، body، kind، st: on|past|done|pz|skip}
+  var NDAYS=14;
+  function notifPlan(now,st,f){st=st||settings();f=f||food();now=now||Date.now();var n=st.notif||{},T=n.types||{},db=lib(),T0=clock(st).today,days=[],list=[];
+    var skip={};(Array.isArray(n.skip)?n.skip:[]).forEach(function(x){if(isObj(x))skip[x.d+'|'+x.id]=1});
+    var pz=isObj(n.pause)&&n.pause.on&&n.pause.s&&n.pause.e?n.pause:null;
+    function quiet(t){if(!n.q||!n.q.on)return false;var m=((t%1440)+1440)%1440,s=n.q.s,e=n.q.e;return s<=e?m>=s&&m<e:m>=s||m<e}
+    for(var i=0;i<NDAYS;i++){var k=addDays(T0,i),type=typeOf(k,st),ex=(st.exc||[]).filter(function(e){return e.d===k})[0],bl=blocks(type,st),rec=day(k),R=null,lt=libToday(k,st),seen={},items=[],paused=!!(pz&&k>=pz.s&&k<=pz.e);
+      if(hasData(rec))try{R=record(k,st,f)}catch(e){R=null}
+      var add=function(id,t,title,body,kind,lead,done){var m=t-(lead===undefined?(n.lead||0):lead);if(kind!=='sleep'&&quiet(m))return;var u=m+'|'+title;if(seen[u])return;seen[u]=1;
+        var d=toDate(k);d.setMinutes(m);var at=d.getTime(),x={d:k,id:id,at:at,title:title,body:body||'',kind:kind};
+        x.st=at<=now?'past':done?'done':paused?'pz':skip[k+'|'+id]?'skip':'on';items.push(x)};
+      if(n.all){
+        if(T.meal)mealsOf(type,f).forEach(function(x){add('meal:'+x.m.id,x.t,x.m.n,mealLabel(x.m,rec,f),'meal',undefined,!!rec.ate[x.m.id])});
+        if(T.cre)supsOf(type,f,st).filter(function(x){return x.s.nt}).forEach(function(x){add('cre:'+x.s.id,x.t,x.s.n+' · '+x.s.dose,x.w,'cre',undefined,!!rec.sup[x.s.id])});
+        if(T.gym)bl.filter(function(b){return b.gym}).forEach(function(b){add('gym:'+b.id,b.s,'ميعاد '+b.n,'يلا انزل','gym',undefined,R&&R.gym)});
+        var w=st.timer&&st.timer.warn;
+        if(w>0)bl.filter(function(b){return b.timer&&b.e-b.s>w}).forEach(function(b){if(b.gym?!T.gym:b.study&&(!T.course||!lt.c))return;
+          add('warn:'+b.id,b.e-w,'باقي '+w+' دقايق في '+b.n,b.study?'خلّص الحصة في ميعادها عشان اللي بعدها':'اخرج في ميعادك عشان اللي بعده','warn',0,b.gym?R&&R.gym:b.study?R&&R.course:false)});
+        if(T.course&&lt.c){var sl=studySlot(type,st);if(sl)add('course',sl.s,'حصة '+lt.c.name,fmt(sl.s)+' – '+fmt(sl.e),'course',undefined,R&&R.course)}
+        if(T.prep){var pb=bl.filter(function(x){return x.tasks.some(function(t){return t.m==='prep'})})[0];if(pb)add('prep',pb.s,'جهّز بكرة','الأكل، الهدوم، وشنطة الجيم','prep',undefined,R&&R.prep)}
+        if(T.sleep){var sb=bl.filter(function(x){return x.tasks.some(function(t){return t.m==='sleep'})})[0];if(sb)add('sleep',sb.e-15,'ميعاد النوم','اقفل كل حاجة ونام','sleep',0,R&&R.sleep)}
+        if(T.weight&&type==='off'&&bl[0])add('weight',bl[0].s,'الوزن قبل الفطار','سجّله في شاشة المتابعة','weight',0);
+        var br=st.brief||{};
+        if(br.am&&br.am.on)add('brief:am',br.am.t,'ملخص الصبح','افتح يومي وشوف خطة النهارده','brief',0);
+        if(br.pm&&br.pm.on)add('brief:pm',br.pm.t,'ملخص اليوم','علّم على اللي خلصته قبل ما تنام','brief',0);
+        if(toDate(k).getDay()===5&&br.fri&&br.fri.on)add('brief:fri',br.fri.t,'تقرير الأسبوع','افتح المتابعة وشوف تقرير المدرب','brief',0)}
+      items.sort(function(a,b){return a.at-b.at});
+      days.push({d:k,type:type,exc:!!ex,note:ex&&ex.n||'',nat:natural(k,st),paused:paused,items:items});
+      items.forEach(function(x){if(x.st==='on')list.push(x)})}
+    var last=days[days.length-1].d,end=toDate(last);end.setHours(21,0,0,0);
+    var tail=list.length&&end.getTime()>now?{d:last,id:'end',at:end.getTime(),title:'افتح يومي عشان التنبيهات تكمل',body:'التنبيهات متجدولة لحد النهارده بس، وبتتجدد لما تفتح التطبيق.',kind:'end',st:'on'}:null;
+    return{days:days,list:list,tail:tail,until:last}}
   // مؤقت اتنسي شغال في يوم فات: بيتقفل عند نهاية بلوكه (أو نهاية اليوم لو بدأ بعد البلوك)
   function closeStale(now){now=now||Date.now();var st=settings(),T=clock(st).today,n=0;
     dayKeys().filter(function(k){return k<T}).slice(-7).forEach(function(k){var d=day(k),ch=false;
@@ -285,6 +319,6 @@
     if(document.body)start();else document.addEventListener('DOMContentLoaded',start)}
 
   window.Y={dmy:dmy,enhanceDates:enhanceDates,confirm:confirmBox,K:K,COL:COL,uid:uid,clone:clone,load:load,store:store,key:key,toDate:toDate,addDays:addDays,fmt:fmt,B:B,tk:tk,defaults:defaults,settings:settings,foodDefaults:foodDefaults,food:food,
-    clock:clock,natural:natural,typeOf:typeOf,setType:setType,blocks:blocks,gymBlock:gymBlock,mealBlocks:mealBlocks,studySlot:studySlot,day:day,saveDay:saveDay,dayKeys:dayKeys,hasData:hasData,snap:snap,planOf:planOf,closeStale:closeStale,dayEndAt:dayEndAt,mealsOf:mealsOf,supsOf:supsOf,
+    clock:clock,natural:natural,typeOf:typeOf,setType:setType,blocks:blocks,gymBlock:gymBlock,mealBlocks:mealBlocks,studySlot:studySlot,day:day,saveDay:saveDay,dayKeys:dayKeys,hasData:hasData,snap:snap,planOf:planOf,closeStale:closeStale,dayEndAt:dayEndAt,notifPlan:notifPlan,mealsOf:mealsOf,supsOf:supsOf,
     lib:lib,libToday:libToday,mealLabel:mealLabel,foodById:foodById,foodLabel:foodLabel,frac:frac,libItem:libItem,dayItems:dayItems,isDone:isDone,setDone:setDone,record:record,weight:weight,weights:weights,sleepMin:sleepMin,EXDB:EXDB,MUS:MUS,MUO:MUO,exImg:exImg,TRPRE:TRPRE,trainSys:trainSys,trainDay:trainDay,trainVol:trainVol,lastTest:lastTest,e1rm:e1rm,gwDone:gwDone,cleanSys:cleanSys,prepItems:prepItems,prepState:prepState,gainBand:gainBand,weeksTo:weeksTo,exportAll:exportAll,validBackup:validBackup,importAll:importAll,wipe:wipe,applyLook:applyLook,changed:changed};
 })();

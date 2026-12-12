@@ -8,49 +8,12 @@ const native = () => Capacitor.isNativePlatform();
 const TIMER_ID = 9100;
 
 // خطة التنبيهات: قايمة {weekday(1=الأحد), hour, minute, title, body}
-export function plan(Y) {
-  const S = Y.settings(), F = Y.food(), n = S.notif || {}, T = n.types || {}, out = [], seen = {};
-  if (!n.all) return out;
-  const lib = Y.lib();
-  const hasCourse = (dow) => (lib.courses || []).some((x) => x.status === 'active' && (x.days || []).indexOf(dow) > -1);
-  const quiet = (t) => {
-    if (!n.q || !n.q.on) return false;
-    const m = ((t % 1440) + 1440) % 1440, s = n.q.s, e = n.q.e;
-    return s <= e ? m >= s && m < e : m >= s || m < e;
-  };
-  const add = (dow, m, title, body, kind, lead) => {
-    let t = m - (lead === undefined ? n.lead || 0 : lead), wd = dow + 1;
-    while (t < 0) { t += 1440; wd = wd === 1 ? 7 : wd - 1; }
-    while (t >= 1440) { t -= 1440; wd = wd === 7 ? 1 : wd + 1; }
-    if (kind !== 'sleep' && quiet(t)) return;
-    const k = wd + ':' + t + ':' + title;
-    if (seen[k]) return;
-    seen[k] = 1;
-    out.push({ weekday: wd, hour: Math.floor(t / 60), minute: t % 60, title, body: body || '' });
-  };
-  for (let dow = 0; dow < 7; dow++) {
-    const type = S.days[dow] === 'off' ? 'off' : 'work', bl = Y.blocks(type, S);
-    if (T.meal) Y.mealsOf(type, F).forEach((x) => add(dow, x.t, x.m.n, Y.mealLabel(x.m, { sel: {}, extra: {} }, F), 'meal'));
-    if (T.cre) Y.supsOf(type, F, S).filter((x) => x.s.nt).forEach((x) => add(dow, x.t, x.s.n + ' · ' + x.s.dose, x.w, 'cre'));
-    if (T.gym) bl.filter((b) => b.gym).forEach((b) => add(dow, b.s, 'ميعاد ' + b.n, 'يلا انزل', 'gym'));
-    const w = S.timer && S.timer.warn;
-    if (w > 0) bl.filter((b) => b.timer && b.e - b.s > w).forEach((b) => {
-      if (b.gym ? !T.gym : b.study && (!T.course || !hasCourse(dow))) return;
-      add(dow, b.e - w, 'باقي ' + w + ' دقايق في ' + b.n, b.study ? 'خلّص الحصة في ميعادها عشان اللي بعدها' : 'اخرج في ميعادك عشان اللي بعده', 'warn', 0);
-    });
-    if (T.course) {
-      const slot = Y.studySlot(type, S), c = (lib.courses || []).filter((x) => x.status === 'active' && (x.days || []).indexOf(dow) > -1)[0];
-      if (slot && c) add(dow, slot.s, 'حصة ' + c.name, Y.fmt(slot.s) + ' – ' + Y.fmt(slot.e), 'course');
-    }
-    if (T.prep) { const b = bl.filter((x) => x.tasks.some((t) => t.m === 'prep'))[0]; if (b) add(dow, b.s, 'جهّز بكرة', 'الأكل، الهدوم، وشنطة الجيم', 'prep'); }
-    if (T.sleep) { const b = bl.filter((x) => x.tasks.some((t) => t.m === 'sleep'))[0]; if (b) add(dow, b.e - 15, 'ميعاد النوم', 'اقفل كل حاجة ونام', 'sleep', 0); }
-    if (T.weight && type === 'off' && bl[0]) add(dow, bl[0].s, 'الوزن قبل الفطار', 'سجّله في شاشة المتابعة', 'weight', 0);
-    const br = S.brief || {};
-    if (br.am && br.am.on) add(dow, br.am.t, 'ملخص الصبح', 'افتح يومي وشوف خطة النهارده', 'brief', 0);
-    if (br.pm && br.pm.on) add(dow, br.pm.t, 'ملخص اليوم', 'علّم على اللي خلصته قبل ما تنام', 'brief', 0);
-    if (dow === 5 && br.fri && br.fri.on) add(dow, br.fri.t, 'تقرير الأسبوع', 'افتح المتابعة وشوف تقرير المدرب', 'brief', 0);
-  }
-  return out;
+// التنبيهات بالتاريخ لـ14 يوم قدام (الحساب كله في Y.notifPlan في core.js). weekday/hour/minute للعرض والاختبار بس.
+export function plan(Y, now) {
+  return Y.notifPlan(now).list.map((x) => {
+    const d = new Date(x.at);
+    return Object.assign({}, x, { weekday: d.getDay() + 1, hour: d.getHours(), minute: d.getMinutes() });
+  });
 }
 
 async function allowed(ask) {
@@ -85,17 +48,17 @@ async function sync() {
   const pend = await LocalNotifications.getPending();
   const old = pend.notifications.filter((x) => x.id < 9000);
   if (old.length) await LocalNotifications.cancel({ notifications: old.map((x) => ({ id: x.id })) });
-  const list = plan(window.Y);
+  const P = window.Y.notifPlan(), list = P.list.concat(P.tail ? [P.tail] : []);
   if (!list.length) return { native: true, count: 0 };
   if (!(await allowed(true))) return { native: true, granted: false };
   await channel();
   await LocalNotifications.schedule({
     notifications: list.map((x, i) => ({
       id: i + 1, title: x.title, body: x.body, channelId: 'yawmi', smallIcon: 'ic_stat_yawmi', iconColor: '#0F7A5C',
-      schedule: { on: { weekday: x.weekday, hour: x.hour, minute: x.minute }, allowWhileIdle: true },
+      schedule: { at: new Date(x.at), allowWhileIdle: true },
     })),
   });
-  return { native: true, granted: true, count: list.length };
+  return { native: true, granted: true, count: P.list.length, until: P.until };
 }
 
 async function test() {

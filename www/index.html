@@ -59,10 +59,11 @@ iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg
   look(Y.settings().look);
   var nt=null;
   function syncN(){if(N)N.sync().catch(function(){})}
+  // التنبيهات بالتاريخ بتتجدول من جديد مع أي تغيير في الإعدادات أو الأكل أو الكورسات أو علامة في يوم (عشان اللي اتعلّم عليه يتلغى)
   var SYNC=[Y.K.set,Y.K.food,Y.K.lib,'all'];
   window.addEventListener('message',function(ev){var d=ev.data;if(ev.source!==frame.contentWindow||!d)return;
     if(d.yawmiLook)look(String(d.yawmiLook));
-    if(d.yawmiChanged&&SYNC.indexOf(d.yawmiChanged)>-1){clearTimeout(nt);nt=setTimeout(syncN,1500);if(d.yawmiChanged==='all')look(Y.settings().look)}
+    if(d.yawmiChanged&&(SYNC.indexOf(d.yawmiChanged)>-1||String(d.yawmiChanged).indexOf(Y.K.day)===0)){clearTimeout(nt);nt=setTimeout(syncN,1500);if(d.yawmiChanged==='all')look(Y.settings().look)}
     if(d.yawmiTimer&&N)N.timer(d.yawmiTimer).catch(function(){})});
   // مؤقت اتنسي شغال في يوم فات بيتقفل، وصورة خطة النهارده بتتحفظ
   function tidy(){try{if(Y.closeStale()&&N)N.timer({on:false}).catch(function(){})}catch(e){}try{Y.snap()}catch(e){}}
@@ -95,7 +96,7 @@ iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg
     var me=bel;setTimeout(function(){if(me===bel){me.remove();bel=null;bt=0}},2000);return 'toast'};
   document.addEventListener('visibilitychange',function(){var L=Y.settings().lock;
     if(document.hidden)hiddenAt=Date.now();
-    else{if(hiddenAt&&Date.now()-hiddenAt>=((L&&L.after)||0)*60000)lockNow();hiddenAt=0;tidy();
+    else{if(hiddenAt&&Date.now()-hiddenAt>=((L&&L.after)||0)*60000)lockNow();hiddenAt=0;tidy();syncN();
       try{frame.contentWindow.postMessage({yawmiRefresh:1},'*')}catch(e){}}});
 })();
 </script>

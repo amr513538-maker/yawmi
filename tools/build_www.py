@@ -202,7 +202,10 @@ p.rep("  function render(){",rd('src/train.js')+"  function render(){")
 # زرار الرجوع في محرر البلوك: نسخة مقروءة من الفورم وقت فتحه (من غير ما نلمس المسودة) عشان نعرف لو اتغير
 i=p.js.rindex(END); p.js=p.js[:i]+"\n  var edSnap={},render0=render;\n  render=function(){render0();if(ui.page==='blocks'&&ui.ed!==null&&ui.draft&&edSnap.d!==ui.draft){var o=ui.draft;ui.draft=clone(o);readEd();edSnap={d:o,j:JSON.stringify(ui.draft)};ui.draft=o}};"+p.js[i:]
 backstep(p,"\n    if(ui.page==='blocks'&&ui.ed!==null&&ui.draft&&edSnap.d===ui.draft){readEd();return{dirty:JSON.stringify(ui.draft)!==edSnap.j,ask:'التعديلات على البلوك مش هتتحفظ.',run:function(){go('blocks')}}}\n    ")
-shell('settings',p.js+rd('src/zoom.js'),'الإعدادات',css=('train.css',))
+# التنبيهات بالتاريخ: «الأيام الجاية» و«إيقاف مؤقت» فوق أنواع التنبيهات
+p.rep("var h='<section class=\"card\"><h2>الأنواع</h2>'+tg('n-all'","var h=nDays()+nPause()+'<section class=\"card\"><h2>الأنواع</h2>'+tg('n-all'")
+i=p.js.rindex(END); p.js=p.js[:i]+'\n'+rd('src/notif_days.js')+p.js[i:]
+shell('settings',p.js+rd('src/zoom.js'),'الإعدادات',css=('train.css','notif_days.css'))
 print('built today, food, settings')
 
 # ---------- الكورسات
@@ -382,7 +385,7 @@ left=[m.group(0) for m in re.finditer(r"[^'<>]{0,60}(نموذج|في التطب�
 print('progress leftovers:'); [print('   ',x) for x in left]
 backstep(p,"\n    if(ui.edit)return{run:function(){ui.edit=false;render()}};\n    if(ui.day)return{run:function(){keep(function(){ui.day=null})}};\n    if(Object.keys(ui.open).some(function(k){return ui.open[k]}))return{run:function(){keep(function(){ui.open={}})}};\n    if(ui.tab!=='sum')return{run:function(){ui.tab='sum';ui.draft=null;render();window.scrollTo(0,0)}};\n    ")
 shell('progress','var YW=window.Y;\n'+p.js,'المتابعة',css=('progress_train.css',))
-for f in ['core.js','app.css','train.css','progress_train.css','food_prov.css','food_protein.css','food_lib.css','foodlib.js']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
+for f in ['core.js','app.css','train.css','progress_train.css','food_prov.css','food_protein.css','food_lib.css','notif_days.css','foodlib.js']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
 # صور التمارين (Free Exercise DB، ملكية عامة): src/ex → www/ex
 os.makedirs(os.path.join(R,'www','ex'),exist_ok=True)
 for f in sorted(os.listdir(os.path.join(R,'src','ex'))):

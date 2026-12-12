@@ -349,11 +349,13 @@ async def t_timer(b):
     ok('timer: إنهاء بيقفل الإشعار ويحفظ الوقت',R[2]==[None,0,8000],R[2])
     ok('timer: تكملة ليوم خلص بتقفل الإشعار بس',R[3]==[None,0],R[3])
     # تحذير قرب نهاية بلوك الكورس
-    t=lambda P,wd,ti:[(x['hour'],x['minute']) for x in P if x['weekday']==wd and x['title']==ti]
+    # التنبيهات بالتاريخ: السبت الجاي 19/12، الجمعة 18/12، الأحد 13/12، الاتنين 14/12
+    WD={7:'2026-12-19',6:'2026-12-18',1:'2026-12-13',2:'2026-12-14'}
+    t=lambda P,wd,ti:[(x['hour'],x['minute']) for x in P if x['d']==WD[wd] and x['title']==ti]
     P=await pg.evaluate("()=>YawmiNative.plan(Y)")
-    ok('timer: تحذير نهاية الكورس يوم السبت',t(P,7,'باقي 10 دقايق في العشا والكورس')==[(22,5)],[x['title'] for x in P if x['weekday']==7])
+    ok('timer: تحذير نهاية الكورس يوم السبت',t(P,7,'باقي 10 دقايق في العشا والكورس')==[(22,5)],[x['title'] for x in P if x['d']==WD[7]])
     ok('timer: تحذير الجيم لسه موجود',t(P,7,'باقي 10 دقايق في الجيم')==[(20,20)])
-    ok('timer: مفيش تحذير كورس يوم الجمعة',not [x for x in P if x['weekday']==6 and x['title'].startswith('باقي')])
+    ok('timer: مفيش تحذير كورس يوم الجمعة',not [x for x in P if x['d']==WD[6] and x['title'].startswith('باقي')])
     P=await pg.evaluate("()=>{var l=Y.lib();l.courses.forEach(function(c){if(c.id==='eng')c.status='paused'});Y.store(Y.K.lib,l);return YawmiNative.plan(Y)}")
     ok('timer: مفيش تحذير كورس في يوم من غير كورس',not t(P,1,'باقي 10 دقايق في العشا والكورس') and t(P,2,'باقي 10 دقايق في العشا والكورس')==[(22,5)])
     P=await pg.evaluate("()=>{var s=Y.settings();s.notif.types.course=false;Y.store(Y.K.set,s);return YawmiNative.plan(Y)}")
@@ -879,10 +881,10 @@ async def t_prov(b):
 async def t_plan(b):
     ctx,pg=await newctx(b)
     P=await pg.evaluate("()=>YawmiNative.plan(Y)")
-    ok('plan: في تنبيهات',60<len(P)<200,len(P))
+    ok('plan: في تنبيهات لـ14 يوم',100<len(P)<250 and len({x['d'] for x in P})==14,len(P))
     ok('plan: القيم سليمة',all(1<=x['weekday']<=7 and 0<=x['hour']<=23 and 0<=x['minute']<=59 and x['title'] for x in P))
-    keys=[(x['weekday'],x['hour'],x['minute'],x['title']) for x in P]; ok('plan: مفيش تكرار',len(keys)==len(set(keys)))
-    sat=[x for x in P if x['weekday']==7]; fri=[x for x in P if x['weekday']==6]
+    keys=[(x['d'],x['hour'],x['minute'],x['title']) for x in P]; ok('plan: مفيش تكرار',len(keys)==len(set(keys)))
+    sat=[x for x in P if x['d']=='2026-12-19']; fri=[x for x in P if x['d']=='2026-12-18']
     t=lambda l,ti:[(x['hour'],x['minute']) for x in l if x['title']==ti]
     ok('plan: الفطار قبل ميعاده بـ5',t(sat,'الفطار')==[(6,40)],t(sat,'الفطار'))
     ok('plan: الجيم وتحذير النهاية',t(sat,'ميعاد الجيم')==[(18,15)] and t(sat,'باقي 10 دقايق في الجيم')==[(20,20)],[x['title'] for x in sat])
@@ -1009,13 +1011,63 @@ async def t_back(b):
     await back(pg); r=await back(pg); ok('back: الإعدادات → اليوم',r=='today',r)
     await ctx.close()
 
+async def t_ndate(b):
+    # التنبيهات بالتاريخ: 14 يوم، الأيام الاستثنائية، اللي عدّى، اللي اتعلّم عليه، «اقفله اليوم ده»، «إيقاف مؤقت»، وتنبيه آخر يوم
+    ctx,pg=await newctx(b)
+    P=lambda e='':pg.evaluate("()=>{"+e+";return Y.notifPlan()}")
+    def of(p,d,ti=None): return [x for x in p['list'] if x['d']==d and (ti is None or x['title']==ti)]
+    p=await P(); now=await pg.evaluate('Date.now()')
+    ok('ndate: 14 يوم من النهارده لحد 25/12/2026',[x['d'] for x in p['days']][0]=='2026-12-12' and p['until']=='2026-12-25' and len(p['days'])==14)
+    ok('ndate: اللي عدّى النهارده مش متجدول',all(x['at']>now for x in p['list']) and any(x['st']=='past' for x in p['days'][0]['items']))
+    sp=await pg.evaluate("l=>l.every(x=>{var o=x.at-Y.toDate(x.d).getTime();return o>=0&&o<28*36e5})",p['list']); ok('ndate: كل تنبيه في يومه (بعد نص الليل لحد 4 الفجر)',sp)
+    gid=await pg.evaluate("()=>Y.blocks('work').filter(b=>b.gym)[0].id")
+    p=await P("Y.setType('2026-12-15','off');Y.setType('2026-12-18','work')")
+    ok('ndate: يوم شغل اتعمل أجازة: من غير جيم وفيه الوزن',not of(p,'2026-12-15','ميعاد الجيم') and of(p,'2026-12-15','الوزن قبل الفطار') and of(p,'2026-12-22','ميعاد الجيم'),[x['title'] for x in of(p,'2026-12-15')])
+    ok('ndate: الجمعة اتعملت شغل: فيها الجيم',bool(of(p,'2026-12-18','ميعاد الجيم')) and not of(p,'2026-12-25','ميعاد الجيم'))
+    ok('ndate: اليوم الاستثنائي متعلّم',[ (x['d'],x['type'],x['exc']) for x in p['days'] if x['exc']]==[('2026-12-15','off',True),('2026-12-18','work',True)])
+    p=await P("Y.setType('2026-12-15','work');Y.setType('2026-12-18','off');var d=Y.day('2026-12-12');d.ate.m4=true;Y.saveDay('2026-12-12',d)")
+    t0=[x for x in p['days'][0]['items'] if x['id']=='meal:m4']
+    ok('ndate: وجبة اتعلّم عليها قبل ميعادها بتتلغى',t0 and t0[0]['st']=='done' and not [x for x in p['list'] if x['d']=='2026-12-12' and x['id']=='meal:m4'] and of(p,'2026-12-13','العشا'),t0)
+    p=await P("var s=Y.settings();s.notif.skip=[{d:'2026-12-14',id:'gym:"+gid+"'}];Y.store(Y.K.set,s)")
+    ok('ndate: اقفله اليوم ده بس',not of(p,'2026-12-14','ميعاد الجيم') and of(p,'2026-12-16','ميعاد الجيم') and [x['st'] for x in p['days'][2]['items'] if x['id']=='gym:'+gid]==['skip'])
+    p=await P("var s=Y.settings();s.notif.skip=[];s.notif.pause={on:true,s:'2026-12-20',e:'2026-12-22'};Y.store(Y.K.set,s)")
+    ok('ndate: إيقاف مؤقت من 20 لـ22',not [x for x in p['list'] if '2026-12-20'<=x['d']<='2026-12-22'] and of(p,'2026-12-19') and of(p,'2026-12-23') and [d['paused'] for d in p['days']].count(True)==3)
+    tl=await pg.evaluate("()=>{var t=Y.notifPlan().tail,d=new Date(t.at);return [t.d,d.getDate(),d.getHours(),d.getMinutes(),t.title]}")
+    ok('ndate: تنبيه آخر يوم 25/12 الساعة 9 م',tl==['2026-12-25',25,21,0,'افتح يومي عشان التنبيهات تكمل'],tl)
+    p=await P("var s=Y.settings();s.notif.pause={on:false,s:'',e:''};s.notif.all=false;Y.store(Y.K.set,s)")
+    ok('ndate: قفل الكل: مفيش جدول ولا تنبيه آخر يوم',p['list']==[] and p['tail'] is None)
+    await pg.evaluate("()=>{var s=Y.settings();s.notif.all=true;Y.store(Y.K.set,s)}")
+    # الشاشة
+    f=await go(pg,'prefs'); await f.locator('[data-p=notif]').click()
+    n=len(await pg.evaluate("()=>YawmiNative.plan(Y)")); sm=await f.locator('#nd-sum').inner_text()
+    ok('ndate: الملخص بالعدد والتاريخ',sm==f'متجدول {n} تنبيه من النهارده لحد 25/12/2026. بيتحدّث لوحده كل ما تفتح التطبيق أو تغيّر حاجة.',(n,sm))
+    ok('ndate: 14 يوم في القايمة',await f.locator('.ndb').count()==14)
+    await f.locator('[data-na=day][data-k="2026-12-12"]').click()
+    ok('ndate: النهارده من غير تغيير النوع، وفيه اللي عدّى واللي اتلغى',await f.locator('[data-na=type]').count()==0 and 'عدّى' in await f.locator('.ndd').inner_text() and 'اتلغى: اتعلّم عليه قبل الميعاد' in await f.locator('.ndd').inner_text())
+    await f.locator('[data-na=day][data-k="2026-12-15"]').click(); await f.locator('[data-na=type][data-k="2026-12-15"][data-v=off]').click()
+    st=await ls(pg,'yawmi-set2'); row=one(await f.locator('[data-na=day][data-k="2026-12-15"]').inner_text())
+    ok('ndate: تغيير النوع من القايمة = يوم استثنائي',{'d':'2026-12-15','v':'off','n':''} in st['exc'] and 'أجازة · استثنائي' in row,(st['exc'],row))
+    await f.locator('[data-na=type][data-k="2026-12-15"][data-v=work]').click(); st=await ls(pg,'yawmi-set2')
+    ok('ndate: رجوعه لطبيعته بيشيل الاستثناء',not [e for e in st['exc'] if e['d']=='2026-12-15'])
+    await f.locator('[data-na=day][data-k="2026-12-13"]').click(); r0=one(await f.locator('[data-na=day][data-k="2026-12-13"]').inner_text())
+    await f.locator('[data-na=skip]').first.click(); st=await ls(pg,'yawmi-set2'); r1=one(await f.locator('[data-na=day][data-k="2026-12-13"]').inner_text())
+    ok('ndate: اقفله اليوم ده من الشاشة',len(st['notif']['skip'])==1 and st['notif']['skip'][0]['d']=='2026-12-13' and ' من ' in r1 and 'مقفول اليوم ده بس' in await f.locator('.ndd').inner_text(),(r0,r1))
+    await f.locator('[data-na=skip]:has-text("رجّعه")').click(); st=await ls(pg,'yawmi-set2'); ok('ndate: رجّعه',st['notif']['skip']==[])
+    await f.locator('#n-pz').check(); st=await ls(pg,'yawmi-set2')
+    ok('ndate: إيقاف مؤقت: من النهارده 3 أيام',st['notif']['pause']=={'on':True,'s':'2026-12-12','e':'2026-12-14'} and one(await f.locator('#pz-msg').inner_text())=='متوقفة من 12/12/2026 لحد 14/12/2026، وبترجع 15/12/2026.')
+    ok('ndate: الأيام المتوقفة متعلّمة',await f.locator('.ndb .ndc.pz').count()==3)
+    await f.locator('#n-pze').fill('2026-12-10'); await f.locator('#n-pze').dispatch_event('change'); st=await ls(pg,'yawmi-set2')
+    ok('ndate: النهاية قبل البداية بتتظبط',st['notif']['pause']['e']=='2026-12-12',st['notif']['pause'])
+    await f.locator('#n-pz').uncheck(); st=await ls(pg,'yawmi-set2'); ok('ndate: قفل الإيقاف',st['notif']['pause']['on'] is False and await f.locator('.ndb .ndc.pz').count()==0)
+    await ctx.close()
+
 async def main():
     srv=subprocess.Popen([sys.executable,'-m','http.server',str(PORT)],cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
     try:
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])
