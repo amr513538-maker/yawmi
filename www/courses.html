@@ -271,10 +271,16 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
   // ---- قواعد الجدول: اليوم الواحد لكورس واحد، والأجازة مقفولة
   function owner(d,self){return db.courses.filter(function(c){return c.status==='active'&&c.id!==self&&c.days.indexOf(d)>-1})[0]}
   function freeDays(self){return ORD.filter(function(d){return OFF.indexOf(d)<0&&!owner(d,self)})}
-  function endDate(days,per,left){var k=T,g=0;while(left>0&&g++<4000){k=addDays(k,1);if(days.indexOf(dow(k))>-1&&!isOff(k))left-=per}return k}
+  function endDate(days,per,left){var k=db.log.some(function(l){return l.d===T})?T:addDays(T,-1),g=0;while(left>0&&g++<4000){k=addDays(k,1);if(days.indexOf(dow(k))>-1&&!isOff(k))left-=per}return k}
+  function fit(days,per,left,target){var o={end:endDate(days,per,left)};if(!target)return o;if(target<=T){o.bad=true;return o}
+    o.diff=Math.round((toDate(target)-toDate(o.end))/DAY);if(o.diff<0)for(var q=per+1;q<=5;q++)if(endDate(days,q,left)<=target){o.per=q;break}return o}
+  function fitHtml(days,per,left,target,act){var f=fit(days,per,left,target),warn=f.bad||f.diff<0;
+    return '<div class="msg'+(warn?' warn':'')+'">'+(days.length*per)+' فيديو في الأسبوع، يعني تخلص '+nice(f.end)+'.'
+      +(f.bad?' تاريخ الهدف لازم يكون بعد النهارده.':(target?(f.diff>0?' ده قبل هدفك بـ'+f.diff+' يوم.':(f.diff===0?' ده نفس يوم هدفك.':' ده بعد هدفك بـ'+(-f.diff)+' يوم. '+(f.per?'عشان تلحق خلّيها '+f.per+' فيديو في الحصة.':'حتى بـ5 فيديوهات في الحصة مش هتلحق. زوّد يوم أو أخّر الهدف.'))):''))+'</div>'
+      +(target!==f.end?'<button type="button" class="btn" data-act="'+act+'" data-d="'+f.end+'">خلّي الهدف '+nice(f.end)+' (المتوقع)</button>':'')}
   function plan(c){var left=c.total-c.done;if(!c.total||left<=0||!c.days.length)return null;
     var r={end:endDate(c.days,c.per||1,left)};
-    if(c.target){r.diff=Math.round((toDate(c.target)-toDate(r.end))/DAY);r.need=Math.ceil(left/Math.max(1,(toDate(c.target)-toDate(T))/DAY/7))}
+    if(c.target){var ft=fit(c.days,c.per||1,left,c.target);r.diff=Math.round((toDate(c.target)-toDate(r.end))/DAY);r.per=ft.per||0}
     return r}
   function firstLeft(c){for(var i=1;i<=c.total;i++)if(c.set.indexOf(i)<0)return i;return 0}
   function nextVid(c){if(!c.total||c.done>=c.total)return null;var n=firstLeft(c),acc=0;
@@ -313,7 +319,7 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
     if(c.status==='done'&&c.learned)kv.push(['اتعلمت',esc(c.learned)]);
     if(c.status==='wait'&&c.total){var fd=freeDays(c.id);kv.push(['لو بدأته',fd.length?'على أيامك الفاضية ('+fd.length+' في الأسبوع) يخلص '+nice(endDate(fd,1,c.total)):'مفيش أيام فاضية دلوقتي'])}
     h+='<dl class="kv">'+kv.map(function(x){return '<dt>'+x[0]+'</dt><dd>'+x[1]+'</dd>'}).join('')+'</dl>';
-    if(f&&f.diff<0)h+='<div class="msg warn">عشان توصل هدفك محتاج '+f.need+' فيديو في الأسبوع.</div>';
+    if(f&&f.diff<0)h+='<div class="msg warn">'+(f.per?'عشان تلحق هدفك خلّيها '+f.per+' فيديو في الحصة.':'حتى بـ5 فيديوهات في الحصة مش هتلحق الهدف. زوّد يوم أو أخّر الهدف.')+'</div>';
     if((c.status==='active'||c.status==='paused')&&!c.total)h+='<button type="button" class="btn primary" data-act="wedit" data-id="'+c.id+'">كمّل بيانات الكورس</button>';
     if(c.status==='wait'&&ui.start&&ui.start.id===c.id){var s=ui.start,fr=freeDays(c.id),pw=perWarn(c,s.per);
       h+='<div class="panel">'+slotHint+'<div class="f">أيام الكورس'+dayPicker(s.days,c.id,'sday')+'</div>';
@@ -321,7 +327,7 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
       h+='<label class="f" for="s-per">كام فيديو في الحصة<select class="field" id="s-per">'+[1,2,3,4,5].map(function(m){return '<option value="'+m+'"'+(s.per===m?' selected':'')+'>'+m+'</option>'}).join('')+'</select></label>'
         +'<label class="f" for="s-target">تاريخ الهدف (اختياري)<input class="field" id="s-target" type="date" value="'+esc(s.target)+'"></label>';
       if(pw)h+='<div class="msg warn">'+pw+'</div>';
-      if(s.days.length&&c.total){var en=endDate(s.days,s.per,c.total-c.done);h+='<div class="msg">'+(s.days.length*s.per)+' فيديو في الأسبوع، يعني تخلص تقريبًا '+nice(en)+'.'+(s.target&&s.target>T?(en>s.target?' ده بعد هدفك.':' ده قبل هدفك.'):'')+'</div>'}
+      if(s.days.length&&c.total&&c.total>c.done)h+=fitHtml(s.days,s.per,c.total-c.done,s.target,'stgt');
       if(s.err)h+='<div class="msg warn" role="alert">'+s.err+'</div>';
       h+='<div class="acts"><button type="button" class="btn primary grow" data-act="sgo"'+(fr.length?'':' disabled')+'>ابدأ من النهارده</button><button type="button" class="btn" data-act="scancel">إلغاء</button></div></div>';
     }else{h+='<div class="acts">';
@@ -613,8 +619,7 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
         h+='<label class="f" for="w-per">كام فيديو في الحصة<select class="field" id="w-per">'+[1,2,3,4,5].map(function(m){return '<option value="'+m+'"'+(w.per===m?' selected':'')+'>'+m+'</option>'}).join('')+'</select></label>'
           +'<label class="f" for="w-target">تاريخ الهدف (اختياري)<input class="field" id="w-target" type="date" value="'+esc(w.target)+'"></label>';
         if(pw)h+='<div class="msg warn">'+pw+'</div>';
-        if(w.days.length&&left>0){var end=endDate(w.days,w.per,left),late=w.target&&w.target>T&&end>w.target;
-          h+='<div class="msg'+(late?' warn':'')+'">'+(w.days.length*w.per)+' فيديو في الأسبوع، يعني تخلص تقريبًا '+nice(end)+'.'+(late?' ده بعد هدفك. محتاج '+Math.ceil(left/Math.max(1,(toDate(w.target)-toDate(T))/DAY/7))+' فيديو في الأسبوع.':(w.target&&w.target>T?' ده قبل هدفك.':''))+'</div>'}}
+        if(w.days.length&&left>0)h+=fitHtml(w.days,w.per,left,w.target,'wtgt')}
     }
     if(w.err)h+='<div class="msg warn" role="alert">'+w.err+'</div>';
     h+='<div class="acts">'+(w.step>1?'<button type="button" class="btn" data-act="wprev">السابق</button>':'')+'<button type="button" class="btn primary grow" data-act="wnext">'+(w.step<3?'التالي':'حفظ الكورس')+'</button></div></section>';
@@ -662,8 +667,8 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
     if(t.id==='fc'||t.id==='fs'||t.id==='fo'){ui[{fc:'favc',fs:'favs',fo:'favo'}[t.id]]=t.value;render()}
     if(ui.view==='course'&&t.dataset.act==='vdone'){var cc=byId(ui.cid),vn=+t.dataset.n,vp=cc.set.indexOf(vn);if(t.checked&&vp<0)cc.set.push(vn);if(!t.checked&&vp>-1)cc.set.splice(vp,1);cc.done=cc.set.length;save();ui.note='';render()}
     if(ui.view==='course'&&t.dataset.act==='schk'){var c2=byId(ui.cid),si=+t.dataset.i,sp=c2.chk.on.indexOf(si);if(t.checked&&sp<0)c2.chk.on.push(si);if(!t.checked&&sp>-1)c2.chk.on.splice(sp,1);save()}
-    if(ui.view==='wiz'&&ui.w.step===3&&/^w-(per|target)$/.test(t.id)){readWiz();render()}
-    if(/^s-(per|target)$/.test(t.id)){readStart();render()}});
+    if(ui.view==='wiz'&&ui.w.step===3&&/^w-(per|target)$/.test(t.id)){var y1=window.scrollY;readWiz();render();window.scrollTo(0,y1)}
+    if(/^s-(per|target)$/.test(t.id)){var y2=window.scrollY;readStart();render();window.scrollTo(0,y2)}});
   $('view').addEventListener('submit',function(ev){ev.preventDefault();var k=ev.target.dataset.form,c=byId(ui.cid),v;if(/^p(new|rename|add|meta)$/.test(k)){pathForm(k);return}if(ui.view!=='course')return;
     if(k==='step'){v=$('in-step').value.trim();if(!v)return;c.steps.push(v)}
     if(k==='word'){v=$('in-w').value.trim();var m=$('in-m').value.trim();if(!v||!m)return;c.words.push({w:v,m:m,box:1,due:T})}
@@ -681,6 +686,7 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
       if(wSnap()!==ui.w0){confirmDel('تخرج من غير حفظ؟','اللي كتبته أو عدلته في الكورس ده مش هيتحفظ.',leave,'اخرج');return}
       leave();top=true}
     else if(a==='wfill'){readWiz();w[t.dataset.to]=t.dataset.v}
+    else if(a==='wtgt'){readWiz();w.target=t.dataset.d;w.err=''}
     else if(a==='wcolor'){readWiz();w.color=t.dataset.c}
     else if(a==='wsadd'){readWiz();w.secs.push({name:'',count:''});w.err=''}
     else if(a==='wsdel'){readWiz();var si=+t.dataset.i,sx=w.secs[si];
@@ -713,6 +719,7 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
     else if(a==='sopen'){ui.start={id:c.id,days:[],per:c.per||1,target:'',err:''}}
     else if(a==='scancel'){ui.start=null}
     else if(a==='sday'){readStart();var d=+t.dataset.d,p=ui.start.days.indexOf(d);if(p<0)ui.start.days.push(d);else ui.start.days.splice(p,1);ui.start.err=''}
+    else if(a==='stgt'){readStart();ui.start.target=t.dataset.d;ui.start.err=''}
     else if(a==='sgo'){readStart();var s=ui.start,x=byId(s.id);
       if(!s.days.length)s.err='اختار يوم واحد على الأقل';else if(s.target&&s.target<=T)s.err='تاريخ الهدف لازم يكون بعد النهارده';
       else{x.status='active';x.days=s.days.filter(function(q){return !owner(q,x.id)});x.per=s.per;x.target=s.target;x.start=T;delete x.order;reorder();save();ui.start=null;ui.tab='active';ui.open=x.id;ui.note='«'+esc(x.name)+'» بقى شغال من النهارده.';top=true}}

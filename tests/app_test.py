@@ -207,6 +207,30 @@ async def t_misc(b):
         ok(f'progress: {tab} بـ4 أيام',len(tx)>40 and 'NaN' not in tx and 'undefined' not in tx,[l for l in tx.split('\n') if 'NaN' in l or 'undefined' in l][:3])
     await ctx.close()
 
+async def t_target(b):
+    mk=lambda i,n,st,days,tot:{'id':i,'name':n,'platform':'','teacher':'','link':'','cat':'','path':'','color':'#0f7a5c','secs':[{'name':'القسم 1','count':tot}],'total':tot,'hours':0,'done':0,'days':days,'per':1,'target':'','start':'2026-12-01','status':st,'order':1}
+    ctx,pg=await newctx(b,seed={'yawmi4-lib':json.dumps({'courses':[mk('acc','المحاسبة','active',[6,1,3],10),mk('xl','إكسل','wait',[],12)],'log':[]})})
+    f=await go(pg,'courses'); await f.locator('[data-act=tab][data-tab=wait]').click(); await f.locator('[data-act=exp][data-id=xl]').click(); await f.locator('[data-act=sopen][data-id=xl]').first.click()
+    await f.locator('[data-act=sday][data-d="0"]').click(); await f.locator('[data-act=sday][data-d="2"]').click()
+    m=lambda: f.locator('.panel .msg').last.inner_text()
+    ok('target: التاريخ المتوقع محسوب بالتقويم','2 فيديو في الأسبوع، يعني تخلص 19 يناير 2027.' in await m(),await m())
+    async def setd(v): await f.locator('#s-target').fill(v); await f.locator('#s-target').dispatch_event('change'); await pg.wait_for_timeout(80)
+    await setd('2026-12-31'); ok('target: هدف بدري → اقتراح فيديوهين','بعد هدفك بـ19 يوم' in await m() and 'خلّيها 2 فيديو في الحصة' in await m(),await m())
+    await setd('2026-12-14'); ok('target: هدف مستحيل','حتى بـ5 فيديوهات' in await m(),await m())
+    await setd('2027-01-25'); ok('target: هدف بعيد','قبل هدفك بـ6 يوم' in await m(),await m())
+    await setd('2026-12-01'); ok('target: تاريخ فات','لازم يكون بعد النهارده' in await m(),await m())
+    for v in ['2026-12-31','2027-01-25','2026-12-31']: await setd(v)
+    ok('target: تغيير التاريخ كذا مرة بيدي نفس النتيجة','بعد هدفك بـ19 يوم' in await m(),await m())
+    await f.locator('[data-act=stgt]').click(); ok('target: زرار خلّي الهدف هو المتوقع',await f.locator('#s-target').input_value()=='2027-01-19' and 'نفس يوم هدفك' in await m() and await f.locator('[data-act=stgt]').count()==0,await m())
+    await f.locator('#s-per').select_option('2'); ok('target: فيديوهين في الحصة','تخلص 29 ديسمبر' in await m() and 'قبل هدفك بـ21 يوم' in await m(),await m())
+    await f.locator('[data-act=sgo]').click(); db=await ls(pg,'yawmi4-lib'); x=[c for c in db['courses'] if c['id']=='xl'][0]
+    ok('target: الكورس بدأ بالهدف والأيام',x['status']=='active' and x['target']=='2027-01-19' and sorted(x['days'])==[0,2] and x['per']==2,x)
+    # نفس الحساب في معالج التعديل
+    await f.locator('[data-act=wedit]').first.click(); await f.locator('[data-act=wnext]').click(); await f.locator('[data-act=wnext]').click()
+    w=await f.locator('#view').inner_text(); ok('target: المعالج بنفس الحساب','4 فيديو في الأسبوع، يعني تخلص 29 ديسمبر.' in w and 'قبل هدفك بـ21 يوم' in w,[l for l in w.split('\n') if 'فيديو في الأسبوع' in l])
+    await f.locator('[data-act=wtgt]').click(); ok('target: الزرار في المعالج',await f.locator('#w-target').input_value()=='2026-12-29')
+    await ctx.close()
+
 def dayrec(ate=(),on=(),sup=(),bed=None,timer=None):
     r={'on':list(on),'skip':[],'moved':{},'timer':timer or {},'sel':{},'ate':{k:True for k in ate},'extra':{},'sup':{k:True for k in sup}}
     if bed is not None: r['bed']=bed
@@ -320,7 +344,8 @@ async def main():
     try:
         async with async_playwright() as p:
             b=await p.chromium.launch()
-            for t in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc]:
+            only=os.environ.get('ONLY')
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_target] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])

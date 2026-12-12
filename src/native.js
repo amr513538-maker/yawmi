@@ -88,7 +88,7 @@ async function sync() {
   await channel();
   await LocalNotifications.schedule({
     notifications: list.map((x, i) => ({
-      id: i + 1, title: x.title, body: x.body, channelId: 'yawmi',
+      id: i + 1, title: x.title, body: x.body, channelId: 'yawmi', smallIcon: 'ic_stat_yawmi', iconColor: '#0F7A5C',
       schedule: { on: { weekday: x.weekday, hour: x.hour, minute: x.minute }, allowWhileIdle: true },
     })),
   });
@@ -100,7 +100,7 @@ async function test() {
   if (!(await allowed(true))) return { native: true, granted: false };
   await channel();
   await LocalNotifications.schedule({
-    notifications: [{ id: 9001, title: 'تنبيه تجريبي من يومي', body: 'التنبيهات شغالة', channelId: 'yawmi', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }],
+    notifications: [{ id: 9001, title: 'تنبيه تجريبي من يومي', body: 'التنبيهات شغالة', channelId: 'yawmi', smallIcon: 'ic_stat_yawmi', iconColor: '#0F7A5C', schedule: { at: new Date(Date.now() + 5000), allowWhileIdle: true } }],
   });
   return { native: true, granted: true };
 }
@@ -115,7 +115,7 @@ async function timer(info) {
   try { await LocalNotifications.registerActionTypes({ types: [{ id: 'YTIMER', actions: [{ id: 'pause', title: 'إيقاف مؤقت' }, { id: 'stop', title: 'إنهاء' }] }] }); } catch (e) {}
   const d = new Date(info.since), hh = d.getHours(), tx = (hh % 12 || 12) + ':' + String(d.getMinutes()).padStart(2, '0') + (hh < 12 ? ' ص' : ' م');
   await LocalNotifications.schedule({
-    notifications: [{ id: TIMER_ID, title: 'المؤقت شغال: ' + info.name, body: 'بدأ ' + tx + '. دوس للتحكم.', channelId: 'yawmi-timer', ongoing: true, autoCancel: false, actionTypeId: 'YTIMER', extra: { day: info.day, id: info.id } }],
+    notifications: [{ id: TIMER_ID, title: 'المؤقت شغال: ' + info.name, body: 'بدأ ' + tx + '. دوس للتحكم.', channelId: 'yawmi-timer', smallIcon: 'ic_stat_yawmi', iconColor: '#0F7A5C', ongoing: true, autoCancel: false, actionTypeId: 'YTIMER', extra: { day: info.day, id: info.id } }],
   });
   return { native: true, on: true };
 }

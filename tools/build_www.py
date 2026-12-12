@@ -153,6 +153,23 @@ p.rep("+(db.offs[T]?'<div class=\"msg\">النهارده متسجل أجازة",
 p.rep("+(db.offs[T]&&cur.days.indexOf(d)>-1?","+(isOff(T)&&cur.days.indexOf(d)>-1?")
 p.rep("<p class=\"hint\">في التطبيق المؤقت هيفضل شغال في الخلفية وله إشعار تتحكم منه.</p>","")
 p.rep(" صورة الشهادة هتتضاف في التطبيق.","")
+# تاريخ الهدف: حساب دقيق بالتقويم + زرار "خلّي الهدف هو المتوقع"
+p.rep("function endDate(days,per,left){var k=T,g=0;","function endDate(days,per,left){var k=db.log.some(function(l){return l.d===T})?T:addDays(T,-1),g=0;")
+p.rep("  function plan(c){","""  function fit(days,per,left,target){var o={end:endDate(days,per,left)};if(!target)return o;if(target<=T){o.bad=true;return o}
+    o.diff=Math.round((toDate(target)-toDate(o.end))/DAY);if(o.diff<0)for(var q=per+1;q<=5;q++)if(endDate(days,q,left)<=target){o.per=q;break}return o}
+  function fitHtml(days,per,left,target,act){var f=fit(days,per,left,target),warn=f.bad||f.diff<0;
+    return '<div class="msg'+(warn?' warn':'')+'">'+(days.length*per)+' فيديو في الأسبوع، يعني تخلص '+nice(f.end)+'.'
+      +(f.bad?' تاريخ الهدف لازم يكون بعد النهارده.':(target?(f.diff>0?' ده قبل هدفك بـ'+f.diff+' يوم.':(f.diff===0?' ده نفس يوم هدفك.':' ده بعد هدفك بـ'+(-f.diff)+' يوم. '+(f.per?'عشان تلحق خلّيها '+f.per+' فيديو في الحصة.':'حتى بـ5 فيديوهات في الحصة مش هتلحق. زوّد يوم أو أخّر الهدف.'))):''))+'</div>'
+      +(target!==f.end?'<button type="button" class="btn" data-act="'+act+'" data-d="'+f.end+'">خلّي الهدف '+nice(f.end)+' (المتوقع)</button>':'')}
+  function plan(c){""")
+p.cut("        if(w.days.length&&left>0){var end=endDate(w.days,w.per,left),late=","(w.target&&w.target>T?' ده قبل هدفك.':''))+'</div>'}}","        if(w.days.length&&left>0)h+=fitHtml(w.days,w.per,left,w.target,'wtgt')}")
+p.cut("      if(s.days.length&&c.total){var en=endDate(s.days,s.per,c.total-c.done);","' ده قبل هدفك.'):'')+'</div>'}","      if(s.days.length&&c.total&&c.total>c.done)h+=fitHtml(s.days,s.per,c.total-c.done,s.target,'stgt');")
+p.rep("    else if(a==='wfill'){readWiz();w[t.dataset.to]=t.dataset.v}","    else if(a==='wfill'){readWiz();w[t.dataset.to]=t.dataset.v}\n    else if(a==='wtgt'){readWiz();w.target=t.dataset.d;w.err=''}")
+p.rep("    else if(a==='sgo'){readStart();","    else if(a==='stgt'){readStart();ui.start.target=t.dataset.d;ui.start.err=''}\n    else if(a==='sgo'){readStart();")
+p.rep("if(c.target){r.diff=Math.round((toDate(c.target)-toDate(r.end))/DAY);r.need=Math.ceil(left/Math.max(1,(toDate(c.target)-toDate(T))/DAY/7))}","if(c.target){var ft=fit(c.days,c.per||1,left,c.target);r.diff=Math.round((toDate(c.target)-toDate(r.end))/DAY);r.per=ft.per||0}")
+p.rep("if(f&&f.diff<0)h+='<div class=\"msg warn\">عشان توصل هدفك محتاج '+f.need+' فيديو في الأسبوع.</div>';","if(f&&f.diff<0)h+='<div class=\"msg warn\">'+(f.per?'عشان تلحق هدفك خلّيها '+f.per+' فيديو في الحصة.':'حتى بـ5 فيديوهات في الحصة مش هتلحق الهدف. زوّد يوم أو أخّر الهدف.')+'</div>';")
+p.rep("if(ui.view==='wiz'&&ui.w.step===3&&/^w-(per|target)$/.test(t.id)){readWiz();render()}\n    if(/^s-(per|target)$/.test(t.id)){readStart();render()}","if(ui.view==='wiz'&&ui.w.step===3&&/^w-(per|target)$/.test(t.id)){var y1=window.scrollY;readWiz();render();window.scrollTo(0,y1)}\n    if(/^s-(per|target)$/.test(t.id)){var y2=window.scrollY;readStart();render();window.scrollTo(0,y2)}")
+assert '.need' not in p.js, [m.start() for m in re.finditer(r'\.need',p.js)]
 left=[m.group(0) for m in re.finditer(r"[^'<>]{0,50}(نموذج|في التطبيق|للعرض)[^'<>]{0,50}",p.js)]
 print('courses leftovers:',left)
 shell('courses',p.js,'الكورسات')

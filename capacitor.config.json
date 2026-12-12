@@ -4,6 +4,7 @@
   "webDir": "www",
   "plugins": {
     "LocalNotifications": {
+      "smallIcon": "ic_stat_yawmi",
       "iconColor": "#0F7A5C"
     }
   }
