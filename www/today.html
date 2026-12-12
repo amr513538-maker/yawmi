@@ -240,7 +240,7 @@ button.tagb{cursor:pointer;border-style:dashed}
         it.forEach(function(q){var x=q.x,sk=has(rec.skip,x.id);
           h+='<li'+(sk?' class="skipd"':'')+'><label><input type="checkbox" data-id="'+esc(x.id)+'"'+(done(x)?' checked':'')+(rel>0?' disabled':'')+'><span><b class="tx">'+esc(x.t)+'</b>'
             +(x.d&&!(q.from&&x.id.indexOf('sup:')===0)?'<small>'+esc(x.d)+'</small>':'')+(q.from?'<em>منقولة من '+esc(q.from)+'</em>':'')+(sk?'<em>اتلغت النهارده</em>':'')+'</span></label>'+(x.k==='sleep'?sleepRow(x,b):'')+(x.k==='prep'?prepRow(x):'')+'</li>'});
-        h+='</ul>'}
+        h+='</ul>'+(b.gym&&view===C.today?gymHtml():'')}
       if(s==='miss'){var tg2=targetOf();h+='<div class="miss"><div class="miss-row"><span>فاتك '+missed.length+(missed.length===1?' مهمة':' مهام')+'</span><button type="button" class="btn" data-replan="'+b.id+'">أعد التخطيط</button></div>';
         if(replan===b.id)h+='<div class="miss-opts"><button type="button" class="btn primary" data-move="'+i+'"'+(view===C.today&&tg2>-1?'':' disabled')+'>انقلهم لـ'+(view===C.today&&tg2>-1?esc(B[tg2].b.n):'بلوك جاي')+'</button><button type="button" class="btn" data-skip="'+i+'">الغيهم النهارده</button></div>';
         h+='</div>'}
@@ -281,6 +281,58 @@ button.tagb{cursor:pointer;border-style:dashed}
   // تجهيز بكرة: القايمة بتتبني من خطة اليوم اللي بعد اليوم المعروض
   var prepAdd=false,DN2=['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'];
   function prepDone(){var o=Y.prepState(view,rec,S);if(!o.P)o.P=Y.prepItems(view,S);return o}
+  // ---- تمرين النهارده (جوه بلوك الجيم): من النظام الحالي في الإعدادات، ومحفوظ في rec.gw
+  var gHow={},rest=null,rtick=null;
+  function n1(v){return (Math.round(v*10)/10).toString()}
+  function nRep(n){return n+(n>2&&n<11?' عدات':' عدة')}
+  function rTop(r){var p=String(r).split('-');return +(p[1]||p[0])}
+  function restTxt(s){return s>=60?(s%60?Math.floor(s/60)+':'+pad(s%60)+' د':s/60+' د'):s+' ث'}
+  function gwOf(T,make){var g=rec.gw;if(g&&g.sys===T.sys.id&&g.pos===T.pos)return g;if(!make)return{sets:{},test:{}};rec.gw={sys:T.sys.id,pos:T.pos,sets:{},test:{}};return rec.gw}
+  function gCnt(e,gw){return (gw.sets[e.id]||[]).slice(0,e.s).filter(Boolean).length}
+  function gAll(d,gw){return d.ex.length>0&&d.ex.every(function(e){return gCnt(e,gw)>=e.s})}
+  function gymHtml(){var T=Y.trainDay(view,S),d=T.day,gw=gwOf(T),tests=S.train.test,h='',dn=0;
+    h='<div class="gp"><div class="gp-h"><div><b>تمرين النهارده: '+esc(d.n)+'</b><small>'+esc(T.sys.n)+' · يوم '+(T.pos+1)+' من '+T.sys.week.length+' في الدورة</small></div>';
+    if(!d.ex.length)return h+'</div><p class="hint">اليوم ده مفيهوش تمارين. ضيفها من الإعدادات، «أنظمة التمرين».</p></div>';
+    d.ex.forEach(function(e){if(gCnt(e,gw)>=e.s)dn++});
+    h+='<span class="gp-c">'+dn+' من '+d.ex.length+'</span></div>';
+    if(T.deload)h+='<div class="msg">أسبوع تخفيف: استخدم حوالي 60% من أوزانك المعتادة، ونفس عدد المجموعات.</div>';
+    h+='<ol class="gx">';
+    d.ex.forEach(function(e){var x=Y.EXDB[e.id],s=gw.sets[e.id]||[],ok=gCnt(e,gw)>=e.s,isT=tests.indexOf(e.id)>-1;
+      h+='<li class="'+(ok?'ok':'')+'"><img class="th" src="'+Y.exImg(e.id,0)+'" alt="'+esc(x.n)+': كبّر الصورة" data-zoom="'+e.id+'" data-zi="0"><div class="gx-b"><div class="gx-t"><b>'+esc(x.n)+'</b>'+(isT?'<span class="fixed">قياس</span>':'')+'</div><small>'+e.s+' × '+esc(e.r)+' عدة · راحة '+restTxt(e.rest)+'</small>'
+        +'<div class="sets" role="group" aria-label="مجموعات '+esc(x.n)+'">';
+      for(var i=0;i<e.s;i++)h+='<button type="button" data-gset="'+e.id+':'+i+'" aria-pressed="'+!!s[i]+'" aria-label="مجموعة '+(i+1)+' من '+e.s+'">'+(s[i]?'✓':(i+1))+'</button>';
+      h+='</div>';
+      if(isT){var t=gw.test[e.id],L=Y.lastTest(e.id,view),ago=L?Math.round((toDate(view)-toDate(L.d))/864e5):99;
+        if(t){var m=Y.e1rm(t.w,t.r),pm=L?Y.e1rm(L.w,L.r):null,nx=t.r>=rTop(e.r)?t.w+2.5:t.w;
+          h+='<div class="tst"><b>قياس الأسبوع: '+n1(t.w)+' كجم × '+t.r+'</b><small>أقصى وزن متوقع لعدة واحدة: '+n1(m)+' كجم'+(pm!==null?' · القياس اللي قبله '+n1(pm)+' ('+(m-pm>=0?'+':'')+n1(m-pm)+')':' · أول قياس')+'</small>'
+            +'<small>القياس الجاي: '+(nx>t.w?'جرّب '+n1(nx)+' كجم (كمّلت '+nRep(rTop(e.r))+')':'نفس الوزن وحاول توصل '+nRep(rTop(e.r)))+'</small><button type="button" class="lnk" data-gtedit="'+e.id+'">عدّل</button></div>'}
+        else if(ago<7)h+='<p class="hint">قياس الأسبوع اتسجل يوم '+Y.dmy(L.d)+': '+n1(L.w)+' كجم × '+L.r+'. القياس الجاي من يوم '+Y.dmy(shift(L.d,7))+'.</p>';
+        else h+='<form class="tst" novalidate data-gtest="'+e.id+'"><b>قياس الأسبوع: أتقل مجموعة</b>'+(L?'<small>آخر قياس '+Y.dmy(L.d)+': '+n1(L.w)+' كجم × '+L.r+'</small>':'')+'<div class="tst-f"><input class="field" type="number" inputmode="decimal" step="0.5" min="1" max="400" id="tw-'+e.id+'" placeholder="الوزن (كجم)" aria-label="الوزن بالكيلو"><span>×</span><input class="field" type="number" inputmode="numeric" min="1" max="30" id="tr-'+e.id+'" placeholder="العدات" aria-label="عدد العدات"><button type="submit" class="btn primary">سجّل</button></div></form>'}
+      h+='<button type="button" class="lnk" data-ghow="'+e.id+'" aria-expanded="'+!!gHow[e.id]+'">'+(gHow[e.id]?'اقفل الشرح':'إزاي أعمله؟')+'</button>';
+      if(gHow[e.id])h+='<div class="how2"><div class="pics"><img src="'+Y.exImg(e.id,0)+'" alt="'+esc(x.n)+': البداية" data-zoom="'+e.id+'" data-zi="0"><img src="'+Y.exImg(e.id,1)+'" alt="'+esc(x.n)+': النهاية" data-zoom="'+e.id+'" data-zi="1"></div><ol>'+x.how.map(function(q){return '<li>'+esc(q)+'</li>'}).join('')+'</ol>'+(x.tip?'<p class="hint">'+esc(x.tip)+'</p>':'')+'</div>';
+      h+='</div></li>'});
+    return h+'</ol>'+(dn===d.ex.length?'<div class="msg">خلّصت تمرين النهارده. علامة الجيم اتعلمت لوحدها.</div>':'<p class="hint">دوس على رقم المجموعة لما تخلّصها، ومؤقت الراحة يبدأ لوحده. دوس على الصورة عشان تكبّرها.</p>')+'</div>'}
+  function gymMark(on){B.forEach(function(o){if(o.b.gym)o.items.forEach(function(q){if(q.k==='gym')Y.setDone(rec,q.id,on)})})}
+  function gSet(id,i){var T=Y.trainDay(view,S),d=T.day,e=d.ex.filter(function(q){return q.id===id})[0];if(!e||view!==C.today)return;
+    var gw=gwOf(T,true),was=gAll(d,gw),s=gw.sets[id]=(gw.sets[id]||[]).slice(0,e.s);while(s.length<e.s)s.push(false);s[i]=!s[i];
+    var now=gAll(d,gw);if(now&&!was){gymMark(true);gw.auto=true}else if(!now&&was&&gw.auto){gymMark(false);delete gw.auto}
+    saveDay();if(s[i])startRest(e.id,e.rest);render()}
+  function restBar(){var el=$('restbar');if(!rest){if(el)el.remove();return}
+    if(!el){el=document.createElement('div');el.id='restbar';el.className='restbar';el.setAttribute('role','status');document.body.appendChild(el)}
+    var lf=Math.max(0,Math.round((rest.end-Date.now())/1000));
+    el.innerHTML='<div><b>'+(lf?'راحة '+Math.floor(lf/60)+':'+pad(lf%60):'الراحة خلصت، يلا المجموعة الجاية')+'</b><small>'+esc(Y.EXDB[rest.id].n)+'</small></div><button type="button" data-rest="add">+30 ث</button><button type="button" data-rest="stop">'+(lf?'وقّف':'تمام')+'</button>';
+    if(!lf&&rtick){clearInterval(rtick);rtick=null;try{if(navigator.vibrate)navigator.vibrate(300)}catch(e){}}}
+  function startRest(id,sec){rest={id:id,end:Date.now()+sec*1000};if(rtick)clearInterval(rtick);rtick=setInterval(restBar,250);restBar()}
+  $('tl').addEventListener('click',function(ev){var t=ev.target.closest('[data-gset],[data-ghow],[data-gtedit]');if(!t)return;var d=t.dataset;
+    if(d.gset){var p=d.gset.split(':');gSet(p[0],+p[1])}
+    else if(d.ghow){gHow[d.ghow]=!gHow[d.ghow];render()}
+    else if(d.gtedit){var T=Y.trainDay(view,S),gw=gwOf(T);if(gw.test[d.gtedit]){var o=gw.test[d.gtedit];delete gw.test[d.gtedit];saveDay();render();var w=$('tw-'+d.gtedit),r=$('tr-'+d.gtedit);if(w){w.value=o.w;r.value=o.r;w.focus()}}}});
+  document.addEventListener('click',function(ev){var t=ev.target.closest('[data-rest]');if(!t)return;
+    if(t.dataset.rest==='add'){if(rest){rest.end=Math.max(rest.end,Date.now())+30000;if(!rtick)rtick=setInterval(restBar,250);restBar()}}
+    else{rest=null;if(rtick){clearInterval(rtick);rtick=null}restBar()}});
+  $('tl').addEventListener('submit',function(ev){var f=ev.target.closest('[data-gtest]');if(!f)return;ev.preventDefault();if(view!==C.today)return;var id=f.dataset.gtest,w=+$('tw-'+id).value,r=+$('tr-'+id).value;
+    if(!(w>0&&w<=400&&r>=1&&r<=30&&Math.round(r)===r)){f.querySelector('b').textContent='اكتب الوزن (1 لـ 400 كجم) والعدات (1 لـ 30)';return}
+    var T=Y.trainDay(view,S),gw=gwOf(T,true);gw.test[id]={w:Math.round(w*2)/2,r:r};saveDay();render()});
   function prepRow(x){var o=prepDone(),P=o.P,r=rec.prep||{},dis=view>C.today?' disabled':'';
     var h='<div class="prep"><p class="hint">لبكرة '+DN2[toDate(P.k).getDay()]+' '+Y.dmy(P.k)+' ('+(P.type==='off'?'أجازة':'شغل')+') · '+o.c+' من '+o.n+'</p><ul>';
     P.items.forEach(function(q){h+='<li><label><input type="checkbox" data-prep="'+esc(q.id)+'"'+(r[q.id]?' checked':'')+dis+'><span><b class="tx">'+esc(q.t)+'</b>'+(q.d?'<small>'+esc(q.d)+'</small>':'')+(q.auto?'<small class="auto">من خطة بكرة</small>':'')+'</span></label>'
@@ -304,6 +356,20 @@ button.tagb{cursor:pointer;border-style:dashed}
     [].forEach.call(document.querySelectorAll('.tm-live'),function(x){if(running(x.dataset.b))x.textContent=hms(elapsed(x.dataset.b))})},1000);
   window.addEventListener('message',function(ev){if(ev.data&&ev.data.yawmiRefresh)render()});
   render();
+})();
+// صورة التمرين بالحجم الكامل: دوسة على أي صورة عليها data-zoom
+(function(){var box=null,cur=null,last=null,esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+  function draw(){var x=Y.EXDB[cur.id],n=esc(x.n);box.innerHTML='<div class="zm-in" role="dialog" aria-modal="true" aria-label="'+n+'"><div class="zm-top"><b>'+n+'</b><button type="button" class="zm-x" data-zx="1" aria-label="اقفل الصورة">×</button></div>'
+    +'<img src="'+Y.exImg(cur.id,cur.i)+'" alt="'+n+': '+(cur.i?'النهاية':'البداية')+'"><div class="zm-tabs">'+[0,1].map(function(i){return '<button type="button" data-zi="'+i+'" aria-pressed="'+(cur.i===i)+'">'+(i?'2. النهاية':'1. البداية')+'</button>'}).join('')+'</div><p class="zm-h">اسحب يمين أو شمال، أو دوس برّه الصورة عشان تقفل.</p></div>'}
+  function open(id,i){if(!Y.EXDB[id])return;last=document.activeElement;cur={id:id,i:i?1:0};box=document.createElement('div');box.className='zm';document.body.appendChild(box);draw();box.querySelector('.zm-x').focus()}
+  function close(){if(!box)return;box.remove();box=null;if(last&&document.contains(last)&&last.focus)last.focus()}
+  document.addEventListener('click',function(ev){var t=ev.target;
+    if(box){ev.preventDefault();ev.stopPropagation();if(t.closest('[data-zx]')||t===box){close();return}var b=t.closest('[data-zi]');if(b){cur.i=+b.dataset.zi;draw()}return}
+    var z=t.closest('[data-zoom]');if(z){ev.preventDefault();ev.stopPropagation();open(z.dataset.zoom,+(z.dataset.zi||0))}},true);
+  document.addEventListener('keydown',function(ev){if(!box)return;if(ev.key==='Escape'){ev.preventDefault();close()}else if(ev.key==='ArrowLeft'||ev.key==='ArrowRight'){cur.i=1-cur.i;draw()}},true);
+  var sx=null;document.addEventListener('touchstart',function(ev){if(box)sx=ev.touches[0].clientX},{passive:true});
+  document.addEventListener('touchend',function(ev){if(!box||sx===null)return;var dx=ev.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>50){cur.i=1-cur.i;draw()}});
+  window.YZoom={open:open,close:close,isOpen:function(){return !!box}};
 })();
 </script>
 </body>

@@ -12,21 +12,21 @@ class P:
         s.js,n=re.subn(pat,lambda m:b,s.js,flags=flags); assert n==cnt,(s.name,n,pat[:90])
     def cut(s,a,b,new,incl=True):
         i=s.js.index(a); j=s.js.index(b,i)+(len(b) if incl else 0); assert s.js.count(a)==1,(s.name,a[:60]); s.js=s.js[:i]+new+s.js[j:]
-def shell(name,js,title):
+def shell(name,js,title,css=()):
     src=rd('src/mock/%s.html'%name)
     i=src.rindex('<script>'); html=src[:i]
     html,n=re.subn(r'<link href="https://fonts\.googleapis\.com[^>]*>','<link rel="stylesheet" href="fonts.css">',html); assert n==1,name
     html=re.sub(r'<meta name="claude:search"[^>]*>\n?','',html)
     html=re.sub(r'<title>[^<]*</title>','<title>%s</title>'%title,html)
     html=re.sub(r'<div class="pick2?">.*?</div>\s*</div>\n?','',html,flags=re.S)
-    html=html.replace('</head>','<link rel="stylesheet" href="app.css">\n</head>')
+    html=html.replace('</head>',''.join('<link rel="stylesheet" href="%s">\n'%c for c in ('app.css',)+tuple(css))+'</head>')
     assert 'class="pick' not in html.split('</style>')[-1],name
     wr('www/%s.html'%name,html+'<script src="core.js"></script>\n<script>\n'+js+'</script>\n</body>\n</html>\n')
 def mockjs(name):
     src=rd('src/mock/%s.html'%name); i=src.rindex('<script>')+len('<script>\n'); return src[i:src.rindex('</script>')]
 
 # ---------- اليوم
-shell('today',rd('src/today.js'),'اليوم')
+shell('today',rd('src/today.js')+rd('src/zoom.js'),'اليوم')
 
 # ---------- الأكل
 p=P('food',mockjs('food'))
@@ -152,7 +152,13 @@ p.rep("if(sl<st.policy.sleep)warn.push('النوم '+dur(sl)+' ساعة، أقل
 p.rep("sel('أقل مدة نوم','pol-sleep',st.policy.sleep,[[360,'6 ساعات'],[390,'6 ونص'],[420,'7 ساعات']])","sel('أقل مدة نوم','pol-sleep',Y.sleepMin(st),[[420,'7 ساعات'],[450,'7 ونص'],[480,'8 ساعات']])")
 p.rep("+gsel('في الأسبوع','me.rate',[['low','ربع كيلو'],['mid','ربع إلى نص كيلو'],['high','نص كيلو']])+'<p class=\"hint\">لوحة المتابعة بتقارن معدلك بيه وبتحذرك لو أسرع أو أبطأ.</p></section>'}",
       "+(function(){var W=Y.weight(),g=Y.gainBand(W).kg,f=function(v){return (Math.round(v*100)/100).toString()};return '<p>من 0.25% إلى 0.5% من وزنك في الأسبوع. على وزنك الحالي ('+f(W)+' كجم) يعني من '+f(g[0])+' إلى '+f(g[1])+' كجم في الأسبوع.</p>'})()+'<p class=\"hint\">ده المعدل العلمي لزيادة العضل بأقل دهون (Iraki وزملاؤه 2019)، وبيكبر مع وزنك. لوحة المتابعة ومراجعة الأكل بيقارنوا معدلك بيه.</p></section>'}")
-shell('settings',p.js,'الإعدادات')
+# أنظمة التمرين: قسم جديد بيشتغل على نفس st وبيحفظ بـ save()
+p.rep("['lock','القفل والخصوصية','رقم سري','قفل رقم سري خصوصية']","['train','أنظمة التمرين','النظام الحالي، المكتبة، والتمارين','تمرين نظام جيم ارنولد عضلة مجموعات قياس تخفيف'],['lock','القفل والخصوصية','رقم سري','قفل رقم سري خصوصية']")
+p.rep("data:st.abk.on?","train:(Y.trainSys(st.train.active,st)||{n:''}).n,data:st.abk.on?")
+p.rep("function render(){var f={home:home,","function render(){var f={train:pTrain,home:home,")
+p.rep("  function go(p){ui.page=p;","  function go(p){if(p==='train'){tu.sub='home';tu.edit=false;tu.pick=null}ui.page=p;")
+p.rep("  function render(){",rd('src/train.js')+"  function render(){")
+shell('settings',p.js+rd('src/zoom.js'),'الإعدادات',css=('train.css',))
 print('built today, food, settings')
 
 # ---------- الكورسات
@@ -325,5 +331,9 @@ p.js=re.sub(r'\bY\.','YW.',p.js)
 left=[m.group(0) for m in re.finditer(r"[^'<>]{0,60}(نموذج|في التطبيق|للعرض|مثال|pdf|PDF)[^'<>]{0,60}",p.js)]
 print('progress leftovers:'); [print('   ',x) for x in left]
 shell('progress','var YW=window.Y;\n'+p.js,'المتابعة')
-for f in ['core.js','app.css']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
+for f in ['core.js','app.css','train.css']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
+# صور التمارين (Free Exercise DB، ملكية عامة): src/ex → www/ex
+os.makedirs(os.path.join(R,'www','ex'),exist_ok=True)
+for f in sorted(os.listdir(os.path.join(R,'src','ex'))):
+    if f.endswith('.jpg'): shutil.copy(os.path.join(R,'src','ex',f),os.path.join(R,'www','ex',f))
 print('built all')

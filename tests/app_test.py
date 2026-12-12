@@ -103,7 +103,7 @@ async def t_food(b):
 
 async def t_settings(b):
     ctx,pg=await newctx(b); f=await go(pg,'prefs')
-    ok('settings: 12 قسم',await f.locator('.tile2').count()==12)
+    ok('settings: 13 قسم',await f.locator('.tile2').count()==13)
     # الشكل بيتطبق على الإطار وباقي الشاشات
     await f.locator('[data-p=look]').click(); await f.locator('[data-act=look][data-v="2"]').click()
     ok('settings: الشكل اتطبق على شريط التنقل',await pg.get_attribute('#phone','data-look')=='2')
@@ -528,6 +528,130 @@ async def t_prep(b):
     ok('prep: بيانات تالفة بتتصلح',r==[1,{},[]],r)
     await ctx.close()
 
+async def t_train(b):
+    # أنظمة التمرين في الإعدادات + تمرين النهارده في بلوك الجيم + تكبير الصور
+    async def tr(pg): return (await ls(pg,'yawmi-set2'))['train']
+    async def gw(pg): return (await ls(pg,'yawmi-day-2026-12-12') or {}).get('gw')
+    ctx,pg=await newctx(b); f=await go(pg,'prefs')
+    t=one(await f.locator('[data-p=train]').inner_text()); ok('train: القسم في الإعدادات وعليه النظام الحالي','أنظمة التمرين' in t and 'Arnold Split' in t,t)
+    await f.locator('[data-p=train]').click(); v=one(await f.locator('#view').inner_text())
+    ok('train: النظام الحالي Arnold Split','النظام الحالي' in v and 'Arnold Split' in v and 'صدر وضهر ← كتف ودراع ← رجل' in v,v[:300])
+    ok('train: عداد الحجم لكل عضلة',await f.locator('.vol>div').count()==9)
+    ok('train: تمارين القياس بنش وكتف أمامي',await f.locator('.chips .chip').all_inner_texts()==['بنش بريس بالبار','ضغط كتف بالبار واقف'],await f.locator('.chips .chip').all_inner_texts())
+    ok('train: الصور موجودة فعلا',await f.locator('.chips img').first.evaluate("i=>i.complete&&i.naturalWidth>100"))
+    ok('train: 6 أنظمة في المكتبة',await f.locator('#tr-plist .brow').count()==6)
+    await f.locator('#tr-q').fill('رجل'); n=await f.locator('#tr-plist .brow').count(); ok('train: البحث في الأنظمة',0<n<6,n)
+    await f.locator('#tr-q').fill('xyz'); ok('train: بحث من غير نتايج',await f.locator('#tr-plist .empty').count()==1)
+    await f.locator('#tr-q').fill(''); await f.locator('[data-ta=dn][data-v="3"]').click(); ok('train: فلتر 3 أيام',await f.locator('#tr-plist .brow').count()>=1 and all('3 أيام' in x for x in await f.locator('#tr-plist .brow small').all_inner_texts() if 'أيام' in x))
+    await f.locator('[data-ta=dn][data-v="0"]').click()
+    # تكبير صورة من الشريحة: ما بيفتحش صفحة التمرين
+    await f.locator('.chips img').first.click(); ok('train: الصورة بتتكبر',await f.locator('.zm img').count()==1 and await f.locator('#view .pics').count()==0)
+    await f.locator('.zm-tabs [data-zi="1"]').click(); src=await f.locator('.zm img').get_attribute('src'); ok('train: الصورة التانية في التكبير',src=='ex/bench-1.jpg',src)
+    await f.locator('.zm-x').click(); ok('train: قفل التكبير',await f.locator('.zm').count()==0)
+    # صفحة التمرين
+    await f.locator('.chips .chip').first.click(); v=one(await f.locator('#view').inner_text())
+    ok('train: صفحة التمرين بصورتين وطريقة الأداء',await f.locator('.pics img').count()==2 and 'طريقة الأداء' in v and 'صدر' in v,v[:200])
+    await f.locator('.pics img').nth(1).click(); ok('train: تكبير من صفحة التمرين',await f.locator('.zm img').get_attribute('src')=='ex/bench-1.jpg')
+    await f.locator('.zm').press('Escape'); await pg.wait_for_timeout(100); ok('train: Esc بيقفل',await f.locator('.zm').count()==0)
+    await f.locator('#tr-test').uncheck(); ok('train: شيل تمرين قياس',(await tr(pg))['test']==['ohp'],(await tr(pg))['test'])
+    await f.locator('#head [data-ta=back]').click(); ok('train: رجوع لصفحة الأنظمة',await f.locator('#tr-plist').count()==1)
+    await f.locator('[data-ta=lib]').click(); ok('train: مكتبة التمارين 22',await f.locator('#tr-elist .brow').count()==22)
+    await f.locator('[data-ta=mf][data-v=quads]').click(); n=await f.locator('#tr-elist .brow').count(); ok('train: فلتر العضلة',0<n<22,n)
+    await f.locator('[data-ta=mf][data-v=""]').click(); await f.locator('#tr-dq').fill('squat'); ok('train: بحث بالإنجليزي',await f.locator('#tr-elist .brow').count()==1)
+    await f.locator('#tr-elist .brow').first.click(); await f.locator('#tr-test').check(); ok('train: إضافة تمرين قياس',(await tr(pg))['test']==['ohp','squat'])
+    await f.locator('#head [data-ta=back]').click(); await f.locator('#tr-elist .brow').first.click()
+    await f.locator('#head [data-ta=back]').click(); await f.locator('#tr-dq').fill(''); await f.locator('#tr-elist .brow:has-text("ديدلفت")').click()
+    ok('train: أقصى تمرينين قياس',await f.locator('#tr-test').is_disabled())
+    await f.locator('#head [data-ta=back]').click(); await f.locator('#head [data-ta=back]').click()
+    await f.locator('#tr-deload').select_option('8'); ok('train: أسبوع التخفيف',(await tr(pg))['deload']==8)
+    # نظام جاهز: يتعمل حالي، والجاهز ما بيتعدلش
+    await f.locator('#tr-plist .brow:has-text("Push / Pull")').click()
+    ok('train: الجاهز ما بيتعدلش',await f.locator('[data-ta=edit]').count()==0 and await f.locator('[data-ta=copy]').count()==1)
+    await f.locator('[data-ta=use]').click(); T=await tr(pg); ok('train: يتعمل النظام الحالي',T['active']=='ppl' and T['since']=='2026-12-12',T)
+    # نسخة وتعديل
+    await f.locator('[data-ta=copy]').click(); T=await tr(pg); m=T['mine']
+    ok('train: النسخة في أنظمتي',len(m)==1 and m[0]['n'].endswith('(نسختي)') and await f.locator('#tr-sname').count()==1,[x['n'] for x in m])
+    await f.locator('[data-tf=s][data-d="0"][data-e="0"]').fill('5'); await f.locator('[data-tf=s][data-d="0"][data-e="0"]').dispatch_event('change')
+    ok('train: تعديل المجموعات اتحفظ',(await tr(pg))['mine'][0]['days'][0]['ex'][0]['s']==5)
+    await f.locator('[data-tf=r][data-d="0"][data-e="0"]').fill('abc'); await f.locator('[data-tf=r][data-d="0"][data-e="0"]').dispatch_event('change')
+    ok('train: عدات غلط ما بتتحفظش',(await tr(pg))['mine'][0]['days'][0]['ex'][0]['r']!='abc')
+    n0=len((await tr(pg))['mine'][0]['days'][0]['ex']); first=(await tr(pg))['mine'][0]['days'][0]['ex'][1]['id']
+    await f.locator('[data-ta=up][data-d="0"][data-e="1"]').click(); ok('train: ترتيب التمارين',(await tr(pg))['mine'][0]['days'][0]['ex'][0]['id']==first)
+    await f.locator('[data-ta=exdel][data-d="0"][data-e="0"]').click(); ok('train: تأكيد قبل شيل تمرين',await f.locator('#dlg-yes').count()==1)
+    await f.locator('#dlg-no').click(); ok('train: إلغاء الشيل',len((await tr(pg))['mine'][0]['days'][0]['ex'])==n0)
+    await f.locator('[data-ta=exdel][data-d="0"][data-e="0"]').click(); await f.locator('#dlg-yes').click(); ok('train: الشيل',len((await tr(pg))['mine'][0]['days'][0]['ex'])==n0-1)
+    await f.locator('[data-ta=pick][data-d="0"]').click(); await f.locator('#tr-dq').fill('calf'); await f.locator('#tr-elist [data-ta=padd]').click()
+    E=(await tr(pg))['mine'][0]['days'][0]['ex']; ok('train: إضافة تمرين من المكتبة',E[-1]=={'id':'calf','s':3,'r':'8-12','rest':60},E[-1])
+    await f.locator('[data-ta=use]').click(); mid=(await tr(pg))['mine'][0]['id']; ok('train: نسختي بقت الحالية',(await tr(pg))['active']==mid)
+    await f.locator('[data-ta=del]').click(); ok('train: تأكيد قبل مسح النظام','Arnold Split' in await f.locator('#dlg-p').inner_text()); await f.locator('#dlg-yes').click()
+    T=await tr(pg); ok('train: المسح بيرجع لـ Arnold',T['mine']==[] and T['active']=='arnold' and await f.locator('#tr-plist').count()==1,T['active'])
+    # إعدادات تانية بتتحفظ من غير ما تمسح التمرين
+    await f.locator('#head .back').click(); await f.locator('[data-p=look]').click(); await f.locator('[data-act=look][data-v="2"]').click()
+    T=await tr(pg); ok('train: حفظ الشكل ما بيمسحش التمرين',T['test']==['ohp','squat'] and T['deload']==8,T)
+    await ctx.close()
+
+    # اليوم: تمرين النهارده جوه بلوك الجيم (السبت 6:30 م)
+    ctx,pg=await newctx(b); f=pg.frame_locator('#frame')
+    t=one(await f.locator('.gp').inner_text())
+    ok('train: تمرين النهارده في بلوك الجيم','تمرين النهارده: صدر وضهر' in t and 'يوم 1 من 6 في الدورة' in t and '0 من 6' in t,t[:200])
+    ok('train: صورة لكل تمرين',await f.locator('.gx .th').count()==6 and await f.locator('.gx .th').first.evaluate("i=>i.complete&&i.naturalWidth>100"))
+    await f.locator('.gx .th').first.click(); ok('train: تكبير الصورة في اليوم',await f.locator('.zm img').get_attribute('src')=='ex/bench-0.jpg')
+    await f.locator('.zm').click(position={'x':5,'y':5}); ok('train: دوسة برّه بتقفل',await f.locator('.zm').count()==0)
+    await f.locator('[data-ghow=bench]').click(); ok('train: إزاي أعمله بصورتين',await f.locator('.how2 img').count()==2)
+    await f.locator('.how2 img').nth(1).click(); ok('train: تكبير صورة الشرح',await f.locator('.zm img').get_attribute('src')=='ex/bench-1.jpg'); await f.locator('.zm-x').click()
+    await f.locator('[data-gset="bench:0"]').click(); g=await gw(pg)
+    ok('train: المجموعة اتسجلت',g and g['sys']=='arnold' and g['pos']==0 and g['sets']['bench'][0]==True,g)
+    ok('train: مؤقت الراحة 2:00','راحة 2:00' in await f.locator('#restbar').inner_text(),await f.locator('#restbar').inner_text())
+    await pg.clock.fast_forward(60000); await pg.wait_for_timeout(300); ok('train: الراحة بتعد','راحة 1:00' in await f.locator('#restbar').inner_text(),await f.locator('#restbar').inner_text())
+    await f.locator('[data-rest=add]').click(); ok('train: +30 ث','راحة 1:30' in await f.locator('#restbar').inner_text(),await f.locator('#restbar').inner_text())
+    await pg.clock.fast_forward(91000); await pg.wait_for_timeout(300); ok('train: الراحة خلصت','الراحة خلصت' in await f.locator('#restbar').inner_text())
+    await f.locator('[data-rest=stop]').click(); ok('train: قفل شريط الراحة',await f.locator('#restbar').count()==0)
+    # قياس الأسبوع
+    await f.locator('#tw-bench').fill('80'); await f.locator('#tr-bench').fill('40'); await f.locator('[data-gtest=bench] button').click()
+    ok('train: قياس غلط ما بيتسجلش',not (await gw(pg))['test'] and 'اكتب الوزن' in await f.locator('[data-gtest=bench]').inner_text())
+    await f.locator('#tr-bench').fill('12'); await f.locator('[data-gtest=bench] button').click(); g=await gw(pg); t=one(await f.locator('.tst').first.inner_text())
+    ok('train: القياس اتسجل',g['test']['bench']=={'w':80,'r':12},g['test'])
+    ok('train: 1RM واقتراح الأسبوع الجاي','أقصى وزن متوقع لعدة واحدة: 112 كجم' in t and 'أول قياس' in t and 'جرّب 82.5 كجم (كمّلت 12 عدة)' in t,t)
+    await f.locator('[data-gtedit=bench]').click(); ok('train: تعديل القياس',await f.locator('#tw-bench').input_value()=='80' and 'bench' not in (await gw(pg))['test'])
+    await f.locator('#tr-bench').fill('8'); await f.locator('[data-gtest=bench] button').click(); t=one(await f.locator('.tst').first.inner_text())
+    ok('train: نفس الوزن لحد آخر العدات','نفس الوزن وحاول توصل 12 عدة' in t,t)
+    # خلّص التمرين كله → علامة الجيم لوحدها
+    while await f.locator('.gx [data-gset][aria-pressed=false]').count():
+        await f.locator('.gx [data-gset][aria-pressed=false]').first.click()
+    await f.locator('[data-rest=stop]').click()
+    ok('train: خلّصت التمرين','خلّصت تمرين النهارده' in await f.locator('.gp').inner_text() and '6 من 6' in await f.locator('.gp-h').inner_text())
+    s=one(await f.locator('#sum').inner_text()); ok('train: علامة الجيم اتعلمت لوحدها','الجيم 1 من 1' in s or '25 من 100' in s,s)
+    ok('train: صندوق تمرين اليوم متعلم',await f.locator('.items li:has-text("تمرين اليوم") input').is_checked())
+    await f.locator('[data-gset="bench:0"]').click(); ok('train: فك مجموعة بيفك العلامة',not await f.locator('.items li:has-text("تمرين اليوم") input').is_checked())
+    await f.locator('[data-rest=stop]').click() if await f.locator('[data-rest=stop]').count() else None
+    await ctx.close()
+
+    # الدورة بتكمل من آخر يوم اتعمل، والقياس مرة في الأسبوع، وأسبوع التخفيف
+    D=lambda **g:json.dumps({'on':[],'ate':{},'sup':{},'gw':g})
+    ctx,pg=await newctx(b,seed={'yawmi-day-2026-12-10':D(sys='arnold',pos=0,sets={'bench':[True]},test={})}); f=pg.frame_locator('#frame')
+    t=one(await f.locator('.gp').inner_text()); ok('train: اليوم اللي بعده في الدورة','تمرين النهارده: كتف ودراع' in t and 'يوم 2 من 6' in t,t[:120])
+    ok('train: تمرين قياس الكتف','قياس الأسبوع' in t and await f.locator('[data-gtest=ohp]').count()==1)
+    await ctx.close()
+    ctx,pg=await newctx(b,seed={'yawmi-day-2026-12-03':D(sys='arnold',pos=5,sets={'row':[True]},test={'bench':{'w':77.5,'r':10}})}); f=pg.frame_locator('#frame')
+    t=one(await f.locator('.gp').inner_text()); ok('train: الدورة بتلف لأولها وآخر قياس ظاهر','يوم 1 من 6' in t and 'آخر قياس 03/12/2026: 77.5 كجم × 10' in t,t[:300])
+    await f.locator('#tw-bench').fill('80'); await f.locator('#tr-bench').fill('8'); await f.locator('[data-gtest=bench] button').click(); t=one(await f.locator('.tst').first.inner_text())
+    ok('train: مقارنة بالقياس اللي قبله','القياس اللي قبله 103.3 (-2)' in t,t)
+    await ctx.close()
+    ctx,pg=await newctx(b,seed={'yawmi-day-2026-12-08':D(sys='arnold',pos=2,sets={'squat':[True]},test={'bench':{'w':80,'r':8}})}); f=pg.frame_locator('#frame')
+    t=one(await f.locator('.gp').inner_text()); ok('train: القياس مرة في الأسبوع بس','اتسجل يوم 08/12/2026: 80 كجم × 8' in t and 'من يوم 15/12/2026' in t and await f.locator('[data-gtest=bench]').count()==0,t[:300])
+    await ctx.close()
+    async def rawtrain(pg,T,extra=None):
+        await pg.evaluate("([T,x])=>{var s=Y.settings();s.train=T;localStorage.setItem('yawmi-set2',JSON.stringify(s));for(const k in (x||{}))localStorage.setItem(k,x[k])}",[T,extra]); await pg.reload(); await pg.wait_for_timeout(500)
+    ctx,pg=await newctx(b); await rawtrain(pg,{'active':'arnold','mine':[],'test':['bench','ohp'],'deload':6,'since':'2026-11-07'}); f=pg.frame_locator('#frame')
+    ok('train: أسبوع التخفيف','أسبوع تخفيف' in await f.locator('.gp').inner_text())
+    await ctx.close()
+    # بيانات تالفة
+    ctx,pg=await newctx(b); await rawtrain(pg,{'active':'zzz','mine':[None,{'id':'m','n':'x','days':[{'n':'a','ex':[{'id':'nope'},{'id':'squat','s':99,'r':'??','rest':1}]}],'week':[0,7,'a']}],'test':['bench','x','ohp','squat'],'deload':5},{'yawmi-day-2026-12-12':json.dumps({'on':[],'gw':'junk'})})
+    r=await pg.evaluate("()=>{var T=Y.settings().train;return [T.active,T.mine.length,T.mine[0].days[0].ex,T.mine[0].week,T.test,T.deload,Y.day('2026-12-12').gw===undefined]}")
+    ok('train: بيانات تالفة بتتصلح',r==['arnold',1,[{'id':'squat','s':10,'r':'8-12','rest':15}],[0],['bench','ohp'],6,True],r)
+    ok('train: اليوم شغال مع البيانات التالفة','تمرين النهارده' in await pg.frame_locator('#frame').locator('.gp').inner_text())
+    await ctx.close()
+
 async def t_plan(b):
     ctx,pg=await newctx(b)
     P=await pg.evaluate("()=>YawmiNative.plan(Y)")
@@ -599,7 +723,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])
