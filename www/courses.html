@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>كورسات يومي</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+/* layout: شاشة تليفون واحدة بعرض 412: رأس، حصة النهارده، شريط الأسبوع، كارت لكل كورس، دفتر الكلمات، وشريط تنقل تحت. ثلاثة أشكال ثابتة */
+:root{color-scheme:light}
+body{margin:0;background:#e9ecea;color:#1c2422;font:400 16px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif}
+*{box-sizing:border-box}
+button,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.phone[data-look="1"]{color-scheme:light;--bg:#f2f5f1;--surface:#fff;--ink:#14231f;--muted:#5c6b66;--line:#dde4df;--accent:#0f7a5c;--on:#fff;--soft:#dcefe7;--now:#c77d0a;--r:14px;--r-s:8px;--shadow:none;--head-bg:transparent;--head-ink:#14231f;--head-muted:#5c6b66;--display:"Readex Pro",Tahoma,sans-serif;--body:"IBM Plex Sans Arabic",Tahoma,sans-serif;--w:500}
+.phone[data-look="2"]{color-scheme:dark;--bg:#0d1424;--surface:#161f33;--ink:#eef2fa;--muted:#93a0b8;--line:#263250;--accent:#ff8a3d;--on:#1a0f05;--soft:#33261d;--now:#5cc8ff;--r:6px;--r-s:4px;--shadow:none;--head-bg:transparent;--head-ink:#eef2fa;--head-muted:#93a0b8;--display:"Cairo",Tahoma,sans-serif;--body:"Cairo",Tahoma,sans-serif;--w:800}
+.phone[data-look="3"]{color-scheme:light;--bg:#f3f2fb;--surface:#fff;--ink:#1d1b3a;--muted:#676489;--line:#e3e1f3;--accent:#4338ca;--on:#fff;--soft:#e6e3fb;--now:#e8456b;--r:22px;--r-s:999px;--shadow:0 6px 18px rgba(67,56,202,.10);--head-bg:#4338ca;--head-ink:#fff;--head-muted:#cfcbf7;--display:"Tajawal",Tahoma,sans-serif;--body:"Tajawal",Tahoma,sans-serif;--w:800}
+.phone :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>html,body{height:100%}.phone{max-width:none!important;margin:0!important;border:0!important;border-radius:0!important;min-height:100%}</style>
+</head>
+<body>
+
+<style>
+.pick{max-width:412px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+.pick div{display:flex;gap:6px}
+.pick button{border:2px solid transparent;background:#fff;color:#1c2422;border-radius:10px;padding:6px 12px;cursor:pointer;font-weight:600;min-height:40px}
+.pick button[aria-pressed="true"]{border-color:#1c2422}
+</style>
+
+<style>
+.phone{max-width:412px;margin:0 auto 24px;background:var(--bg);color:var(--ink);font-family:var(--body);border-radius:28px;overflow:hidden;border:1px solid rgba(0,0,0,.15);display:flex;flex-direction:column}
+@media (max-width:440px){.phone{border-radius:0;border-inline:0;margin:0}}
+.head{background:var(--head-bg);color:var(--head-ink);padding:20px 16px 18px;display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+.phone[data-look="3"] .head{border-radius:0 0 26px 26px;padding-bottom:26px}
+.head p{margin:0;font-size:13px;color:var(--head-muted)}
+.head h1{margin:0;font:var(--w) 28px/1.2 var(--display)}
+.course{font-size:13px;border:1px solid currentColor;border-radius:var(--r-s);padding:3px 10px;opacity:.9;white-space:nowrap}
+.body{padding:0 16px 20px;display:flex;flex-direction:column;gap:12px}
+.phone[data-look="3"] .body{margin-top:-14px}
+</style>
+<main class="phone" id="phone" data-look="1">
+  <header class="head">
+    <div><p id="date">اليوم</p><h1>الكورسات</h1></div>
+    <span class="course" id="pill">حصة النهارده</span>
+  </header>
+  <div class="body">
+
+<style>
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.card h2{margin:0;font:var(--w) 16px var(--display)}
+.card .hint{margin:-4px 0 0;font-size:13px;color:var(--muted)}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:var(--r-s);padding:0 14px;min-height:44px;cursor:pointer;font-size:14px;font-weight:700}
+.phone[data-look="1"] .btn{border-radius:10px}
+.btn.primary,.btn[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.btn.big{min-height:50px;font-size:16px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.steps label{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}
+.steps input{appearance:none;flex:none;width:24px;height:24px;margin:0;border:2px solid var(--muted);border-radius:6px;display:grid;place-items:center;cursor:pointer}
+.phone[data-look="3"] .steps input{border-radius:50%}
+.steps input:checked{background:var(--accent);border-color:var(--accent)}
+.steps input:checked::after{content:"";width:10px;height:5px;border:solid var(--on);border-width:0 0 2px 2px;transform:rotate(-45deg) translateY(-1px)}
+.steps input:checked+span{color:var(--muted);text-decoration:line-through}
+.today.done{border-color:var(--accent)}
+</style>
+    <section class="card today" id="today" aria-labelledby="h-today">
+      <h2 id="h-today">حصة النهارده</h2>
+      <p class="hint" id="today-sub">9:15 م · ساعة واحدة</p>
+      <ul class="steps" id="steps"></ul>
+      <button type="button" class="btn big" id="finish" aria-pressed="false">خلصت حصة النهارده</button>
+    </section>
+
+<style>
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.wd{border:1px solid var(--line);border-radius:var(--r-s);padding:6px 0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--muted);min-width:0}
+.phone[data-look="3"] .wd{border-radius:14px}
+.wd b{font:var(--w) 13px var(--display);color:var(--ink)}
+.wd.ok{background:var(--soft);border-color:var(--accent)}
+.wd.ok i{color:var(--accent);font-weight:700}
+.wd.is{border-color:var(--now);border-width:2px}
+.wd i{font-style:normal;min-height:18px}
+</style>
+    <section class="card" aria-labelledby="h-week">
+      <h2 id="h-week">الأسبوع ده</h2>
+      <div class="week" id="week"></div>
+      <p class="hint" id="week-n">0 حصص من 6</p>
+    </section>
+
+<style>
+.c-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.c-top b{font:var(--w) 22px var(--display);color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:8px;background:var(--soft);border-radius:var(--r-s);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.c-acts{display:grid;grid-template-columns:1fr auto;gap:8px}
+.tot{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;color:var(--muted);border-top:1px solid var(--line);padding-top:10px}
+.tot input{width:84px;min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:0 10px;font-size:16px;text-align:center}
+</style>
+    <div id="courses" style="display:flex;flex-direction:column;gap:12px"></div>
+
+<style>
+.add{display:grid;grid-template-columns:1fr auto;gap:8px}
+.add input{min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:0 12px;font-size:16px;min-width:0}
+.words{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.words li{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;border-top:1px solid var(--line)}
+.words li:first-child{border-top:0}
+.words span{direction:ltr;unicode-bidi:plaintext;overflow-wrap:anywhere}
+.words button{border:0;background:none;color:var(--muted);font-size:20px;min-width:44px;min-height:44px;cursor:pointer}
+.empty{margin:0;font-size:14px;color:var(--muted)}
+</style>
+    <section class="card" aria-labelledby="h-words">
+      <div class="c-top"><h2 id="h-words">كلمات الأسبوع</h2><b id="words-n">0</b></div>
+      <p class="hint">اكتب الكلمة ومعناها. تتراجع يوم الجمعة.</p>
+      <form class="add" id="word-form">
+        <input type="text" id="word-in" maxlength="60" placeholder="invoice = فاتورة" aria-label="كلمة جديدة ومعناها">
+        <button type="submit" class="btn primary">إضافة</button>
+      </form>
+      <ul class="words" id="words"></ul>
+      <p class="empty" id="words-empty">لسه مفيش كلمات الأسبوع ده.</p>
+      <button type="button" class="btn" id="words-clear">راجعتهم، امسح القائمة</button>
+    </section>
+  </div>
+
+<style>
+.nav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);padding:6px 4px 10px}
+.nav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;font-size:11px;color:var(--muted);text-decoration:none;border-radius:var(--r-s);min-height:48px}
+.nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav a.on{color:var(--accent);font-weight:700}
+.phone[data-look="3"] .nav a.on{background:var(--soft)}
+.phone[data-look="2"] .nav a.on{box-shadow:inset 0 -3px 0 var(--accent)}
+</style>
+</main>
+<script>
+(function(){
+  var C={acc:{n:'المحاسبة',days:[6,1,3],dn:'سبت، اتنين، أربع',steps:['شوفت فيديو الدرس','حليت تمرين بإيدي','كتبت ملخص الدرس في 5 سطور']},
+         eng:{n:'الإنجليزي',days:[0,2,4],dn:'حد، تلات، خميس',steps:['شوفت فيديو الدرس','كررت الجمل بصوتي','كتبت 10 كلمات جديدة']}};
+  var $=function(id){return document.getElementById(id)},now=new Date();
+  var pad=function(n){return String(n).padStart(2,'0')};
+  function key(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+  var TODAY=key(now),dow=now.getDay(),cur=dow===5?null:(C.acc.days.indexOf(dow)>-1?'acc':'eng');
+  var st={acc:{done:0,total:30},eng:{done:0,total:30},log:{},words:[],checks:{}};
+  try{var sv=JSON.parse(localStorage.getItem('yawmi-courses'));if(sv&&sv.acc&&sv.eng){st=sv;st.log=st.log||{};st.words=st.words||[];st.checks=st.checks||{}}}catch(e){}
+  if(st.checks.date!==TODAY)st.checks={date:TODAY,on:[]};
+  function save(){try{localStorage.setItem('yawmi-courses',JSON.stringify(st))}catch(e){}}
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  try{$('date').textContent=new Intl.DateTimeFormat('ar-EG-u-nu-latn',{weekday:'long',day:'numeric',month:'long'}).format(now)}catch(e){}
+
+  function render(){
+    // حصة النهارده
+    var fin=$('finish'),done=!!st.log[TODAY];
+    if(cur){
+      $('pill').textContent='النهارده: '+C[cur].n;
+      $('h-today').textContent='حصة النهارده: '+C[cur].n;
+      $('steps').innerHTML=C[cur].steps.map(function(s,i){return '<li><label><input type="checkbox" id="st-'+i+'" data-step="'+i+'"'+(st.checks.on.indexOf(i)>-1?' checked':'')+'><span>'+s+'</span></label></li>'}).join('');
+      fin.hidden=false;fin.setAttribute('aria-pressed',done);fin.textContent=done?'✓ خلصت حصة النهارده':'خلصت حصة النهارده';
+    }else{
+      $('pill').textContent='الجمعة: راحة';$('h-today').textContent='الجمعة: مراجعة بس';
+      $('today-sub').textContent='راجع كلمات الأسبوع تحت، وعدّ الدروس اللي خلصت.';$('steps').innerHTML='';fin.hidden=true;
+    }
+    $('today').classList.toggle('done',done);
+    // الأسبوع من السبت
+    var sat=new Date(now);sat.setDate(now.getDate()-((dow+1)%7));
+    var names=['سبت','حد','اتنين','تلات','أربع','خميس','جمعة'],cnt=0,h='';
+    for(var i=0;i<7;i++){var d=new Date(sat);d.setDate(sat.getDate()+i);var k=key(d),g=d.getDay(),ok=!!st.log[k];if(ok)cnt++;
+      h+='<div class="wd'+(ok?' ok':'')+(k===TODAY?' is':'')+'"><b>'+names[i]+'</b><span>'+(g===5?'راحة':(C.acc.days.indexOf(g)>-1?'محاسبة':'إنجليزي'))+'</span><i>'+(ok?'✓':'')+'</i></div>'}
+    $('week').innerHTML=h;$('week-n').textContent=cnt+' حصص من 6';
+    // الكورسات
+    $('courses').innerHTML=['acc','eng'].map(function(id){var c=st[id],t=Math.max(c.total,1),p=Math.min(100,Math.round(100*c.done/t));
+      return '<section class="card" aria-label="كورس '+C[id].n+'"><div class="c-top"><h2>كورس '+C[id].n+'</h2><b>'+c.done+' / '+c.total+'</b></div>'
+        +'<p class="hint">'+C[id].dn+' · باقي '+Math.max(c.total-c.done,0)+' درس · '+p+'%</p><div class="bar"><i style="width:'+p+'%"></i></div>'
+        +'<div class="c-acts"><button type="button" class="btn primary" data-inc="'+id+'">+ درس خلص</button><button type="button" class="btn" data-dec="'+id+'"'+(c.done?'':' disabled')+'>تراجع</button></div>'
+        +'<div class="tot"><label for="tot-'+id+'">عدد دروس الكورس كله</label><input type="number" inputmode="numeric" min="1" max="999" id="tot-'+id+'" data-tot="'+id+'" value="'+c.total+'"></div></section>'}).join('');
+    // الكلمات
+    $('words-n').textContent=st.words.length;$('words-empty').hidden=st.words.length>0;$('words-clear').hidden=!st.words.length;
+    $('words').innerHTML=st.words.map(function(w,i){return '<li><span>'+esc(w)+'</span><button type="button" data-delw="'+i+'" aria-label="احذف الكلمة">×</button></li>'}).join('');
+  }
+  $('steps').addEventListener('change',function(ev){var i=+ev.target.dataset.step,a=st.checks.on,p=a.indexOf(i);if(ev.target.checked&&p<0)a.push(i);if(!ev.target.checked&&p>-1)a.splice(p,1);save()});
+  $('finish').addEventListener('click',function(){
+    if(!cur)return;
+    if(st.log[TODAY]){var o=st.log[TODAY];st[o].done=Math.max(0,st[o].done-1);delete st.log[TODAY]}
+    else{st.log[TODAY]=cur;st[cur].done++;st.checks.on=C[cur].steps.map(function(_,i){return i})}
+    try{var TK='yawmi-'+TODAY,ta=JSON.parse(localStorage.getItem(TK));if(!Array.isArray(ta))ta=[];var tp=ta.indexOf('w-course');
+      if(st.log[TODAY]&&tp<0)ta.push('w-course');if(!st.log[TODAY]&&tp>-1)ta.splice(tp,1);localStorage.setItem(TK,JSON.stringify(ta))}catch(e){}
+    save();render();
+  });
+  $('courses').addEventListener('click',function(ev){var t=ev.target.closest('button');if(!t)return;
+    if(t.dataset.inc)st[t.dataset.inc].done++;else if(t.dataset.dec)st[t.dataset.dec].done=Math.max(0,st[t.dataset.dec].done-1);else return;
+    save();render()});
+  $('courses').addEventListener('change',function(ev){var id=ev.target.dataset.tot;if(!id)return;var v=Math.round(+ev.target.value);
+    if(!(v>=1))v=1;if(v>999)v=999;st[id].total=v;save();render()});
+  $('word-form').addEventListener('submit',function(ev){ev.preventDefault();var v=$('word-in').value.trim();if(!v)return;st.words.push(v);$('word-in').value='';save();render();$('word-in').focus()});
+  $('words').addEventListener('click',function(ev){var t=ev.target.closest('button');if(!t)return;st.words.splice(+t.dataset.delw,1);save();render()});
+  $('words-clear').addEventListener('click',function(){st.words=[];save();render()});
+
+  var phone=$('phone'),lb=[].slice.call(document.querySelectorAll('[data-set]'));
+  function setLook(n){phone.dataset.look=n;lb.forEach(function(b){b.setAttribute('aria-pressed',b.dataset.set===n)});try{localStorage.setItem('yawmi-look',n)}catch(e){}}
+  lb.forEach(function(b){b.addEventListener('click',function(){setLook(b.dataset.set)})});
+  var lk=null;try{lk=localStorage.getItem('yawmi-look')}catch(e){}
+  if(lk==='2'||lk==='3')setLook(lk);
+  [].forEach.call(document.querySelectorAll('.nav a'),function(a){a.addEventListener('click',function(e){e.preventDefault()})});
+  render();
+})();
+</script>
+</body>
+</html>

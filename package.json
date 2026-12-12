@@ -1,0 +1,22 @@
+{
+  "name": "yawmi",
+  "version": "1.0.0",
+  "description": "يومي: منظم يومي شخصي (شغل، جيم، أكل، كورسات) كتطبيق أندرويد",
+  "scripts": {
+    "build": "esbuild src/native.js --bundle --format=iife --target=es2019 --minify --outfile=www/native.js",
+    "sync": "npm run build && cap sync android"
+  },
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/local-notifications": "^9.0.0",
+    "esbuild": "^0.28.2"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  }
+}

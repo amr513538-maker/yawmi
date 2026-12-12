@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>متابعة يومي</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+/* layout: شاشة تليفون واحدة بعرض 412: رأس، تقدم الخطة، الوزن برسمه، الالتزام الأسبوعي، المقاسات الشهرية، وشريط تنقل تحت. ثلاثة أشكال ثابتة */
+:root{color-scheme:light}
+body{margin:0;background:#e9ecea;color:#1c2422;font:400 16px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif}
+*{box-sizing:border-box}
+button,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.phone[data-look="1"]{color-scheme:light;--bg:#f2f5f1;--surface:#fff;--ink:#14231f;--muted:#5c6b66;--line:#dde4df;--accent:#0f7a5c;--on:#fff;--soft:#dcefe7;--now:#c77d0a;--r:14px;--r-s:8px;--shadow:none;--head-bg:transparent;--head-ink:#14231f;--head-muted:#5c6b66;--display:"Readex Pro",Tahoma,sans-serif;--body:"IBM Plex Sans Arabic",Tahoma,sans-serif;--w:500}
+.phone[data-look="2"]{color-scheme:dark;--bg:#0d1424;--surface:#161f33;--ink:#eef2fa;--muted:#93a0b8;--line:#263250;--accent:#ff8a3d;--on:#1a0f05;--soft:#33261d;--now:#5cc8ff;--r:6px;--r-s:4px;--shadow:none;--head-bg:transparent;--head-ink:#eef2fa;--head-muted:#93a0b8;--display:"Cairo",Tahoma,sans-serif;--body:"Cairo",Tahoma,sans-serif;--w:800}
+.phone[data-look="3"]{color-scheme:light;--bg:#f3f2fb;--surface:#fff;--ink:#1d1b3a;--muted:#676489;--line:#e3e1f3;--accent:#4338ca;--on:#fff;--soft:#e6e3fb;--now:#e8456b;--r:22px;--r-s:999px;--shadow:0 6px 18px rgba(67,56,202,.10);--head-bg:#4338ca;--head-ink:#fff;--head-muted:#cfcbf7;--display:"Tajawal",Tahoma,sans-serif;--body:"Tajawal",Tahoma,sans-serif;--w:800}
+.phone :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>html,body{height:100%}.phone{max-width:none!important;margin:0!important;border:0!important;border-radius:0!important;min-height:100%}</style>
+</head>
+<body>
+
+<style>
+.pick{max-width:412px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+.pick div{display:flex;gap:6px}
+.pick button{border:2px solid transparent;background:#fff;color:#1c2422;border-radius:10px;padding:6px 12px;cursor:pointer;font-weight:600;min-height:40px}
+.pick button[aria-pressed="true"]{border-color:#1c2422}
+</style>
+
+<style>
+.phone{max-width:412px;margin:0 auto 24px;background:var(--bg);color:var(--ink);font-family:var(--body);border-radius:28px;overflow:hidden;border:1px solid rgba(0,0,0,.15);display:flex;flex-direction:column}
+@media (max-width:440px){.phone{border-radius:0;border-inline:0;margin:0}}
+.head{background:var(--head-bg);color:var(--head-ink);padding:20px 16px 18px;display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+.phone[data-look="3"] .head{border-radius:0 0 26px 26px;padding-bottom:26px}
+.head p{margin:0;font-size:13px;color:var(--head-muted)}
+.head h1{margin:0;font:var(--w) 28px/1.2 var(--display)}
+.course{font-size:13px;border:1px solid currentColor;border-radius:var(--r-s);padding:3px 10px;opacity:.9;white-space:nowrap}
+.body{padding:0 16px 20px;display:flex;flex-direction:column;gap:12px}
+.phone[data-look="3"] .body{margin-top:-14px}
+</style>
+<main class="phone" id="phone" data-look="1">
+  <header class="head">
+    <div><p id="date">اليوم</p><h1>المتابعة</h1></div>
+    <span class="course" id="pill">خطة 6 شهور</span>
+  </header>
+  <div class="body">
+
+<style>
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.card h2{margin:0;font:var(--w) 16px var(--display)}
+.card .hint{margin:-4px 0 0;font-size:13px;color:var(--muted)}
+.c-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.c-top b{font:var(--w) 22px var(--display);color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{height:8px;background:var(--soft);border-radius:var(--r-s);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent)}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:var(--r-s);padding:0 14px;min-height:44px;cursor:pointer;font-size:14px;font-weight:700}
+.phone[data-look="1"] .btn{border-radius:10px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.field{min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:0 10px;font-size:16px;min-width:0;width:100%;text-align:center}
+.tag{align-self:flex-start;font-size:12px;color:var(--muted);border:1px dashed var(--line);border-radius:var(--r-s);padding:1px 9px}
+.err{margin:0;font-size:13px;color:var(--now);font-weight:700}
+</style>
+    <section class="card" aria-labelledby="h-plan">
+      <div class="c-top"><h2 id="h-plan">خطة الجيم 6 شهور</h2><b id="plan-n">أسبوع 1 من 26</b></div>
+      <div class="bar"><i id="plan-bar"></i></div>
+      <div class="ends"><span>21 نوفمبر 2026</span><span id="plan-left">باقي</span><span>21 مايو 2027</span></div>
+    </section>
+
+<style>
+.big{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.big b{font:var(--w) 40px/1 var(--display);font-variant-numeric:tabular-nums}
+.big span{color:var(--muted);font-size:14px}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat div{background:var(--bg);border:1px solid var(--line);border-radius:var(--r-s);padding:8px 12px;display:flex;flex-direction:column}
+.phone[data-look="3"] .stat div{border-radius:16px}
+.stat small{font-size:12px;color:var(--muted)}
+.stat b{font:var(--w) 17px var(--display);font-variant-numeric:tabular-nums}
+.rate{font-size:14px;border-radius:var(--r-s);padding:8px 12px;background:var(--soft);border:1px solid var(--accent)}
+.phone[data-look="3"] .rate{border-radius:14px}
+.rate.off{background:none;border-color:var(--now)}
+.chart{width:100%;height:auto;display:block;color:var(--accent)}
+.chart text{font:12px var(--body);fill:var(--muted)}
+.chart .v{fill:var(--ink);font-weight:700}
+.add{display:grid;grid-template-columns:1fr auto;gap:8px}
+.log{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.log li{display:grid;grid-template-columns:1fr auto auto;gap:10px;align-items:center;min-height:44px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.log span{color:var(--muted);font-size:14px}
+.log button{border:0;background:none;color:var(--muted);font-size:20px;min-width:44px;min-height:44px;cursor:pointer}
+</style>
+    <section class="card" aria-labelledby="h-w">
+      <h2 id="h-w">الوزن</h2>
+      <div class="big"><b id="w-now">72</b><span>كجم · الطول 180 سم</span></div>
+      <div class="stat">
+        <div><small>من أول الخطة</small><b id="w-diff">+4 كجم</b></div>
+        <div><small>معدل آخر فترة</small><b id="w-rate">في الأسبوع</b></div>
+      </div>
+      <div class="rate" id="w-msg" role="status">المطلوب: ربع إلى نص كيلو في الأسبوع</div>
+      <svg class="chart" id="chart" viewBox="0 0 320 150" role="img" aria-label="رسم الوزن على مدار الخطة"></svg>
+      <form class="add" id="w-form">
+        <input class="field" type="number" inputmode="decimal" step="0.1" min="40" max="150" id="w-in" placeholder="وزن النهارده بالكيلو" aria-label="وزن النهارده بالكيلو">
+        <button type="submit" class="btn primary">سجّل</button>
+      </form>
+      <p class="err" id="w-err" hidden>اكتب وزن بين 40 و150 كيلو</p>
+      <p class="hint">يتسجل يوم الجمعة الصبح قبل الفطار.</p>
+      <ul class="log" id="w-log"></ul>
+    </section>
+
+<style>
+.hab{display:flex;flex-direction:column;gap:8px}
+.hab div{display:grid;grid-template-columns:92px 1fr 40px;gap:10px;align-items:center;font-size:14px}
+.hab .bar{height:10px}
+.hab b{font-variant-numeric:tabular-nums;text-align:end;font-size:13px}
+</style>
+    <section class="card" aria-labelledby="h-hab">
+      <div class="c-top"><h2 id="h-hab">التزام الأسبوع</h2><b id="hab-p">0%</b></div>
+      <div class="hab" id="hab"></div>
+      <p class="hint" id="hab-hint">محسوب من علامات شاشة اليوم، من السبت.</p>
+    </section>
+
+<style>
+.rev{display:flex;flex-direction:column}
+.rev div{display:grid;grid-template-columns:1fr 58px 58px 24px;gap:8px;align-items:center;min-height:40px;border-top:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
+.rev b{text-align:center;font-weight:600}
+.rev .hd{border-top:0;min-height:28px;font-size:12px;color:var(--muted)}
+.rev .hd b{font-weight:400}
+.rev .tot{font-weight:700}
+.rev .tot b{font:var(--w) 16px var(--display);color:var(--accent)}
+.rev i{font-style:normal;text-align:center;font-size:13px}
+.rev .up{color:var(--accent)}
+.rev .dn{color:var(--now)}
+.rev .eq{color:var(--muted)}
+</style>
+    <section class="card" aria-labelledby="h-rev">
+      <div class="c-top"><h2 id="h-rev">تقييم الأسبوع</h2><b id="rev-d"></b></div>
+      <div class="rate" id="rev-msg" role="status">مقارنة الأسبوع ده باللي فات</div>
+      <div class="rev" id="rev"></div>
+      <p class="hint" id="rev-hint">المقارنة بالنسبة لعدد الأيام.</p>
+    </section>
+
+<style>
+.m3{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.m3 label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.mrow{display:grid;grid-template-columns:1fr repeat(2,auto);gap:12px;align-items:center;min-height:44px;border-top:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
+.mrow span:first-child{color:var(--muted)}
+.mrow em{font-style:normal;color:var(--accent);font-size:12px;font-weight:700}
+.empty{margin:0;font-size:14px;color:var(--muted)}
+</style>
+    <section class="card" aria-labelledby="h-m">
+      <h2 id="h-m">مقاسات الشهر</h2>
+      <p class="hint">أول كل شهر، بالسنتيمتر.</p>
+      <form id="m-form" style="display:flex;flex-direction:column;gap:10px">
+        <div class="m3">
+          <label for="m-arm">الدراع<input class="field" type="number" inputmode="decimal" step="0.5" min="10" max="80" id="m-arm"></label>
+          <label for="m-chest">الصدر<input class="field" type="number" inputmode="decimal" step="0.5" min="50" max="200" id="m-chest"></label>
+        </div>
+        <button type="submit" class="btn primary">سجّل مقاسات النهارده</button>
+        <p class="err" id="m-err" hidden>اكتب المقاسين</p>
+      </form>
+      <div id="m-log"></div>
+      <p class="empty" id="m-empty">لسه مفيش مقاسات مسجلة.</p>
+    </section>
+  </div>
+
+<style>
+.nav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);padding:6px 4px 10px}
+.nav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;font-size:11px;color:var(--muted);text-decoration:none;border-radius:var(--r-s);min-height:48px}
+.nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav a.on{color:var(--accent);font-weight:700}
+.phone[data-look="3"] .nav a.on{background:var(--soft)}
+.phone[data-look="2"] .nav a.on{box-shadow:inset 0 -3px 0 var(--accent)}
+</style>
+</main>
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)},now=new Date();
+  var pad=function(n){return String(n).padStart(2,'0')};
+  function key(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+  function toDate(k){var p=k.split('-');return new Date(+p[0],+p[1]-1,+p[2])}
+  var MON=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  function short(k){var d=toDate(k);return d.getDate()+' '+MON[d.getMonth()]}
+  var TODAY=key(now),START='2026-11-21',END='2027-05-21',DAYMS=864e5;
+  // الوزن المبدئي من كلام المستخدم: 68 في أول الخطة و72 يوم 11 ديسمبر
+  var st={w:[{d:'2026-11-21',v:68},{d:'2026-12-11',v:72}],m:[]};
+  try{var sv=JSON.parse(localStorage.getItem('yawmi-progress'));if(sv&&Array.isArray(sv.w)&&sv.w.length){st=sv;st.m=st.m||[]}}catch(e){}
+  function save(){try{localStorage.setItem('yawmi-progress',JSON.stringify(st))}catch(e){}}
+  function num(v){return (Math.round(v*10)/10).toString()}
+  function sign(v){return (v>0?'+':'')+num(v)}
+  try{$('date').textContent=new Intl.DateTimeFormat('ar-EG-u-nu-latn',{weekday:'long',day:'numeric',month:'long'}).format(now)}catch(e){}
+
+  // الخطة
+  var total=Math.round((toDate(END)-toDate(START))/DAYMS),el=Math.max(0,Math.min(total,Math.round((toDate(TODAY)-toDate(START))/DAYMS)));
+  var wk=Math.min(26,Math.floor(el/7)+1);
+  $('plan-n').textContent='أسبوع '+wk+' من 26';$('pill').textContent='أسبوع '+wk+' من 26';
+  $('plan-bar').style.width=(100*el/total)+'%';$('plan-left').textContent='باقي '+(total-el)+' يوم';
+
+  function chart(){
+    var W=320,H=150,L=14,R=14,T=26,B=24,w=st.w,svg=$('chart');
+    var t0=toDate(w[0].d).getTime(),t1=toDate(w[w.length-1].d).getTime(),span=Math.max(t1-t0,DAYMS);
+    var vs=w.map(function(x){return x.v}),lo=Math.min.apply(null,vs),hi=Math.max.apply(null,vs);
+    if(hi-lo<1){lo-=.5;hi+=.5}
+    var X=function(d){return w.length<2?W/2:L+(W-L-R)*(toDate(d).getTime()-t0)/span},Y=function(v){return T+(H-T-B)*(1-(v-lo)/(hi-lo))};
+    var pts=w.map(function(x){return [X(x.d),Y(x.v)]}),line=pts.map(function(p){return p[0].toFixed(1)+','+p[1].toFixed(1)}).join(' ');
+    var h='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+(H-B)+'" y2="'+(H-B)+'" stroke="currentColor" stroke-opacity=".25"/>';
+    if(pts.length>1)h+='<polygon points="'+L+','+(H-B)+' '+line+' '+pts[pts.length-1][0].toFixed(1)+','+(H-B)+'" fill="currentColor" fill-opacity=".12"/><polyline points="'+line+'" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>';
+    pts.forEach(function(p,i){var last=i===pts.length-1,lab=i===0||last||pts.length<=6;
+      h+='<circle cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="'+(last?5:3.5)+'" fill="currentColor"/>';
+      if(lab){var an=i===0&&pts.length>1?'start':(last&&pts.length>1?'end':'middle');
+        h+='<text class="v" direction="ltr" x="'+p[0].toFixed(1)+'" y="'+(p[1]-10).toFixed(1)+'" text-anchor="'+an+'">'+num(w[i].v)+'</text>'}
+    });
+    h+='<text direction="rtl" x="'+L+'" y="'+(H-6)+'" text-anchor="end">'+short(w[0].d)+'</text>';
+    if(w.length>1)h+='<text direction="rtl" x="'+(W-R)+'" y="'+(H-6)+'" text-anchor="start">'+short(w[w.length-1].d)+'</text>';
+    svg.innerHTML=h;
+  }
+  function render(){
+    st.w.sort(function(a,b){return a.d<b.d?-1:1});
+    var w=st.w,last=w[w.length-1],first=w[0];
+    $('w-now').textContent=num(last.v);$('w-diff').textContent=sign(last.v-first.v)+' كجم';
+    var msg=$('w-msg');
+    if(w.length>1){var prev=w[w.length-2],days=Math.max(1,Math.round((toDate(last.d)-toDate(prev.d))/DAYMS)),r=(last.v-prev.v)/(days/7);
+      $('w-rate').textContent=sign(r)+' كجم/أسبوع';
+      if(r<0.1){msg.className='rate off';msg.textContent='الوزن واقف أو نازل: زود كوباية لبن وساندوتش كل يوم.'}
+      else if(r<=0.6){msg.className='rate';msg.textContent='ماشي مظبوط: المطلوب ربع إلى نص كيلو في الأسبوع.'}
+      else{msg.className='rate off';msg.textContent='أسرع من المطلوب (ربع إلى نص كيلو في الأسبوع). طبيعي في أول شهر مع الكرياتين.'}
+    }else{$('w-rate').textContent='محتاج قراءتين';msg.className='rate';msg.textContent='المطلوب: ربع إلى نص كيلو في الأسبوع.'}
+    chart();
+    $('w-log').innerHTML=w.slice().reverse().map(function(x){var i=w.indexOf(x);return '<li><span>'+short(x.d)+'</span><b>'+num(x.v)+' كجم</b>'+(w.length>1?'<button type="button" data-delw="'+i+'" aria-label="احذف وزن '+short(x.d)+'">×</button>':'<span></span>')+'</li>'}).join('');
+    var m=st.m;$('m-empty').hidden=m.length>0;
+    $('m-log').innerHTML=m.slice().reverse().map(function(x){var i=m.indexOf(x),f=m[0],df=function(k){return i>0?' <em>'+sign(x[k]-f[k])+'</em>':''};
+      return '<div class="mrow"><span>'+short(x.d)+'</span><span>دراع '+num(x.arm)+df('arm')+'</span><span>صدر '+num(x.chest)+df('chest')+'</span></div>'}).join('');
+  }
+  $('w-form').addEventListener('submit',function(ev){ev.preventDefault();var v=parseFloat($('w-in').value);
+    if(!(v>=40&&v<=150)){$('w-err').hidden=false;return}
+    $('w-err').hidden=true;st.w=st.w.filter(function(x){return x.d!==TODAY});st.w.push({d:TODAY,v:Math.round(v*10)/10});$('w-in').value='';save();render()});
+  $('w-log').addEventListener('click',function(ev){var t=ev.target.closest('button');if(!t||st.w.length<2)return;st.w.splice(+t.dataset.delw,1);save();render()});
+  $('m-form').addEventListener('submit',function(ev){ev.preventDefault();
+    var a=parseFloat($('m-arm').value),c=parseFloat($('m-chest').value);
+    if(!(a>0&&c>0)){$('m-err').hidden=false;return}
+    $('m-err').hidden=true;st.m=st.m.filter(function(x){return x.d!==TODAY});st.m.push({d:TODAY,arm:a,chest:c});
+    st.m.sort(function(x,y){return x.d<y.d?-1:1});['m-arm','m-chest'].forEach(function(i){$(i).value=''});save();render()});
+
+  var phone=$('phone'),lb=[].slice.call(document.querySelectorAll('[data-set]'));
+  function setLook(n){phone.dataset.look=n;lb.forEach(function(b){b.setAttribute('aria-pressed',b.dataset.set===n)});try{localStorage.setItem('yawmi-look',n)}catch(e){}}
+  lb.forEach(function(b){b.addEventListener('click',function(){setLook(b.dataset.set)})});
+  var lk=null;try{lk=localStorage.getItem('yawmi-look')}catch(e){}
+  if(lk==='2'||lk==='3')setLook(lk);
+  [].forEach.call(document.querySelectorAll('.nav a'),function(a){a.addEventListener('click',function(e){e.preventDefault()})});
+  (function(){
+    var dow=now.getDay(),sat=new Date(now);sat.setHours(0,0,0,0);sat.setDate(sat.getDate()-((dow+1)%7));
+    var H=[['الأكل 4 وجبات',['w-m1','w-m2','w-m3','w-m4']],['كرياتين',['w-cre']],['جيم',['w-gym']],['كورس',['w-course']],['تجهيز بكرة',['p-lunch','p-snack','p-eggs','p-clothes','p-bag','p-cre','p-charge','p-keys']],['نوم قبل 12',['w-sleep']]];
+    var log={};try{log=(JSON.parse(localStorage.getItem('yawmi-courses'))||{}).log||{}}catch(e){}
+    function week(start,full){
+      var cnt=H.map(function(){return 0}),days=0,any=false,less=0,wt=null;
+      for(var i=0;i<6;i++){var d=new Date(start);d.setDate(start.getDate()+i);if(!full&&d>now)break;days++;var k=key(d),a=null;
+        try{a=JSON.parse(localStorage.getItem('yawmi-'+k))}catch(e){}
+        if(Array.isArray(a)){if(a.length)any=true}else a=[];
+        if(log[k]){less++;any=true}
+        H.forEach(function(h,j){if(h[1].every(function(id){return a.indexOf(id)>-1}))cnt[j]++})}
+      days=Math.max(days,1);
+      var end=new Date(start);end.setDate(start.getDate()+6);var k0=key(start),k1=key(end);
+      st.w.forEach(function(x){if(x.d>=k0&&x.d<=k1&&(!wt||x.d>=wt.d))wt=x});
+      return{cnt:cnt,days:days,any:any,less:less,wt:wt,pct:Math.round(100*cnt.reduce(function(x,y){return x+y},0)/(days*H.length))}}
+    var T=week(sat,false),ps=new Date(sat);ps.setDate(sat.getDate()-7);var L=week(ps,true);
+    // التزام الأسبوع
+    $('hab').innerHTML=H.map(function(h,j){return '<div><span>'+h[0]+'</span><span class="bar"><i style="width:'+(100*T.cnt[j]/T.days)+'%"></i></span><b>'+T.cnt[j]+'/'+T.days+'</b></div>'}).join('');
+    $('hab-p').textContent=T.pct+'%';
+    $('hab-hint').textContent='محسوب من علامات شاشة اليوم، من السبت ('+T.days+(T.days===1?' يوم':' أيام')+').';
+    // تقييم الأسبوع: ده مقابل اللي فات (بالنسبة لعدد الأيام)
+    function arrow(x,y){if(!L.any)return '<i class="eq">–</i>';return x-y>0.01?'<i class="up" aria-label="أحسن">▲</i>':(y-x>0.01?'<i class="dn" aria-label="أقل">▼</i>':'<i class="eq" aria-label="زي ما هو">=</i>')}
+    function row(n,t,l,ar,cls){return '<div'+(cls?' class="'+cls+'"':'')+'><span>'+n+'</span><b>'+t+'</b><b>'+(L.any?l:'—')+'</b>'+ar+'</div>'}
+    var h='<div class="hd"><span></span><b>ده</b><b>اللي فات</b><i></i></div>';
+    h+=row('الالتزام الكلي',T.pct+'%',L.pct+'%',arrow(T.pct,L.pct),'tot');
+    H.forEach(function(x,j){h+=row(x[0],T.cnt[j]+'/'+T.days,L.cnt[j]+'/'+L.days,arrow(T.cnt[j]/T.days,L.cnt[j]/L.days))});
+    h+=row('حصص الكورسات',T.less+'/'+T.days,L.less+'/'+L.days,arrow(T.less/T.days,L.less/L.days));
+    h+='<div><span>الوزن (كجم)</span><b>'+(T.wt?num(T.wt.v):'—')+'</b><b>'+(L.wt?num(L.wt.v):'—')+'</b>'+(T.wt&&L.wt?(T.wt.v>L.wt.v?'<i class="up" aria-label="زاد">▲</i>':(T.wt.v<L.wt.v?'<i class="dn" aria-label="نزل">▼</i>':'<i class="eq">=</i>')):'<i class="eq">–</i>')+'</div>';
+    $('rev').innerHTML=h;
+    var msg=$('rev-msg'),df=T.pct-L.pct;
+    if(!L.any){msg.className='rate';msg.textContent='مفيش علامات مسجلة للأسبوع اللي فات. المقارنة هتبدأ من الأسبوع الجاي.';$('rev-d').textContent=''}
+    else if(df>=5){msg.className='rate';msg.textContent='الأسبوع ده أحسن من اللي فات بـ'+df+'%. كمّل كده.';$('rev-d').textContent='▲ '+df+'%'}
+    else if(df<=-5){msg.className='rate off';msg.textContent='الأسبوع ده أقل من اللي فات بـ'+(-df)+'%.';$('rev-d').textContent='▼ '+(-df)+'%'}
+    else{msg.className='rate';msg.textContent='الأسبوع ده قريب من اللي فات (فرق '+Math.abs(df)+'%).';$('rev-d').textContent='= '}
+    var best=0,worst=0;H.forEach(function(x,j){if(T.cnt[j]>T.cnt[best])best=j;if(T.cnt[j]<T.cnt[worst])worst=j});
+    $('rev-hint').textContent=T.any&&T.cnt[best]!==T.cnt[worst]?'أقوى حاجة الأسبوع ده: '+H[best][0]+' · محتاجة شغل: '+H[worst][0]+'.':'المقارنة بالنسبة لعدد الأيام، عشان الأسبوع الحالي لسه ما خلصش.';
+  })();
+  render();
+})();
+</script>
+</body>
+</html>

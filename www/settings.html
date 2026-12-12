@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>إعدادات يومي</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+/* layout: شاشة تليفون واحدة بعرض 412، أقسام الإعدادات كروت متتالية، وشريط تنقل تحت. ثلاثة أشكال ثابتة تتبدل من جوه الشاشة */
+:root{color-scheme:light}
+body{margin:0;background:#e9ecea;color:#1c2422;font:400 16px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif}
+*{box-sizing:border-box}
+button,input,select{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.phone[data-look="1"]{color-scheme:light;--bg:#f2f5f1;--surface:#fff;--ink:#14231f;--muted:#5c6b66;--line:#dde4df;--accent:#0f7a5c;--on:#fff;--soft:#dcefe7;--now:#c77d0a;--bad:#b3261e;--bad-soft:#fbe9e7;--warn-soft:#fbf0d9;--r:14px;--r-s:8px;--shadow:none;--head-bg:transparent;--head-ink:#14231f;--head-muted:#5c6b66;--display:"Readex Pro",Tahoma,sans-serif;--body:"IBM Plex Sans Arabic",Tahoma,sans-serif;--w:500}
+.phone[data-look="2"]{color-scheme:dark;--bg:#0d1424;--surface:#161f33;--ink:#eef2fa;--muted:#93a0b8;--line:#263250;--accent:#ff8a3d;--on:#1a0f05;--soft:#33261d;--now:#5cc8ff;--bad:#ff7b72;--bad-soft:#3a1d1f;--warn-soft:#14304a;--r:6px;--r-s:4px;--shadow:none;--head-bg:transparent;--head-ink:#eef2fa;--head-muted:#93a0b8;--display:"Cairo",Tahoma,sans-serif;--body:"Cairo",Tahoma,sans-serif;--w:800}
+.phone[data-look="3"]{color-scheme:light;--bg:#f3f2fb;--surface:#fff;--ink:#1d1b3a;--muted:#676489;--line:#e3e1f3;--accent:#4338ca;--on:#fff;--soft:#e6e3fb;--now:#e8456b;--bad:#c2224a;--bad-soft:#fde8ee;--warn-soft:#fde8ee;--r:22px;--r-s:999px;--shadow:0 6px 18px rgba(67,56,202,.10);--head-bg:#4338ca;--head-ink:#fff;--head-muted:#cfcbf7;--display:"Tajawal",Tahoma,sans-serif;--body:"Tajawal",Tahoma,sans-serif;--w:800}
+.phone :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>html,body{height:100%}.phone{max-width:none!important;margin:0!important;border:0!important;border-radius:0!important;min-height:100%}</style>
+</head>
+<body>
+
+<style>
+.phone{max-width:412px;margin:16px auto 24px;background:var(--bg);color:var(--ink);font-family:var(--body);border-radius:28px;overflow:hidden;border:1px solid rgba(0,0,0,.15);display:flex;flex-direction:column}
+@media (max-width:440px){.phone{border-radius:0;border-inline:0;margin:0}}
+.head{background:var(--head-bg);color:var(--head-ink);padding:20px 16px 18px;display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+.phone[data-look="3"] .head{border-radius:0 0 26px 26px;padding-bottom:26px}
+.head p{margin:0;font-size:13px;color:var(--head-muted)}
+.head h1{margin:0;font:var(--w) 28px/1.2 var(--display)}
+.demo{font-size:12px;border:1px dashed currentColor;border-radius:var(--r-s);padding:2px 9px;opacity:.8}
+.body{padding:0 16px 20px;display:flex;flex-direction:column;gap:14px}
+.phone[data-look="3"] .body{margin-top:-14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:14px 16px;display:flex;flex-direction:column;gap:12px}
+.view{display:flex;flex-direction:column;gap:14px}
+.back{border:1px solid currentColor;background:none;color:inherit;border-radius:var(--r-s);min-height:44px;padding:0 16px;font-weight:700;cursor:pointer}
+.phone[data-look="1"] .back{border-radius:10px}
+.tiles{display:flex;flex-direction:column;gap:10px}
+.tile{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:14px 16px;min-height:76px;text-decoration:none;color:var(--ink)}
+.tile .ic{width:44px;height:44px;border-radius:var(--r-s);background:var(--soft);color:var(--accent);display:grid;place-items:center}
+.phone[data-look="1"] .tile .ic{border-radius:12px}
+.tile svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tile .tx{display:flex;flex-direction:column;min-width:0}
+.tile b{font:var(--w) 17px var(--display)}
+.tile small{font-size:13px;color:var(--muted)}
+.tile small.warn{color:var(--now);font-weight:700}
+.tile .go{font-size:24px;color:var(--muted);line-height:1}
+.card h2{margin:0;font:var(--w) 17px var(--display)}
+.card .hint{margin:-6px 0 0;font-size:13px;color:var(--muted)}
+</style>
+<main class="phone" id="phone" data-look="1">
+  <header class="head">
+    <div><p>يومي</p><h1 id="title">الإعدادات</h1></div>
+    <button type="button" class="back" id="back" hidden>رجوع ›</button>
+    <span class="demo" id="demo" style="display:none"></span>
+  </header>
+  <div class="body">
+  <div class="view" data-view="home">
+
+<style>
+.looks{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.looks button{border:2px solid var(--line);background:var(--bg);border-radius:var(--r);padding:12px 4px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;font-weight:600;font-size:14px;min-height:72px}
+.phone[data-look="3"] .looks button{border-radius:18px}
+.looks button[aria-pressed="true"]{border-color:var(--accent);background:var(--soft)}
+.sw{display:flex;gap:3px}
+.sw i{width:16px;height:16px;border-radius:50%;border:1px solid rgba(128,128,128,.35)}
+</style>
+    <section class="card" aria-labelledby="h-look">
+      <h2 id="h-look">شكل التطبيق</h2>
+      <p class="hint">الشكل اللي تختاره يتطبق على كل الشاشات.</p>
+      <div class="looks" role="group" aria-label="الأشكال">
+        <button type="button" data-set="1" aria-pressed="true"><span class="sw"><i style="background:#f2f5f1"></i><i style="background:#0f7a5c"></i><i style="background:#c77d0a"></i></span>هادي</button>
+        <button type="button" data-set="2" aria-pressed="false"><span class="sw"><i style="background:#0d1424"></i><i style="background:#ff8a3d"></i><i style="background:#5cc8ff"></i></span>ليلي</button>
+        <button type="button" data-set="3" aria-pressed="false"><span class="sw"><i style="background:#f3f2fb"></i><i style="background:#4338ca"></i><i style="background:#e8456b"></i></span>جريء</button>
+      </div>
+    </section>
+    <nav class="tiles" aria-label="أقسام الإعدادات">
+      <a class="tile" href="#times" data-go="times"><span class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span><span class="tx"><b>المواعيد</b><small id="t-times">أوقات بلوكات اليوم</small></span><span class="go">‹</span></a>
+      <a class="tile" href="#policy" data-go="policy"><span class="ic"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4.5-3.2 7.8-8 9-4.8-1.2-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg></span><span class="tx"><b>سياسة الأوقات</b><small id="t-policy">الفاصل والنوم والجيم</small></span><span class="go">‹</span></a>
+      <a class="tile" href="#alerts" data-go="alerts"><span class="ic"><svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg></span><span class="tx"><b>التنبيهات</b><small id="t-alerts">مفاتيح التنبيهات</small></span><span class="go">‹</span></a>
+    </nav>
+  </div>
+
+  <div class="view" data-view="times" hidden>
+<style>
+.status{border-radius:var(--r-s);padding:10px 12px;font-size:14px;background:var(--soft);border:1px solid var(--accent)}
+.phone[data-look="3"] .status,.phone[data-look="3"] .msg{border-radius:14px}
+.status.warn{background:var(--warn-soft);border-color:var(--now)}
+.status ul,.msg ul{margin:4px 0 0;padding-inline-start:18px}
+.rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.row{border-top:1px solid var(--line);padding:10px 0;display:flex;flex-direction:column;gap:10px}
+.row:first-child{border-top:0}
+.r-top{display:grid;grid-template-columns:auto 1fr auto auto;gap:10px;align-items:center}
+.row .n{width:32px;height:32px;border-radius:var(--r-s);background:var(--soft);color:var(--accent);display:grid;place-items:center;font:var(--w) 14px var(--display)}
+.phone[data-look="1"] .row .n{border-radius:50%}
+.r-txt{display:flex;flex-direction:column;min-width:0}
+.r-txt b{font:var(--w) 15px var(--display)}
+.r-txt span{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:var(--r-s);padding:0 12px;min-height:40px;cursor:pointer;font-size:14px;font-weight:600}
+.phone[data-look="1"] .btn{border-radius:10px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.btn.icon{width:40px;padding:0;display:grid;place-items:center}
+.btn.icon svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.btn.icon.locked{color:var(--now);border-color:var(--now)}
+.ed{background:var(--bg);border:1px solid var(--line);border-radius:var(--r-s);padding:12px;display:flex;flex-direction:column;gap:10px}
+.phone[data-look="3"] .ed{border-radius:16px}
+.ed .times{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ed label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.ed input[type=time]{min-height:44px;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:8px;padding:0 10px;font-size:16px;direction:ltr;width:100%}
+.ed .chk{flex-direction:row;align-items:center;gap:10px;color:var(--ink);font-size:14px;min-height:40px;cursor:pointer}
+.ed .chk input{width:20px;height:20px;accent-color:var(--accent)}
+.step{display:grid;grid-template-columns:34px 48px 1fr 48px;gap:8px;align-items:center;font-size:14px;color:var(--muted)}
+.step .btn{width:48px;min-height:48px;padding:0;font-size:24px;line-height:1;background:var(--surface)}
+.r-top[data-row]{cursor:pointer}
+.ed .acts{display:flex;gap:8px}
+.ed .acts .btn{flex:1;min-height:44px}
+.msg{border-radius:var(--r-s);padding:9px 12px;font-size:14px}
+.msg.err{background:var(--bad-soft);border:1px solid var(--bad);color:var(--bad);font-weight:600}
+.msg.warn{background:var(--warn-soft);border:1px solid var(--now)}
+</style>
+    <section class="card" aria-labelledby="h-times">
+      <h2 id="h-times">مواعيد يوم الشغل</h2>
+      <p class="hint">دوس على أي بلوك. الزرارين + و − بيحركوا الميعاد 5 دقايق. المقفول يتفتح من القفل.</p>
+      <div class="status" id="status" role="status">المواعيد سليمة</div>
+      <ul class="rows" id="rows"></ul>
+      <button type="button" class="btn" id="reset">رجّع المواعيد الأصلية</button>
+    </section>
+  </div>
+
+  <div class="view" data-view="policy" hidden>
+<style>
+.line{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;border-top:1px solid var(--line);padding-top:10px}
+.line:first-of-type{border-top:0;padding-top:0}
+.line span{display:flex;flex-direction:column;font-size:15px}
+.line small{color:var(--muted);font-size:13px}
+.line select{min-height:40px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:0 8px;font-size:15px}
+.fixed{font-size:13px;font-weight:700;color:var(--accent);background:var(--soft);border-radius:var(--r-s);padding:4px 10px;white-space:nowrap}
+.switch{appearance:none;flex:none;width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;margin:0;transition:background .2s}
+.switch::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:var(--surface);transition:inset-inline-start .2s}
+.switch:checked{background:var(--accent)}
+.switch:checked::after{inset-inline-start:21px}
+.switch:disabled{opacity:.45;cursor:not-allowed}
+</style>
+    <section class="card" aria-labelledby="h-policy">
+      <h2 id="h-policy">سياسة الأوقات</h2>
+      <div class="line"><span>منع تعارض البلوكات<small>بلوكين داخلين في بعض: الحفظ يترفض</small></span><b class="fixed">دايمًا شغال</b></div>
+      <div class="line"><label for="gap"><span>أقل فاصل بين البلوكات<small>أقل منه يطلع تحذير</small></span></label>
+        <select id="gap"><option value="10">10 دقايق</option><option value="15" selected>15 دقيقة</option><option value="20">20 دقيقة</option></select></div>
+      <div class="line"><label for="sleep"><span>أقل مدة نوم<small>أقل منها يطلع تحذير</small></span></label>
+        <select id="sleep"><option value="360">6 ساعات</option><option value="390" selected>6 ونص</option><option value="420">7 ساعات</option></select></div>
+      <div class="line"><label for="gymmax"><span>أقصى مدة للجيم<small>بالشاور</small></span></label>
+        <select id="gymmax"><option value="120">ساعتين</option><option value="150" selected>ساعتين ونص</option><option value="180">3 ساعات</option></select></div>
+    </section>
+  </div>
+
+  <div class="view" data-view="alerts" hidden>
+    <section class="card" aria-labelledby="h-notif">
+      <h2 id="h-notif">التنبيهات</h2>
+      <p class="hint">التنبيهات بتتظبط تلقائي مع المواعيد، من السبت للخميس، والجمعة ليها تنبيهاتها.</p>
+      <button type="button" class="btn" id="n-test">جرّب تنبيه دلوقتي (بعد 5 ثواني)</button>
+      <div class="status" id="n-res" role="status" hidden></div>
+      <div class="line"><label for="n-all"><span>كل التنبيهات</span></label><input class="switch" type="checkbox" id="n-all" data-n checked></div>
+      <div class="line"><label for="n-meal"><span>الوجبات الأربعة</span></label><input class="switch" type="checkbox" id="n-meal" data-n data-sub checked></div>
+      <div class="line"><label for="n-cre"><span>القهوة والكرياتين</span></label><input class="switch" type="checkbox" id="n-cre" data-n data-sub checked></div>
+      <div class="line"><label for="n-gym"><span>الجيم<small>ميعاد النزول وآخر ميعاد خروج</small></span></label><input class="switch" type="checkbox" id="n-gym" data-n data-sub checked></div>
+      <div class="line"><label for="n-course"><span>الكورس</span></label><input class="switch" type="checkbox" id="n-course" data-n data-sub checked></div>
+      <div class="line"><label for="n-prep"><span>تجهيز بكرة</span></label><input class="switch" type="checkbox" id="n-prep" data-n data-sub checked></div>
+      <div class="line"><label for="n-sleep"><span>النوم</span></label><input class="switch" type="checkbox" id="n-sleep" data-n data-sub checked></div>
+      <div class="line"><label for="lead"><span>التنبيه قبل الميعاد بـ</span></label>
+        <select id="lead"><option value="0">في الميعاد</option><option value="5" selected>5 دقايق</option><option value="10">10 دقايق</option><option value="15">15 دقيقة</option></select></div>
+    </section>
+  </div>
+  </div>
+
+<style>
+.nav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);padding:6px 4px 10px}
+.nav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;font-size:11px;color:var(--muted);text-decoration:none;border-radius:var(--r-s);min-height:48px}
+.nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav a.on{color:var(--accent);font-weight:700}
+.phone[data-look="3"] .nav a.on{background:var(--soft)}
+.phone[data-look="2"] .nav a.on{box-shadow:inset 0 -3px 0 var(--accent)}
+</style>
+</main>
+
+<script>
+(function(){
+  var DEF=[
+    {n:'الصبح',s:390,e:450},
+    {n:'الشغل',s:480,e:1020,locked:true,lockable:true},
+    {n:'الرجوع',s:1020,e:1080,locked:true,lockable:true,rest:true},
+    {n:'قبل الجيم',s:1080,e:1100,rest:true},
+    {n:'الجيم',s:1100,e:1230,gym:true},
+    {n:'العشا والكورس',s:1245,e:1335},
+    {n:'تجهيز بكرة والنوم',s:1350,e:1440}
+  ];
+  var KEY='yawmi-settings', $=function(id){return document.getElementById(id)};
+  var clone=function(a){return JSON.parse(JSON.stringify(a))};
+  var st={blocks:clone(DEF),gap:15,sleep:390,gymmax:150,lead:5,notif:{}};
+  try{var sv=JSON.parse(localStorage.getItem(KEY));if(sv&&sv.blocks&&sv.blocks.length===DEF.length){
+    sv.blocks.forEach(function(b,i){st.blocks[i].s=b.s;st.blocks[i].e=b.e;if(DEF[i].lockable)st.blocks[i].locked=!!b.locked});
+    ['gap','sleep','gymmax','lead'].forEach(function(k){if(typeof sv[k]==='number')st[k]=sv[k]});st.notif=sv.notif||{}}}catch(e){}
+  function persist(){try{parent.postMessage({yawmiSettings:1},'*')}catch(e){}try{localStorage.setItem(KEY,JSON.stringify({blocks:st.blocks.map(function(b){return{s:b.s,e:b.e,locked:!!b.locked}}),gap:st.gap,sleep:st.sleep,gymmax:st.gymmax,lead:st.lead,notif:st.notif}))}catch(e){}}
+
+  var pad=function(n){return String(n).padStart(2,'0')};
+  function fmt(m){m=((m%1440)+1440)%1440;var h=Math.floor(m/60),mm=m%60,p=h<12?'ص':'م',h12=h%12||12;return h12+':'+pad(mm)+' '+p}
+  function dur(m){return Math.floor(m/60)+':'+pad(m%60)}
+  function toVal(m){m=((m%1440)+1440)%1440;return pad(Math.floor(m/60))+':'+pad(m%60)}
+  function parse(v){var p=/^(\d\d):(\d\d)$/.exec(v||'');return p?(+p[1])*60+(+p[2]):NaN}
+
+  // السياسة: التعارض يرفض الحفظ، والباقي تحذيرات
+  function check(bl){
+    var err=null,warn=[],i,a,b;
+    for(i=0;i<bl.length&&!err;i++){if(bl[i].e<=bl[i].s)err='«'+bl[i].n+'»: النهاية لازم تكون بعد البداية'}
+    for(i=0;i<bl.length-1&&!err;i++){a=bl[i];b=bl[i+1];if(b.s<a.e)err='«'+a.n+'» داخل في «'+b.n+'» بـ '+(a.e-b.s)+' دقيقة'}
+    var first=bl[0],last=bl[bl.length-1];
+    if(!err&&last.e-1440>first.s)err='«'+last.n+'» داخل في صحيان اليوم اللي بعده';
+    if(err)return{err:err,warn:[]};
+    for(i=0;i<bl.length-1;i++){a=bl[i];b=bl[i+1];if(a.locked||b.locked||a.rest||b.rest)continue;
+      if(b.s-a.e<st.gap)warn.push('الفاصل بين «'+a.n+'» و«'+b.n+'» '+(b.s-a.e)+' دقيقة، أقل من '+st.gap)}
+    var sl=first.s+1440-last.e;
+    if(sl<st.sleep)warn.push('النوم '+dur(sl)+' ساعة، أقل من '+dur(st.sleep));
+    bl.forEach(function(x){if(x.gym&&x.e-x.s>st.gymmax)warn.push('الجيم '+dur(x.e-x.s)+' ساعة، أكتر من '+dur(st.gymmax))});
+    return{err:null,warn:warn,sleep:sl};
+  }
+  function list(a){return '<ul>'+a.map(function(w){return '<li>'+w+'</li>'}).join('')+'</ul>'}
+
+  var editing=-1,confirmed=false;
+  var subs=[].slice.call(document.querySelectorAll('[data-sub]'));
+  var LOCK='<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  var OPEN='<svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7.5-2"/></svg>';
+  function render(){
+    var r=check(st.blocks),s=$('status');
+    if(r.warn.length){s.className='status warn';s.innerHTML='<b>تحذيرات ('+r.warn.length+')</b>'+list(r.warn)}
+    else{s.className='status';s.textContent='المواعيد سليمة. مدة النوم '+dur(r.sleep)+' ساعة.'}
+    $('rows').innerHTML=st.blocks.map(function(b,i){
+      var h='<li class="row"><div class="r-top"'+(b.locked?'':' data-row="'+i+'"')+'><span class="n">'+(i+1)+'</span><div class="r-txt"><b>'+b.n+'</b><span>'+fmt(b.s)+' – '+fmt(b.e)+' · المدة '+dur(b.e-b.s)+'</span></div>';
+      h+=b.lockable?'<button type="button" class="btn icon'+(b.locked?' locked':'')+'" data-lock="'+i+'" aria-label="'+(b.locked?'افتح قفل ':'اقفل ')+b.n+'">'+(b.locked?LOCK:OPEN)+'</button>':'<span></span>';
+      h+='<button type="button" class="btn" data-edit="'+i+'"'+(b.locked?' disabled':'')+'>'+(b.locked?'مقفول':'تعديل')+'</button></div>';
+      if(editing===i)h+='<div class="ed">'+stp('s','من','البداية',b.s)+stp('e','إلى','النهاية',b.e)
+        +(i<st.blocks.length-1?'<label class="chk" for="ed-shift"><input type="checkbox" id="ed-shift" checked>حرّك البلوكات اللي بعده تلقائي</label>':'')
+        +'<div class="msg" id="ed-msg" role="alert" hidden></div><div class="acts"><button type="button" class="btn primary" id="ed-save" data-save="'+i+'">حفظ</button><button type="button" class="btn" data-cancel>إلغاء</button></div></div>';
+      return h+'</li>';
+    }).join('');
+    tiles();
+  }
+  function stp(k,lab,name,v){return '<div class="step"><span>'+lab+'</span><button type="button" class="btn" data-step="'+k+',-5" aria-label="بدّر '+name+' 5 دقايق">−</button><input type="time" id="ed-'+k+'" aria-label="'+name+'" value="'+toVal(v)+'"><button type="button" class="btn" data-step="'+k+',5" aria-label="أخّر '+name+' 5 دقايق">+</button></div>'}
+  function unconf(){confirmed=false;var b=$('ed-save');if(b)b.textContent='حفظ';var m=$('ed-msg');if(m)m.hidden=true}
+  function tiles(){
+    var r=check(st.blocks),tt=$('t-times');
+    tt.className=r.warn.length?'warn':'';
+    tt.textContent=r.warn.length?'تحذيرات: '+r.warn.length:'سليمة · النوم '+dur(r.sleep)+' ساعة';
+    $('t-policy').textContent='فاصل '+st.gap+' د · نوم '+dur(st.sleep)+' · جيم '+dur(st.gymmax);
+    var on=$('n-all').checked,c=subs.filter(function(x){return x.checked}).length;
+    $('t-alerts').textContent=on?('شغالة: '+c+' من '+subs.length+' · '+(st.lead?'قبل الميعاد بـ'+st.lead+' د':'في الميعاد')):'مقفولة كلها';
+  }
+  function save(i){
+    var s=parse($('ed-s').value),e=parse($('ed-e').value),msg=$('ed-msg');
+    function show(cls,html){msg.hidden=false;msg.className='msg '+cls;msg.innerHTML=html}
+    if(isNaN(s)||isNaN(e)){show('err','اكتب ميعاد البداية والنهاية');return}
+    if(i===st.blocks.length-1&&e<=s)e+=1440;
+    var cand=clone(st.blocks),delta=e-cand[i].e,sh=$('ed-shift');
+    cand[i].s=s;cand[i].e=e;
+    if(sh&&sh.checked&&delta)for(var j=i+1;j<cand.length;j++){if(cand[j].locked)break;cand[j].s+=delta;cand[j].e+=delta}
+    var r=check(cand);
+    if(r.err){show('err','ما اتحفظش: '+r.err);confirmed=false;$('ed-save').textContent='حفظ';return}
+    if(r.warn.length&&!confirmed){show('warn','<b>قبل الحفظ:</b>'+list(r.warn));confirmed=true;$('ed-save').textContent='احفظ برضه';return}
+    st.blocks=cand;editing=-1;confirmed=false;persist();render();
+  }
+  $('rows').addEventListener('click',function(ev){
+    var t=ev.target.closest('button');
+    if(!t){var rw=ev.target.closest('[data-row]');if(rw&&editing!==+rw.dataset.row){editing=+rw.dataset.row;confirmed=false;render()}return}
+    if(t.dataset.step){var p=t.dataset.step.split(','),inp=$('ed-'+p[0]),m=parse(inp.value);if(!isNaN(m)){inp.value=toVal(m+(+p[1]));unconf()}return}
+    if(t.dataset.edit!==undefined){editing=+t.dataset.edit;confirmed=false;render()}
+    else if(t.dataset.lock!==undefined){var b=st.blocks[+t.dataset.lock];b.locked=!b.locked;if(b.locked&&editing===+t.dataset.lock)editing=-1;persist();render()}
+    else if(t.dataset.save!==undefined)save(+t.dataset.save);
+    else if(t.dataset.cancel!==undefined){editing=-1;confirmed=false;render()}
+  });
+  $('rows').addEventListener('input',unconf);
+  $('reset').addEventListener('click',function(){st.blocks=clone(DEF);editing=-1;persist();render()});
+
+  ['gap','sleep','gymmax','lead'].forEach(function(k){$(k).value=String(st[k]);$(k).addEventListener('change',function(){st[k]=+this.value;persist();render()})});
+
+  function syncSubs(){subs.forEach(function(x){x.disabled=!$('n-all').checked})}
+  [].forEach.call(document.querySelectorAll('[data-n]'),function(x){
+    if(typeof st.notif[x.id]==='boolean')x.checked=st.notif[x.id];
+    x.addEventListener('change',function(){st.notif[x.id]=x.checked;persist();syncSubs();tiles()});
+  });
+  syncSubs();
+  $('n-test').addEventListener('click',function(){var r=$('n-res');r.hidden=false;r.className='status';r.textContent='جاري الإرسال...';try{parent.postMessage({yawmiTest:1},'*')}catch(e){}});
+  window.addEventListener('message',function(ev){var d=ev.data&&ev.data.yawmiTestResult;if(!d)return;var r=$('n-res');r.hidden=false;
+    if(d.granted){r.className='status';r.textContent='اتبعت. اقفل الشاشة أو اطلع بره التطبيق وهيوصلك خلال 5 ثواني.'}
+    else if(d.native===false){r.className='status warn';r.textContent='التنبيهات بتشتغل في التطبيق المثبت بس، مش في المتصفح.'}
+    else{r.className='status warn';r.textContent='التنبيهات مش مسموحة. افتح إعدادات التليفون > التطبيقات > يومي > الإشعارات واسمح بيها.'}});
+
+  var phone=$('phone'),lb=[].slice.call(document.querySelectorAll('[data-set]'));
+  function setLook(n){phone.dataset.look=n;lb.forEach(function(b){b.setAttribute('aria-pressed',b.dataset.set===n)});try{localStorage.setItem('yawmi-look',n)}catch(e){}try{parent.postMessage({yawmiLook:n},'*')}catch(e){}}
+  lb.forEach(function(b){b.addEventListener('click',function(){setLook(b.dataset.set)})});
+  var lk=null;try{lk=localStorage.getItem('yawmi-look')}catch(e){}
+  if(lk==='2'||lk==='3')setLook(lk);
+  var NAMES={home:'الإعدادات',times:'المواعيد',policy:'سياسة الأوقات',alerts:'التنبيهات'};
+  function show(v){
+    if(!NAMES[v])v='home';
+    [].forEach.call(document.querySelectorAll('[data-view]'),function(x){x.hidden=x.dataset.view!==v});
+    $('title').textContent=NAMES[v];$('back').hidden=v==='home';$('demo').hidden=v!=='home';
+    editing=-1;confirmed=false;render();
+    try{phone.scrollIntoView({block:'start'})}catch(e){}
+  }
+  function go(v){try{if(v==='home')history.replaceState(null,'',location.pathname+location.search);else location.hash=v}catch(e){}show(v)}
+  [].forEach.call(document.querySelectorAll('[data-go]'),function(a){a.addEventListener('click',function(e){e.preventDefault();go(a.dataset.go)})});
+  $('back').addEventListener('click',function(){go('home')});
+  window.addEventListener('hashchange',function(){show(location.hash.slice(1))});
+  show(location.hash.slice(1));
+})();
+</script>
+</body>
+</html>

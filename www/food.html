@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>أكل يومي</title>
+<link rel="stylesheet" href="fonts.css">
+<style>
+/* layout: شاشة تليفون واحدة بعرض 412: رأس، ملخص الوجبات، أربع كروت وجبات، القواعد، قائمة الشراء، وشريط تنقل تحت. ثلاثة أشكال ثابتة */
+:root{color-scheme:light}
+body{margin:0;background:#e9ecea;color:#1c2422;font:400 16px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif}
+*{box-sizing:border-box}
+button,input{font:inherit;color:inherit}
+[hidden]{display:none!important}
+.phone[data-look="1"]{color-scheme:light;--bg:#f2f5f1;--surface:#fff;--ink:#14231f;--muted:#5c6b66;--line:#dde4df;--accent:#0f7a5c;--on:#fff;--soft:#dcefe7;--now:#c77d0a;--r:14px;--r-s:8px;--shadow:none;--head-bg:transparent;--head-ink:#14231f;--head-muted:#5c6b66;--display:"Readex Pro",Tahoma,sans-serif;--body:"IBM Plex Sans Arabic",Tahoma,sans-serif;--w:500}
+.phone[data-look="2"]{color-scheme:dark;--bg:#0d1424;--surface:#161f33;--ink:#eef2fa;--muted:#93a0b8;--line:#263250;--accent:#ff8a3d;--on:#1a0f05;--soft:#33261d;--now:#5cc8ff;--r:6px;--r-s:4px;--shadow:none;--head-bg:transparent;--head-ink:#eef2fa;--head-muted:#93a0b8;--display:"Cairo",Tahoma,sans-serif;--body:"Cairo",Tahoma,sans-serif;--w:800}
+.phone[data-look="3"]{color-scheme:light;--bg:#f3f2fb;--surface:#fff;--ink:#1d1b3a;--muted:#676489;--line:#e3e1f3;--accent:#4338ca;--on:#fff;--soft:#e6e3fb;--now:#e8456b;--r:22px;--r-s:999px;--shadow:0 6px 18px rgba(67,56,202,.10);--head-bg:#4338ca;--head-ink:#fff;--head-muted:#cfcbf7;--display:"Tajawal",Tahoma,sans-serif;--body:"Tajawal",Tahoma,sans-serif;--w:800}
+.phone :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>html,body{height:100%}.phone{max-width:none!important;margin:0!important;border:0!important;border-radius:0!important;min-height:100%}</style>
+</head>
+<body>
+
+<style>
+.pick{max-width:412px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
+.pick div{display:flex;gap:6px}
+.pick button{border:2px solid transparent;background:#fff;color:#1c2422;border-radius:10px;padding:6px 12px;cursor:pointer;font-weight:600;min-height:40px}
+.pick button[aria-pressed="true"]{border-color:#1c2422}
+</style>
+
+<style>
+.phone{max-width:412px;margin:0 auto 24px;background:var(--bg);color:var(--ink);font-family:var(--body);border-radius:28px;overflow:hidden;border:1px solid rgba(0,0,0,.15);display:flex;flex-direction:column}
+@media (max-width:440px){.phone{border-radius:0;border-inline:0;margin:0}}
+.head{background:var(--head-bg);color:var(--head-ink);padding:20px 16px 18px;display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+.phone[data-look="3"] .head{border-radius:0 0 26px 26px;padding-bottom:26px}
+.head p{margin:0;font-size:13px;color:var(--head-muted)}
+.head h1{margin:0;font:var(--w) 28px/1.2 var(--display)}
+.course{font-size:13px;border:1px solid currentColor;border-radius:var(--r-s);padding:3px 10px;opacity:.9;white-space:nowrap}
+.body{padding:0 16px 20px;display:flex;flex-direction:column;gap:12px}
+.phone[data-look="3"] .body{margin-top:-14px}
+</style>
+<main class="phone" id="phone" data-look="1">
+  <header class="head">
+    <div><p id="date">اليوم</p><h1>الأكل</h1></div>
+    <span class="course">4 وجبات في اليوم</span>
+  </header>
+  <div class="body">
+
+<style>
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--shadow);padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+.card h2{margin:0;font:var(--w) 16px var(--display)}
+.sum-h{display:flex;justify-content:space-between;align-items:baseline}
+.sum-h b{font:var(--w) 24px var(--display);color:var(--accent);font-variant-numeric:tabular-nums}
+.bar{height:8px;background:var(--soft);border-radius:var(--r-s);overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+.next{margin:0;font-size:14px;color:var(--muted)}
+.next b{color:var(--ink)}
+</style>
+    <section class="card" aria-label="ملخص الأكل">
+      <div class="sum-h"><h2>وجبات النهارده</h2><b id="sum-n">0 / 4</b></div>
+      <div class="bar"><i id="bar"></i></div>
+      <p class="next" id="next">الوجبة الجاية</p>
+    </section>
+
+<style>
+.meals{display:flex;flex-direction:column;gap:10px}
+.meal.done{border-color:var(--accent)}
+.m-top{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center}
+.meal .n{width:36px;height:36px;border-radius:var(--r-s);background:var(--soft);color:var(--accent);display:grid;place-items:center;font:var(--w) 15px var(--display)}
+.phone[data-look="1"] .meal .n{border-radius:50%}
+.meal.done .n{background:var(--accent);color:var(--on)}
+.m-txt{display:flex;flex-direction:column;min-width:0}
+.m-txt b{font:var(--w) 16px var(--display)}
+.m-txt span{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:var(--r-s);padding:0 14px;min-height:44px;cursor:pointer;font-size:14px;font-weight:700}
+.phone[data-look="1"] .btn{border-radius:10px}
+.btn.eat[aria-pressed="true"],.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.opts{display:flex;flex-wrap:wrap;gap:6px}
+.opt{display:inline-flex;align-items:center;border:1px solid var(--line);background:var(--bg);border-radius:var(--r-s);min-height:40px;font-size:14px;overflow:hidden}
+.phone[data-look="1"] .opt{border-radius:10px}
+.opt button{border:0;background:none;min-height:40px;padding:0 12px;cursor:pointer;text-align:start}
+.opt .del{padding:0 10px;color:var(--muted);border-inline-start:1px solid var(--line);font-size:18px}
+.opt.on{background:var(--soft);border-color:var(--accent);font-weight:700}
+.opt.new button{color:var(--accent);font-weight:700}
+.add{display:grid;grid-template-columns:1fr auto;gap:8px}
+.add input{min-height:44px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;padding:0 12px;font-size:16px;min-width:0}
+</style>
+    <section class="meals" id="meals" aria-label="الوجبات"></section>
+
+<style>
+.rules{margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:4px;font-size:15px}
+details.card summary{cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;min-height:32px}
+details.card summary::-webkit-details-marker{display:none}
+details.card summary span{font-size:13px;color:var(--muted)}
+.shop{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:0 12px}
+.shop label{display:flex;gap:10px;align-items:center;min-height:44px;cursor:pointer}
+.shop input{appearance:none;flex:none;width:24px;height:24px;margin:0;border:2px solid var(--muted);border-radius:6px;display:grid;place-items:center;cursor:pointer}
+.phone[data-look="3"] .shop input{border-radius:50%}
+.shop input:checked{background:var(--accent);border-color:var(--accent)}
+.shop input:checked::after{content:"";width:10px;height:5px;border:solid var(--on);border-width:0 0 2px 2px;transform:rotate(-45deg) translateY(-1px)}
+.shop input:checked+span{color:var(--muted);text-decoration:line-through}
+</style>
+    <section class="card" aria-labelledby="h-rules">
+      <h2 id="h-rules">قواعد التضخيم</h2>
+      <ul class="rules">
+        <li>بروتين في كل وجبة: بيض، فول، عدس، تونة، فراخ، لبن، زبادي، قريش</li>
+        <li>نشويات كتير: عيش، رز، مكرونة، بطاطس</li>
+        <li>اللانشون مش كل يوم</li>
+        <li>لو الوزن واقف أسبوعين: زود كوباية لبن وساندوتش</li>
+      </ul>
+    </section>
+
+    <details class="card">
+      <summary><h2>قائمة شراء الجمعة</h2><span id="shop-n">0 / 10</span></summary>
+      <ul class="shop" id="shop">
+        <li><label><input type="checkbox" id="s-eggs"><span>بيض</span></label></li>
+        <li><label><input type="checkbox" id="s-cheese"><span>جبنة وقريش</span></label></li>
+        <li><label><input type="checkbox" id="s-bread"><span>عيش</span></label></li>
+        <li><label><input type="checkbox" id="s-milk"><span>لبن</span></label></li>
+        <li><label><input type="checkbox" id="s-yog"><span>زبادي</span></label></li>
+        <li><label><input type="checkbox" id="s-banana"><span>موز</span></label></li>
+        <li><label><input type="checkbox" id="s-foul"><span>فول وعدس</span></label></li>
+        <li><label><input type="checkbox" id="s-tuna"><span>تونة</span></label></li>
+        <li><label><input type="checkbox" id="s-chicken"><span>فراخ</span></label></li>
+        <li><label><input type="checkbox" id="s-rice"><span>رز ومكرونة</span></label></li>
+      </ul>
+      <button type="button" class="btn" id="shop-clear">امسح القائمة</button>
+    </details>
+  </div>
+
+<style>
+.nav{display:grid;grid-template-columns:repeat(5,1fr);background:var(--surface);border-top:1px solid var(--line);padding:6px 4px 10px}
+.nav a{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 0;font-size:11px;color:var(--muted);text-decoration:none;border-radius:var(--r-s);min-height:48px}
+.nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav a.on{color:var(--accent);font-weight:700}
+.phone[data-look="3"] .nav a.on{background:var(--soft)}
+.phone[data-look="2"] .nav a.on{box-shadow:inset 0 -3px 0 var(--accent)}
+</style>
+</main>
+<script>
+(function(){
+  var MEALS=[
+    {id:'m1',n:'الفطار',t:'6:45 ص',m:405,w:'قبل ما تنزل',o:['بيض + عيش + جبنة','فول + بيض','لبن + موز + شوفان']},
+    {id:'m2',n:'الغدا',t:'1:00 م',m:780,w:'في الشغل، من البيت',o:['رز + فراخ','مكرونة + تونة','عدس + عيش','ساندوتشات بيض وجبنة']},
+    {id:'m3',n:'السناك',t:'4:30 م',m:990,w:'قبل الجيم',o:['موز + ساندوتش جبنة','زبادي + بلح','ساندوتش حلاوة']},
+    {id:'m4',n:'العشا',t:'8:45 م',m:1245,w:'بعد الجيم',o:['أكل البيت + بيض','فراخ + رز','قريش + عيش + لبن']}
+  ];
+  var $=function(id){return document.getElementById(id)},now=new Date();
+  var pad=function(n){return String(n).padStart(2,'0')};
+  var DAY='yawmi-food-'+now.getFullYear()+'-'+pad(now.getMonth()+1)+'-'+pad(now.getDate());
+  function load(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?v:d}catch(e){return d}}
+  function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+  var day=load(DAY,{}),custom=load('yawmi-food-custom',{}),adding=null;
+  day.done={};day.pick=day.pick||{};
+  var TK=DAY.replace('yawmi-food-','yawmi-');
+  function tarr(){try{var a=JSON.parse(localStorage.getItem(TK));return Array.isArray(a)?a:[]}catch(e){return[]}}
+  MEALS.forEach(function(m,i){day.done[m.id]=tarr().indexOf('w-m'+(i+1))>-1});
+  try{$('date').textContent=new Intl.DateTimeFormat('ar-EG-u-nu-latn',{weekday:'long',day:'numeric',month:'long'}).format(now)}catch(e){}
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+  function opts(m){return m.o.concat(custom[m.id]||[])}
+
+  function render(){
+    var done=MEALS.filter(function(m){return day.done[m.id]}).length;
+    $('sum-n').textContent=done+' / 4';$('bar').style.width=(25*done)+'%';
+    var nx=MEALS.filter(function(m){return !day.done[m.id]})[0];
+    $('next').innerHTML=nx?'الوجبة الجاية: <b>'+nx.n+' '+nx.t+'</b>':'<b>خلصت الأربع وجبات النهارده</b>';
+    $('meals').innerHTML=MEALS.map(function(m,i){
+      var d=!!day.done[m.id],all=opts(m),p=day.pick[m.id];
+      var h='<article class="card meal'+(d?' done':'')+'"><div class="m-top"><span class="n">'+(i+1)+'</span><div class="m-txt"><b>'+m.n+'</b><span>'+m.t+' · '+m.w+'</span></div>'
+        +'<button type="button" class="btn eat" data-eat="'+m.id+'" aria-pressed="'+d+'">'+(d?'✓ أكلت':'أكلت')+'</button></div><div class="opts">';
+      all.forEach(function(o,j){
+        var c=j>=m.o.length;
+        h+='<span class="opt'+(p===j?' on':'')+'"><button type="button" data-pick="'+m.id+','+j+'" aria-pressed="'+(p===j)+'">'+esc(o)+'</button>'
+          +(c?'<button type="button" class="del" data-del="'+m.id+','+(j-m.o.length)+'" aria-label="احذف '+esc(o)+'">×</button>':'')+'</span>';
+      });
+      h+='<span class="opt new"><button type="button" data-add="'+m.id+'">+ اختيار جديد</button></span></div>';
+      if(adding===m.id)h+='<div class="add"><input type="text" id="add-in" maxlength="40" placeholder="مثلا: بطاطس + بيض" aria-label="اختيار جديد لـ'+m.n+'"><button type="button" class="btn primary" data-addok="'+m.id+'">إضافة</button></div>';
+      return h+'</article>';
+    }).join('');
+    if(adding){var inp=$('add-in');if(inp)inp.focus()}
+  }
+  function addOk(id){
+    var v=($('add-in').value||'').trim();if(!v)return;
+    custom[id]=(custom[id]||[]).concat([v]);store('yawmi-food-custom',custom);
+    var m=MEALS.filter(function(x){return x.id===id})[0];day.pick[id]=opts(m).length-1;store(DAY,day);
+    adding=null;render();
+  }
+  $('meals').addEventListener('click',function(ev){
+    var t=ev.target.closest('button');if(!t)return;var d=t.dataset,p;
+    if(d.eat){day.done[d.eat]=!day.done[d.eat];store(DAY,day);var ta=tarr(),tid='w-'+d.eat,tp=ta.indexOf(tid);if(day.done[d.eat]&&tp<0)ta.push(tid);if(!day.done[d.eat]&&tp>-1)ta.splice(tp,1);store(TK,ta)}
+    else if(d.pick){p=d.pick.split(',');day.pick[p[0]]=day.pick[p[0]]===+p[1]?null:+p[1];store(DAY,day)}
+    else if(d.del){p=d.del.split(',');custom[p[0]].splice(+p[1],1);delete day.pick[p[0]];store('yawmi-food-custom',custom);store(DAY,day)}
+    else if(d.add){adding=adding===d.add?null:d.add}
+    else if(d.addok){addOk(d.addok);return}
+    render();
+  });
+  $('meals').addEventListener('keydown',function(ev){if(ev.key==='Enter'&&ev.target.id==='add-in'&&adding){ev.preventDefault();addOk(adding)}});
+
+  var sb=[].slice.call(document.querySelectorAll('#shop input')),shop=load('yawmi-shop',[]);
+  if(!Array.isArray(shop))shop=[];
+  function shopSync(save){
+    if(save)store('yawmi-shop',sb.filter(function(b){return b.checked}).map(function(b){return b.id}));
+    $('shop-n').textContent=sb.filter(function(b){return b.checked}).length+' / '+sb.length;
+  }
+  sb.forEach(function(b){b.checked=shop.indexOf(b.id)>-1;b.addEventListener('change',function(){shopSync(true)})});
+  $('shop-clear').addEventListener('click',function(){sb.forEach(function(b){b.checked=false});shopSync(true)});
+  shopSync(false);
+
+  var phone=$('phone'),lb=[].slice.call(document.querySelectorAll('[data-set]'));
+  function setLook(n){phone.dataset.look=n;lb.forEach(function(b){b.setAttribute('aria-pressed',b.dataset.set===n)});try{localStorage.setItem('yawmi-look',n)}catch(e){}}
+  lb.forEach(function(b){b.addEventListener('click',function(){setLook(b.dataset.set)})});
+  var lk=null;try{lk=localStorage.getItem('yawmi-look')}catch(e){}
+  if(lk==='2'||lk==='3')setLook(lk);
+  [].forEach.call(document.querySelectorAll('.nav a'),function(a){a.addEventListener('click',function(e){e.preventDefault()})});
+  render();
+})();
+</script>
+</body>
+</html>

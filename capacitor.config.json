@@ -1,0 +1,10 @@
+{
+  "appId": "com.mazen.yawmi",
+  "appName": "يومي",
+  "webDir": "www",
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#0F7A5C"
+    }
+  }
+}
