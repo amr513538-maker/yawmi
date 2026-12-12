@@ -789,7 +789,8 @@ async def t_lib(b):
     await f.locator('[data-lb=qp]').click(); s=one(await f.locator('#lb-sum').inner_text()); ok('lib: نص زيادة','450 جم · 19 جم بروتين · 603 سعرة' in s and (await f.locator('.stp b').inner_text())=='1½',s)
     await f.locator('[data-lb=log]').click(); D=await day(pg); m=[k for k,v in D['extra'].items() if v]
     ok('lib: اتسجل في إضافات الوجبة',m==['m3'] and D['extra']['m3']==[['L.kosh.0',1.5]],D.get('extra'))
-    v=one(await f.locator('#view').inner_text()); ok('lib: رسالة وكارت الإضافات','اتسجّل كشري (طبق صغير) ×1½ على السناك: 19 جم بروتين و603 سعرة.' in v and 'إضافات النهارده' in v and 'كشري (طبق صغير) ×1½ | على السناك · 19 جم بروتين · 603 سعرة' in v,v[:600])
+    ok('lib: التسجيل بيعلّم الوجبة «أكلتها»',D['ate'].get('m3') is True and not D['ate'].get('m4'),D.get('ate'))
+    v=one(await f.locator('#view').inner_text()); ok('lib: رسالة وكارت الإضافات','اتسجّل كشري (طبق صغير) ×1½ على السناك: 19 جم بروتين و603 سعرة. والسناك اتعلّم عليه «أكلتها».' in v and 'إضافات النهارده' in v and 'كشري (طبق صغير) ×1½ | على السناك · 19 جم بروتين · 603 سعرة' in v,v[:600])
     # بالجرام
     await f.locator('#lq').fill('صدور فراخ'); await f.locator('[data-lb=open][data-id="L.chbr"]').click(); d=one(await f.locator('.lbd').inner_text())
     ok('lib: مصدر USDA برقمه','USDA)، رقم 171477' in d,d[-200:])
@@ -798,6 +799,7 @@ async def t_lib(b):
     await f.locator('#lb-m').select_option('m4'); await f.locator('[data-lb=log]').click(); D=await day(pg); ok('lib: الجرامات اتحفظت',D['extra']['m4']==[['L.chbr.g',1.5]],D['extra'])
     await f.locator('#lq').fill('صدور فراخ'); await f.locator('[data-lb=open][data-id="L.chbr"]').click(); await f.locator('#lb-u').select_option('2'); await f.locator('#lb-g').fill('50'); await f.locator('#lb-m').select_option('m4'); await f.locator('[data-lb=log]').click()
     D=await day(pg); ok('lib: نفس الأكلة بتتجمع',D['extra']['m4']==[['L.chbr.g',2]],D['extra'])
+    v=one(await f.locator('#view').inner_text()); ok('lib: الوجبة متعلّمة قبل كده: من غير جملة العلامة','50 جم' in v and 'اتعلّم عليه' not in v.split('إضافات النهارده')[0],v[:300])
     # أكلاتي جوه المكتبة
     await f.locator('#lq').fill(''); await f.locator('[data-lb=cat][data-v=mine]').click(); nm=len((await fd(pg) or {}).get('foods') or []) or await pg.frame_locator('#frame').locator('body').evaluate('()=>Y.food().foods.length')
     ok('lib: قسم أكلاتي',await f.locator('#llist > ul > li').count()==nm and 'أكلتك' in await f.locator('#llist').inner_text())

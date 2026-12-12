@@ -444,8 +444,8 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
     else if(a==='qm')lu.qty=Math.max(.5,lu.qty-.5);
     else if(a==='qp')lu.qty=Math.min(10,lu.qty+.5);
     else if(a==='log'){var x=lFind(id),m=meal(lu.meal);if(!x||!m)return;var k=lPick(x);if(!(k[1]>0))return;
-      var l=st.day.extra[m.id]||(st.day.extra[m.id]=[]),q=l.filter(function(z){return z[0]===k[0]})[0];if(q)q[1]=Math.round((q[1]+k[1])*100)/100;else l.push([k[0],k[1]]);save();
-      lu.note='اتسجّل '+esc(Y.foodLabel(food(k[0]),k[1]))+' على '+esc(m.n)+': '+Math.round(k[3])+' جم بروتين و'+Math.round(k[4])+' سعرة.';lu.open=null}
+      var l=st.day.extra[m.id]||(st.day.extra[m.id]=[]),q=l.filter(function(z){return z[0]===k[0]})[0];if(q)q[1]=Math.round((q[1]+k[1])*100)/100;else l.push([k[0],k[1]]);var was=!!st.day.ate[m.id];st.day.ate[m.id]=true;save();
+      lu.note='اتسجّل '+esc(Y.foodLabel(food(k[0]),k[1]))+' على '+esc(m.n)+': '+Math.round(k[3])+' جم بروتين و'+Math.round(k[4])+' سعرة.'+(was?'':' و'+esc(m.n)+' اتعلّم عليه «أكلتها».');lu.open=null}
     else return;
     lbRe();if(a==='open'&&lu.open){var o=document.querySelector('.lbd');if(o&&o.scrollIntoView)o.scrollIntoView({block:'nearest'})}},true);
   document.addEventListener('input',function(ev){var t=ev.target;if(ui.tab!=='foods')return;
