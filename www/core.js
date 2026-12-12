@@ -98,9 +98,9 @@
   function mealBlocks(type,st){return blocks(type,st).filter(function(b){return !b.gym&&!(b.locked&&b.rest)})}
   function studySlot(type,st){var b=blocks(type||'work',st).filter(function(x){return x.study})[0];if(!b)return null;var m=Math.min(b.studyMin||60,b.e-b.s);return{s:b.e-m,e:b.e,name:b.n,id:b.id}}
   function day(k){var d=load(K.day+k,{});['on','skip'].forEach(function(x){d[x]=arr(d[x])});['moved','timer','sel','ate','extra','sup'].forEach(function(x){if(!isObj(d[x]))d[x]={}});
-    Object.keys(d.extra).forEach(function(m){d.extra[m]=arr(d.extra[m]).filter(Array.isArray)});Object.keys(d.timer).forEach(function(b){if(!isObj(d.timer[b]))delete d.timer[b]});if(d.prep!==undefined&&!isObj(d.prep))d.prep={};if(d.gw!==undefined&&!isObj(d.gw))delete d.gw;if(isObj(d.gw)){if(!isObj(d.gw.sets))d.gw.sets={};if(!isObj(d.gw.test))d.gw.test={}}if(d.prepAll!==undefined)d.prepAll=arr(d.prepAll).filter(function(x){return typeof x==='string'});return d}
+    Object.keys(d.extra).forEach(function(m){d.extra[m]=arr(d.extra[m]).filter(Array.isArray)});Object.keys(d.timer).forEach(function(b){if(!isObj(d.timer[b]))delete d.timer[b]});if(d.prep!==undefined&&!isObj(d.prep))d.prep={};if(d.gw!==undefined&&!isObj(d.gw))delete d.gw;if(d.wake!==undefined&&!(typeof d.wake==='number'&&d.wake>=0&&d.wake<1440&&d.wake===Math.round(d.wake)))delete d.wake;if(isObj(d.gw)){if(!isObj(d.gw.sets))d.gw.sets={};if(!isObj(d.gw.test))d.gw.test={}}if(d.prepAll!==undefined)d.prepAll=arr(d.prepAll).filter(function(x){return typeof x==='string'});return d}
   // اليوم فيه تسجيل حقيقي؟ (علامة، أكل، مكمل، نوم، أو مؤقت)
-  function hasData(d){var any=function(o){return Object.keys(o).some(function(i){return o[i]})};return d.on.length>0||any(d.ate)||any(d.sup)||typeof d.bed==='number'||Object.keys(d.timer).length>0||(isObj(d.prep)&&any(d.prep))||gwDone(d.gw)}
+  function hasData(d){var any=function(o){return Object.keys(o).some(function(i){return o[i]})};return d.on.length>0||any(d.ate)||any(d.sup)||typeof d.bed==='number'||typeof d.wake==='number'||Object.keys(d.timer).length>0||(isObj(d.prep)&&any(d.prep))||gwDone(d.gw)}
   function saveDay(k,d){if(d&&k===clock().today)try{d.plan=planOf(k,d)}catch(e){}store(K.day+k,d)}
   function snap(k){k=k||clock().today;try{if(k!==clock().today)return;var d=day(k);if(!hasData(d)&&!localStorage.getItem(K.day+k))return;saveDay(k,d)}catch(e){}}
   function dayKeys(){var out=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf(K.day)===0)out.push(k.slice(K.day.length))}}catch(e){}return out.sort()}
@@ -151,9 +151,9 @@
     var of=function(kind){return all.filter(function(a){return a.x.k===kind})},ok=function(a){return isDone(rec,a.x.id)||(a.x.k==='course'&&D.lib.done)};
     var allOk=function(kind){var l=of(kind);return l.length?l.every(ok):null};
     var cap=dayEndAt(k,st),mins=function(flag){var ms=0;D.blocks.forEach(function(o){var t=rec.timer[o.b.id];if(o.b[flag]&&t)ms+=(t.acc||0)+(t.start?Math.max(0,Math.min(Date.now(),cap)-t.start):0)});return Math.round(ms/60000)};
-    var nx=blocks(typeOf(addDays(k,1),st),st)[0],wake=nx?nx.s:390,last=D.blocks[D.blocks.length-1],bed=typeof rec.bed==='number'?rec.bed:(last?last.b.e:1440);
+    var nx=blocks(typeOf(addDays(k,1),st),st)[0],nw=day(addDays(k,1)).wake,wake=typeof nw==='number'?nw:(nx?nx.s:390),last=D.blocks[D.blocks.length-1],bed=typeof rec.bed==='number'?rec.bed:(last?last.b.e:1440);
     var o={d:k,off:D.type==='off',meal:of('meal').map(ok),cre:allOk('cre')===true,prep:allOk('prep')===true,sleep:allOk('sleep')===true,noc:!of('course').length,nog:!of('gym').length,
-      gym:allOk('gym')===true,course:allOk('course')===true,bed:bed,wake:wake,hasBed:typeof rec.bed==='number',has:hasData(rec),parts:{},na:{}};
+      gym:allOk('gym')===true,course:allOk('course')===true,bed:bed,wake:wake,hasBed:typeof rec.bed==='number',hasWake:typeof nw==='number',has:hasData(rec),parts:{},na:{}};
     // نفس حساب شاشة اليوم: العلامة اللي مالهاش بنود في اليوم ده ما بتتحسبش
     (st.marks||[]).forEach(function(m){var l=of(m.k);o.na[m.k]=!l.length;o.parts[m.k]=l.length?l.filter(ok).length/l.length:null});
     if(of('prep').length&&isObj(rec.prep)&&Object.keys(rec.prep).length){var ps=prepState(k,rec,st,f);if(ps.n){o.parts.prep=ps.c/ps.n;o.prep=ps.c===ps.n}}

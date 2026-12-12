@@ -656,6 +656,39 @@ async def t_train(b):
     ok('train: اليوم شغال مع البيانات التالفة','تمرين النهارده' in await pg.frame_locator('#frame').locator('.gp').inner_text())
     await ctx.close()
 
+async def t_wake(b):
+    # صحيت: ساعة الصحيان الحقيقية، مدة النوم من ساعة نوم امبارح، تحذير أقل من 7، ومهمة «صحيان» بتتعلم لوحدها
+    U=lambda h,m,d=12:datetime.datetime(2026,12,d,h,m,tzinfo=datetime.timezone.utc)
+    seed={'yawmi-day-2026-12-11':json.dumps({'on':[],'bed':1435})}
+    wk=lambda f:f.locator('li.wk')
+    task=lambda f:f.locator('.items li:has(.tx:text-is("صحيان")) input')
+    ctx,pg=await newctx(b,when=U(4,40),seed=seed); f=pg.frame_locator('#frame')   # 6:40 ص القاهرة
+    t=one(await wk(f).inner_text()); ok('wake: الزرار في أول بلوك','صحيت؟' in t and 'صحيت دلوقتي' in t and await f.locator('li.st-now li.wk').count()==1,t)
+    await f.locator('[data-wk=now]').click(); d=await ls(pg,'yawmi-day-2026-12-12')
+    ok('wake: الساعة اتسجلت',d.get('wake')==400,d.get('wake'))
+    ok('wake: مهمة صحيان اتعلمت لوحدها',await task(f).is_checked())
+    t=one(await wk(f).inner_text()); ok('wake: مدة النوم وتحذير','صحيت 6:40 ص' in t and 'نمت 6 ساعات و45 دقيقة، أقل من 7 ساعات' in t,t)
+    t=one(await f.locator('.slw').inner_text()); ok('wake: تحذير فوق الرقم اليومي',t=='نومك امبارح 6 ساعات و45 دقيقة، أقل من 7 ساعات.',t)
+    r=await pg.evaluate("()=>{var r=Y.record('2026-12-11');return [r.hrs,r.hasWake]}"); ok('wake: المتابعة بتحسب بنفس الرقم',r==[6.75,True],r)
+    await f.locator('[data-wk=pick]').click(); await f.locator('#wk-t').fill('07:25'); await f.locator('[data-wk=save]').click()
+    t=one(await wk(f).inner_text()); ok('wake: اختيار الساعة ونوم 7 ونص من غير تحذير','صحيت 7:25 ص' in t and 'نمت 7 ساعات ونص' in t and 'أقل' not in t and await f.locator('.slw').count()==0,t)
+    await f.locator('[data-wk=undo]').click(); d=await ls(pg,'yawmi-day-2026-12-12')
+    ok('wake: تراجع بيشيل الساعة وعلامة صحيان','wake' not in d and not await task(f).is_checked(),d)
+    r=await pg.evaluate("()=>{var r=Y.record('2026-12-11');return [r.hrs,r.hasWake]}"); ok('wake: من غير تسجيل يرجع لبداية أول بلوك',r==[6+35/60,False],r)
+    await ctx.close()
+    # امبارح ميعاد النوم مش متسجل
+    ctx,pg=await newctx(b,when=U(4,40)); f=pg.frame_locator('#frame'); await f.locator('[data-wk=now]').click()
+    t=one(await wk(f).inner_text()); ok('wake: من غير ميعاد نوم امبارح','مدة النوم مش محسوبة' in t and await f.locator('.slw').count()==0,t)
+    await ctx.close()
+    # بعد بلوك الصبح من غير تسجيل
+    ctx,pg=await newctx(b,when=U(8,0),seed=seed); f=pg.frame_locator('#frame'); await f.locator('.bk-h:has-text("الصبح")').click()
+    t=one(await wk(f).inner_text()); ok('wake: بعد البلوك بيسأل وبيقول الافتراض','صحيت الساعة كام؟' in t and 'هحسبه 6:30 ص' in t and await f.locator('[data-wk=now]').count()==0,t)
+    await ctx.close()
+    # بيانات تالفة
+    ctx,pg=await newctx(b,when=U(4,40),seed={'yawmi-day-2026-12-12':json.dumps({'on':[],'wake':'x'}),'yawmi-day-2026-12-13':json.dumps({'on':[],'wake':5000})})
+    r=await pg.evaluate("()=>[Y.day('2026-12-12').wake,Y.day('2026-12-13').wake]"); ok('wake: قيمة تالفة بتتشال',r==[None,None],r)
+    await ctx.close()
+
 async def t_plan(b):
     ctx,pg=await newctx(b)
     P=await pg.evaluate("()=>YawmiNative.plan(Y)")
@@ -727,7 +760,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])

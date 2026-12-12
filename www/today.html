@@ -222,8 +222,9 @@ button.tagb{cursor:pointer;border-style:dashed}
           :'<div class="hero-top"><small>خلص</small></div><h2>اليوم خلص</h2><p>اليوم الجديد يبدأ '+(S.dayEnd?'بعد '+fmt(S.dayEnd):'12 ص')+'.</p>';}
     }
     var sc=score();
-    $('sum').innerHTML=sc.n?'<div class="sum-h"><h2>الرقم اليومي</h2><b>'+sc.s+' من 100</b></div><div class="bar"><i style="width:'+sc.s+'%"></i></div><div class="chips">'+sc.chips+'</div>'
-      :'<div class="sum-h"><h2>الرقم اليومي</h2><b>–</b></div><p style="margin:0;font-size:13px">مفيش علامات في اليوم ده.</p>';
+    var smn=view===C.today?sleptMin():null,sw=smn!==null&&smn<Y.sleepMin(S)?'<p class="slw" role="status">نومك امبارح '+slDur(smn)+'، أقل من '+slDur(Y.sleepMin(S))+'.</p>':'';
+    $('sum').innerHTML=sw+(sc.n?'<div class="sum-h"><h2>الرقم اليومي</h2><b>'+sc.s+' من 100</b></div><div class="bar"><i style="width:'+sc.s+'%"></i></div><div class="chips">'+sc.chips+'</div>'
+      :'<div class="sum-h"><h2>الرقم اليومي</h2><b>–</b></div><p style="margin:0;font-size:13px">مفيش علامات في اليوم ده.</p>');
     var h='';
     if(!B.length)h='<li class="gap"><span></span><span class="rail"></span><span class="gtx">مفيش بلوكات لليوم ده. ضيفها من الإعدادات.</span></li>';
     B.forEach(function(o,i){var b=o.b;
@@ -235,7 +236,7 @@ button.tagb{cursor:pointer;border-style:dashed}
       if(isOpen&&bt)h+='<div class="timer bt"><b><span>مؤقت '+esc(b.n)+'</span><i class="tm-live" data-b="'+b.id+'" style="font-style:normal">'+hms(bel)+'</i></b>'
         +'<button type="button" class="btn'+(brun?'':' primary')+'" data-btimer="'+i+'">'+(brun?'إيقاف مؤقت':(bel?'كمّل':'ابدأ'))+'</button>'
         +'<button type="button" class="btn" data-btreset="'+i+'"'+(bel||brun?'':' disabled')+'>صفّر</button></div>';
-      if(isOpen){h+='<ul class="items">';
+      if(isOpen){h+='<ul class="items">'+(i===0?wakeLi(b):'');
         if(!it.length)h+='<li class="info">'+(b.rest?'راحة':'مفيش مهام في البلوك ده')+'</li>';
         it.forEach(function(q){var x=q.x,sk=has(rec.skip,x.id);
           h+='<li'+(sk?' class="skipd"':'')+'><label><input type="checkbox" data-id="'+esc(x.id)+'"'+(done(x)?' checked':'')+(rel>0?' disabled':'')+'><span><b class="tx">'+esc(x.t)+'</b>'
@@ -247,7 +248,7 @@ button.tagb{cursor:pointer;border-style:dashed}
       h+='</div></li>'});
     $('tl').innerHTML=h}
 
-  document.querySelector('.body').addEventListener('click',function(ev){var t=ev.target.closest('button');if(!t)return;var d=t.dataset,i,b;if(d.slp){sleepAct(d.slp);return}if(d.prepadd){prepAdd=true;render();var e=$('prep-in');if(e)e.focus();return}if(d.prepdel){var st=Y.settings(),it=(st.prepList||[]).filter(function(q){return q.id===d.prepdel})[0];if(!it)return;Y.confirm('تشيل «'+esc(it.t)+'» من القايمة؟','هتختفي من قايمة التجهيز كل يوم. اللي اتعلم عليه قبل كده مش هيتأثر.',function(){var s2=Y.settings();s2.prepList=s2.prepList.filter(function(q){return q.id!==d.prepdel});Y.store(Y.K.set,s2);render()},'شيل');return}
+  document.querySelector('.body').addEventListener('click',function(ev){var t=ev.target.closest('button');if(!t)return;var d=t.dataset,i,b;if(d.slp){sleepAct(d.slp);return}if(d.wk){wakeAct(d.wk);return}if(d.prepadd){prepAdd=true;render();var e=$('prep-in');if(e)e.focus();return}if(d.prepdel){var st=Y.settings(),it=(st.prepList||[]).filter(function(q){return q.id===d.prepdel})[0];if(!it)return;Y.confirm('تشيل «'+esc(it.t)+'» من القايمة؟','هتختفي من قايمة التجهيز كل يوم. اللي اتعلم عليه قبل كده مش هيتأثر.',function(){var s2=Y.settings();s2.prepList=s2.prepList.filter(function(q){return q.id!==d.prepdel});Y.store(Y.K.set,s2);render()},'شيل');return}
     if(d.open!==undefined){var oi=-1;B.forEach(function(o,j){if(o.b.id===d.open)oi=j});var cur=open[d.open]!==undefined?open[d.open]:(oi>-1&&defOpen(oi));open[d.open]=!cur}
     else if(d.replan!==undefined){replan=replan===d.replan?null:d.replan}
     else if(d.move!==undefined){var tg=targetOf();if(tg<0)return;left(+d.move).forEach(function(q){rec.moved[q.x.id]=B[tg].b.id});open[B[tg].b.id]=true;replan=null;saveDay()}
@@ -261,6 +262,27 @@ button.tagb{cursor:pointer;border-style:dashed}
     if(x&&x.k==='prep'){var pl=Y.prepItems(view,S);rec.prep={};if(on)pl.items.forEach(function(q){rec.prep[q.id]=true});prepSync();saveDay();render();return}
     Y.setDone(rec,id,on);if(x&&x.k==='sleep'){var sb=null;B.forEach(function(o){o.items.forEach(function(q){if(q.id===id)sb=o.b})});if(on&&view===C.today&&sb&&C.min>=sb.e){Y.setDone(rec,id,false);rec.late=true;rec.bed=C.min}else if(on&&view===C.today&&sb&&C.min>=sb.s-60){rec.bed=C.min;delete rec.late}else if(!on){delete rec.bed;delete rec.late}}saveDay();render()});
   // النوم: الميعاد هو نهاية بلوك مهمة النوم. بعده النوم بيتسجل متأخر بساعته
+
+  // ---- صحيت: ساعة الصحيان الحقيقية في أول بلوك. مدة النوم من Y.record (نفس رقم المتابعة)، ومهمة «صحيان» بتتعلم لوحدها
+  var wkPick=false;
+  function plH(n){return n===1?'ساعة':(n===2?'ساعتين':(n<=10?n+' ساعات':n+' ساعة'))}
+  function plM(n){return n===1?'دقيقة':(n===2?'دقيقتين':(n<=10?n+' دقايق':n+' دقيقة'))}
+  function slDur(m){var h=Math.floor(m/60),mm=m%60;return !h?plM(mm):(mm===0?plH(h):(mm===30?plH(h)+' ونص':plH(h)+' و'+plM(mm)))}
+  function sleptMin(){if(typeof rec.wake!=='number')return null;var r=Y.record(shift(view,-1),S);return r.hrs===null||!r.hasWake?null:Math.round(r.hrs*60)}
+  function wakeLi(b){var isT=view===C.today,w=typeof rec.wake==='number'?rec.wake:null,bt=function(a,l,c){return '<button type="button" class="btn'+(c?' '+c:'')+'" data-wk="'+a+'">'+l+'</button>'},sm=sleptMin(),need=Y.sleepMin(S),h='';
+    var pick=wkPick?'<div class="slp-pick"><input class="field" type="time" id="wk-t" aria-label="صحيت الساعة كام" value="'+(w!==null?pad(Math.floor(w/60))+':'+pad(w%60):'')+'">'+bt('save','سجّل','primary')+'</div>':'';
+    if(w!==null)h='<span class="wk-t"><b>صحيت '+fmt(w)+'</b>'+(sm===null?'<small>ميعاد نومك امبارح مش متسجل، فمدة النوم مش محسوبة.</small>':'<small class="'+(sm<need?'warn':'good')+'">نمت '+slDur(sm)+(sm<need?'، أقل من '+slDur(need):'')+'</small>')+'</span><div class="slp">'+bt('pick','عدّل الساعة')+bt('undo','تراجع')+'</div>'+pick;
+    else if(view>C.today)return '';
+    else if(isT&&C.min<b.e)h='<span class="wk-t"><b>صحيت؟</b><small>سجّل الساعة عشان مدة نومك تتحسب صح.</small></span><div class="slp">'+bt('now','صحيت دلوقتي','primary')+bt('pick','اختار الساعة')+'</div>'+pick;
+    else h='<span class="wk-t"><b>صحيت الساعة كام؟</b><small>ما اتسجلش. لو ما سجلتش، هحسبه '+fmt(b.s)+' (بداية أول بلوك).</small></span><div class="slp">'+bt('pick','اختار الساعة','primary')+'</div>'+pick;
+    return '<li class="wk">'+h+'</li>'}
+  function wakeTask(on){if(!B[0])return;B[0].items.forEach(function(q){if(String(q.t||'').trim()==='صحيان')Y.setDone(rec,q.id,on)})}
+  function wakeAct(a){if(view>C.today)return;
+    if(a==='now'){if(view!==C.today)return;rec.wake=C.min;wkPick=false;wakeTask(true)}
+    else if(a==='pick')wkPick=!wkPick;
+    else if(a==='save'){var v=($('wk-t')||{}).value;if(!/^\d\d:\d\d$/.test(v||''))return;rec.wake=+v.slice(0,2)*60+ +v.slice(3,5);wkPick=false;wakeTask(true)}
+    else if(a==='undo'){delete rec.wake;wkPick=false;wakeTask(false)}
+    saveDay();render()}
   var slpPick=false;
   function dlTxt(m){return m%1440===0?'12 بالليل':fmt(m)}
   function sleepRow(x,b){var isT=view===C.today,bed=typeof rec.bed==='number'?rec.bed:null,dl=b.e,h='',bt=function(a,l,c){return '<button type="button" class="btn'+(c?' '+c:'')+'" data-slp="'+a+'">'+l+'</button>'};

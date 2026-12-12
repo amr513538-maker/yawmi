@@ -99,3 +99,10 @@ body{background:transparent!important;padding:0!important;margin:0}
 .gx .lnk{justify-self:start}
 .gp .msg{border-radius:10px;padding:8px 10px;background:var(--soft);font-size:14px;font-weight:700}
 .gp .hint{margin:0;font-size:13px;color:var(--muted)}
+/* صحيت: ساعة الصحيان ومدة النوم */
+.items li.wk{display:flex;flex-direction:column;gap:6px;padding:8px 0 10px}
+.items li.wk .wk-t{display:flex;flex-direction:column;gap:2px}
+.items li.wk .wk-t b{font-size:15px}.items li.wk .wk-t small{font-size:13px;color:var(--muted)}
+.items li.wk small.warn{color:var(--now);font-weight:700}.items li.wk small.good{color:var(--accent);font-weight:700}
+.items li.wk .slp,.items li.wk .slp-pick{margin-inline-start:0;padding:0}
+.slw{margin:0 0 8px;padding:8px 10px;border-radius:10px;background:var(--now);color:#fff;font-size:14px;font-weight:700}
