@@ -70,7 +70,7 @@ async def t_food(b):
     f=await go(pg,'food')
     ok('food: الحكم الأولي',(await f.locator('.verdict').inner_text())=='ناقص 480 سعرة',await f.locator('.verdict').inner_text())
     ok('food: اللي اتعلم في اليوم ظاهر هنا','الفطار ✓' in await f.locator('.mh').first.inner_text())
-    ok('food: شريط البروتين من أكل اليوم','48 من 115' in await f.locator('.kv b').first.inner_text())
+    ok('food: شريط البروتين من أكل اليوم','48 جم · الهدف من 115 لـ158' in await f.locator('.kv b').first.inner_text())
     # وجبة من هنا تظهر في اليوم
     await f.locator('.mh:has-text("العشا")').click(); await f.locator('[data-act=ate]').click()
     # ميعاد خارج البلوكات (وقت المواصلات)
@@ -730,6 +730,36 @@ async def t_ptrain(b):
     ok('ptrain: من غير بيانات تمرين','لسه ما سجلتش قياس' in t and 'مفيش تمارين متسجلة في الفترة دي' in t and 'محتاج 3 تمارين على الأقل' in t,t[-500:])
     await ctx.close()
 
+async def t_protein(b):
+    # هدف البروتين: مدى من 1.6 لـ 2.2 جم لكل كيلو من آخر وزن مسجّل
+    async def card(pg):
+        f=await go(pg,'food'); return f,one(await f.locator('#view .card').first.inner_text())
+    ctx,pg=await newctx(b); f,c=await card(pg)
+    ok('protein: المدى على 72 كجم','الهدف من 115 لـ158' in c and 'خطة اليوم كلها: 129 جم · ✓ في المدى' not in c and 'خطة اليوم كلها: 129 جم · في المدى' in c,c[:400])
+    ok('protein: الحكم من غير نقص بروتين','بروتين' not in c.split(' | ')[0],c.split(' | ')[0])
+    ok('protein: الشريط فيه منطقة المدى',await f.locator('.bar2.pz .zone').count()==1 and 'والهدف من 115 لـ158 جم' in (await f.locator('.bar2.pz').get_attribute('aria-label')))
+    ok('protein: أرقام الحدين تحت الشريط',one(await f.locator('.tk').inner_text())=='115 | 158')
+    v=one(await f.locator('#view').inner_text()); ok('protein: سطر الهدف تحت','هدف البروتين من 115 لـ158 جم محسوب من وزنك (72 كجم)' in v)
+    ok('protein: الشرح مقفول',not await f.locator('.pwhy').evaluate('e=>e.open'))
+    await f.locator('.pwhy summary').click(); w=one(await f.locator('.pwhy').inner_text())
+    ok('protein: ليه الهدف ده','الحد الأدنى 115 جم (1.6 جم لكل كيلو)' in w and 'الحد الأعلى 158 جم (2.2 جم لكل كيلو)' in w and 'كل وجبة 29 جم أو أكتر' in w and 'آخر وزن سجلته (72 كجم)' in w and 'Morton' in w,w)
+    await pg.evaluate("()=>{var d=Y.day('2026-12-12');d.ate={m1:true,m2:true};d.extra={m4:[['chicken',2]]};Y.saveDay('2026-12-12',d)}"); await pg.reload(); await pg.wait_for_timeout(500)
+    f,c=await card(pg)
+    ok('protein: فوق الحد الأعلى','فوق الحد الأعلى بـ41 جم' in c and 'الزيادة فوق 158 جم مش هتبني عضل أكتر' in c and c.startswith('خطة النهارده كفاية'),c[:500])
+    ok('protein: المأكول في السطر','89 جم · الهدف من 115 لـ158' in c,c[:200])
+    await ctx.close()
+    seed={'yawmi-dash':json.dumps({'w':[{'d':'2026-12-01','v':84},{'d':'2026-12-11','v':85}]})}
+    ctx,pg=await newctx(b,seed=seed); f,c=await card(pg)
+    ok('protein: المدى بيتحسب من آخر وزن','الهدف من 136 لـ187' in c and 'أقل من الحد الأدنى بـ7 جم' in c,c[:400])
+    ok('protein: الحكم ناقص من الحد الأدنى',c.startswith('ناقص 7 جم بروتين'),c[:80])
+    ok('protein: اقتراحات تكملة',await f.locator('#view .fix [data-act=addx]').count()>=1)
+    await f.locator('[data-act=auto]').click(); await pg.wait_for_timeout(300); c=one(await f.locator('#view .card').first.inner_text())
+    ok('protein: اقترح يوم بيقرّب لأقرب حاجة لما مفيش اختيارات توصل',('أقل من الحد الأدنى بـ1 جم' in c) and c.startswith('ناقص 1 جم بروتين'),c[:200])
+    await ctx.close()
+    ctx,pg=await newctx(b); f=await go(pg,'food'); await f.locator('[data-act=auto]').click(); await pg.wait_for_timeout(300); c=one(await f.locator('#view .card').first.inner_text())
+    ok('protein: اقترح يوم كامل جوه المدى','· في المدى' in c,c[:400])
+    await ctx.close()
+
 async def t_prov(b):
     # التموين: النظام، الجلسات، الكميات، التلاجة (3 لـ 4 أيام)، الأكلات اللي بتتطبخ، وقائمة الشراء
     U=lambda d:datetime.datetime(2026,12,d,16,30,tzinfo=datetime.timezone.utc)
@@ -844,7 +874,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])

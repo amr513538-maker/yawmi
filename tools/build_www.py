@@ -81,7 +81,15 @@ p.rep("    if(a==='tab')keep(","""    if(a==='psys')keep(function(){pv().sys=d.v
     else if(a==='frdel'){var b0=st.fridge.filter(function(b){return b.d===d.d})[0];if(!b0)return;confirmDel('تشيل أكل '+dk(b0.d)+' من التلاجة؟','هيتشال من قايمة التلاجة بس. لو لسه فيه أكل، سيبه.',function(){st.fridge=st.fridge.filter(function(b){return b.d!==d.d});save()},'شيل')}
     else if(a==='tab')keep(""")
 p.rep("  $('view').addEventListener('change',function(ev){var t=ev.target,d=t.dataset;","  $('view').addEventListener('change',function(ev){var t=ev.target,d=t.dataset;if(d.ck){var f0=food(d.ck);if(f0){f0.cook=+t.value;save();var cd=document.querySelector('.ckd'),op=cd&&cd.open,y=window.scrollY;render();cd=document.querySelector('.ckd');if(cd)cd.open=op;window.scrollTo(0,y)}return}")
-shell('food',p.js,'الأكل',css=('food_prov.css',))
+# هدف البروتين: مدى من 1.6 لـ 2.2 جم لكل كيلو بدل رقم ثابت
+p.rep("PMIN=Math.round(1.6*W);","PMIN=Math.round(1.6*W),PMAX=Math.round(2.2*W);")
+p.rep("    return{T:T,bad:bad,fx:fx,over:kl<-300,pl:pl}}","    return{T:T,bad:bad,fx:fx,over:kl<-300,pl:pl,hi:Math.max(0,p-PMAX)}}")
+p.rep("  function tabDay(){",rd('src/food_protein.js')+"  function tabDay(){")
+p.rep("+bar('البروتين',v.T.ea.p,v.T.pl.p,PMIN,'جم')+","+pbar(v)+")
+p.rep("+(v.over?'<p class=\"hint\">قلّل:","+(v.hi>0?'<p class=\"hint\">الزيادة فوق '+PMAX+' جم مش هتبني عضل أكتر. لو عايز توفّر، شيل إضافة أو اختار اختيار أخف في وجبة.</p>':'')+pwhy()+(v.over?'<p class=\"hint\">قلّل:")
+p.rep("هدف البروتين '+PMIN+' جم محسوب من وزنك ('+W+' كجم)،","هدف البروتين من '+PMIN+' لـ'+PMAX+' جم محسوب من وزنك ('+W+' كجم)،")
+p.rep("var ok=p>=PMIN&&Math.abs(k-st.kcal)<=200,s=ok?10000-c:","var ok=p>=PMIN&&Math.abs(k-st.kcal)<=200,s=ok?10000-c-Math.max(0,p-PMAX)*20:")
+shell('food',p.js,'الأكل',css=('food_prov.css','food_protein.css'))
 
 # ---------- الإعدادات
 p=P('settings',mockjs('settings'))
@@ -349,7 +357,7 @@ p.js=re.sub(r'\bY\.','YW.',p.js)
 left=[m.group(0) for m in re.finditer(r"[^'<>]{0,60}(نموذج|في التطبيق|للعرض|مثال|pdf|PDF)[^'<>]{0,60}",p.js)]
 print('progress leftovers:'); [print('   ',x) for x in left]
 shell('progress','var YW=window.Y;\n'+p.js,'المتابعة',css=('progress_train.css',))
-for f in ['core.js','app.css','train.css','progress_train.css','food_prov.css']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
+for f in ['core.js','app.css','train.css','progress_train.css','food_prov.css','food_protein.css']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
 # صور التمارين (Free Exercise DB، ملكية عامة): src/ex → www/ex
 os.makedirs(os.path.join(R,'www','ex'),exist_ok=True)
 for f in sorted(os.listdir(os.path.join(R,'src','ex'))):
