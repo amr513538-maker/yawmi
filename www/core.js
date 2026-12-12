@@ -13,6 +13,10 @@
       if(v===undefined||v===null||(Array.isArray(d)!==Array.isArray(v))||(isObj(d)&&!isObj(v))){st[k]=clone(d);dirty=true}
       else if(isObj(d)&&k!=='sched'&&k!=='days'&&fill(v,d))dirty=true});return dirty}
   function load(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?v:d}catch(e){return d}}
+  // جمع العدد بالعربي: 1 «يوم واحد»، 2 «يومين»، 3–10 «3 أيام»، 11+ «11 يوم». الصفر بالمفرد
+  function plural(n,one,two,few,many){n=+n||0;many=many||String(one).split(' ')[0];var a=Math.abs(n)%100;return n===1?one:(n===2?two:n+' '+(a>=3&&a<=10?few:many))}
+  // رقم من كتابة المستخدم: الأرقام العربي والفارسي، والفاصلة العشرية (٫ أو ,). غير كده NaN
+  function num(v){v=String(v==null?'':v).trim().replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).replace(/[\u06F0-\u06F9]/g,function(c){return c.charCodeAt(0)-0x6F0}).replace(/[\u066B,]/g,'.');return /^\d+(\.\d+)?$|^\.\d+$/.test(v)?+v:NaN}
   function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}changed(k)}
   var nt=null;
   function changed(k){try{if(window.parent&&window.parent!==window)window.parent.postMessage({yawmiChanged:k},'*')}catch(e){}}
@@ -138,6 +142,13 @@
     var dw=toDate(k).getDay(),c=studySlot(typeOf(k,st),st)?(db.courses.filter(function(x){return x.status==='active'&&x.days.indexOf(dw)>-1})[0]||null):null,lg=db.log.filter(function(l){return l.d===k}),own=c?lg.filter(function(l){return l.id===c.id}):lg;
     return{c:c,done:own.length>0,ms:lg.reduce(function(a,l){return a+(numv(l.ms,0))},0),n:lg.reduce(function(a,l){return a+(numv(l.n,0))},0),cid:own[0]?own[0].id:(lg[0]?lg[0].id:(c?c.id:''))}}
 
+  // علامة الحصة من شاشة اليوم بتتكتب في سجل الكورس نفسه (مصدر واحد). الشيل بيمسح سجل اليوم ده للكورس ده ويرجّع فيديوهاته
+  function courseLog(k,cid){return lib().log.filter(function(l){return l.d===k&&l.id===cid})}
+  function courseMark(k,cid,on){var db=lib(),c=db.courses.filter(function(x){return x.id===cid})[0];if(!c)return false;
+    if(on){if(!db.log.some(function(l){return l.d===k&&l.id===cid}))db.log.push({d:k,ms:0,n:0,nums:[],id:cid,t:Date.now()})}
+    else db.log.filter(function(l){return l.d===k&&l.id===cid}).forEach(function(l){if(Array.isArray(c.set)){arr(l.nums).forEach(function(x){var q=c.set.indexOf(x);if(q>-1)c.set.splice(q,1)});c.done=c.set.length}db.log.splice(db.log.indexOf(l),1)});
+    store(K.lib,db);return true}
+
   // بنود اليوم لكل بلوك: مهام البلوك + الوجبات + المكملات. دي اللي شاشة اليوم بترسمها، واللي الرقم اليومي بيتحسب منها.
   var PB=['id','n','s','e','color','timer','gym','study','studyMin','rest','locked'];
   function planOf(k,rec,st,f){var D=liveItems(k,st,f,rec);return{type:D.type,blocks:D.blocks.map(function(o){var b={};PB.forEach(function(x){if(o.b[x]!==undefined)b[x]=o.b[x]});
@@ -195,7 +206,7 @@
         if(T.gym)bl.filter(function(b){return b.gym}).forEach(function(b){add('gym:'+b.id,b.s,'ميعاد '+b.n,'يلا انزل','gym',undefined,R&&R.gym)});
         var w=st.timer&&st.timer.warn;
         if(w>0)bl.filter(function(b){return b.timer&&b.e-b.s>w}).forEach(function(b){if(b.gym?!T.gym:b.study&&(!T.course||!lt.c))return;
-          add('warn:'+b.id,b.e-w,'باقي '+w+' دقايق في '+b.n,b.study?'خلّص الحصة في ميعادها عشان اللي بعدها':'اخرج في ميعادك عشان اللي بعده','warn',0,b.gym?R&&R.gym:b.study?R&&R.course:false)});
+          add('warn:'+b.id,b.e-w,'باقي '+plural(w,'دقيقة','دقيقتين','دقايق','دقيقة')+' في '+b.n,b.study?'خلّص الحصة في ميعادها عشان اللي بعدها':'اخرج في ميعادك عشان اللي بعده','warn',0,b.gym?R&&R.gym:b.study?R&&R.course:false)});
         if(T.course&&lt.c){var sl=studySlot(type,st);if(sl)add('course',sl.s,'حصة '+lt.c.name,fmt(sl.s)+' – '+fmt(sl.e),'course',undefined,R&&R.course)}
         if(T.prep){var pb=bl.filter(function(x){return x.tasks.some(function(t){return t.m==='prep'})})[0];if(pb)add('prep',pb.s,'جهّز بكرة','الأكل، الهدوم، وشنطة الجيم','prep',undefined,R&&R.prep)}
         if(T.sleep){var sb=bl.filter(function(x){return x.tasks.some(function(t){return t.m==='sleep'})})[0];if(sb)add('sleep',sb.e-15,'ميعاد النوم','اقفل كل حاجة ونام','sleep',0,R&&R.sleep)}
@@ -319,6 +330,6 @@
     if(document.body)start();else document.addEventListener('DOMContentLoaded',start)}
 
   window.Y={dmy:dmy,enhanceDates:enhanceDates,confirm:confirmBox,K:K,COL:COL,uid:uid,clone:clone,load:load,store:store,key:key,toDate:toDate,addDays:addDays,fmt:fmt,B:B,tk:tk,defaults:defaults,settings:settings,foodDefaults:foodDefaults,food:food,
-    clock:clock,natural:natural,typeOf:typeOf,setType:setType,blocks:blocks,gymBlock:gymBlock,mealBlocks:mealBlocks,studySlot:studySlot,day:day,saveDay:saveDay,dayKeys:dayKeys,hasData:hasData,snap:snap,planOf:planOf,closeStale:closeStale,dayEndAt:dayEndAt,notifPlan:notifPlan,mealsOf:mealsOf,supsOf:supsOf,
+    clock:clock,natural:natural,typeOf:typeOf,setType:setType,blocks:blocks,gymBlock:gymBlock,mealBlocks:mealBlocks,studySlot:studySlot,day:day,saveDay:saveDay,dayKeys:dayKeys,hasData:hasData,snap:snap,planOf:planOf,closeStale:closeStale,dayEndAt:dayEndAt,notifPlan:notifPlan,courseLog:courseLog,plural:plural,num:num,courseMark:courseMark,mealsOf:mealsOf,supsOf:supsOf,
     lib:lib,libToday:libToday,mealLabel:mealLabel,foodById:foodById,foodLabel:foodLabel,frac:frac,libItem:libItem,dayItems:dayItems,isDone:isDone,setDone:setDone,record:record,weight:weight,weights:weights,sleepMin:sleepMin,EXDB:EXDB,MUS:MUS,MUO:MUO,exImg:exImg,TRPRE:TRPRE,trainSys:trainSys,trainDay:trainDay,trainVol:trainVol,lastTest:lastTest,e1rm:e1rm,gwDone:gwDone,cleanSys:cleanSys,prepItems:prepItems,prepState:prepState,gainBand:gainBand,weeksTo:weeksTo,exportAll:exportAll,validBackup:validBackup,importAll:importAll,wipe:wipe,applyLook:applyLook,changed:changed};
 })();

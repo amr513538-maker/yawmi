@@ -98,6 +98,9 @@
     render()});
   $('tl').addEventListener('change',function(ev){var pid=ev.target.dataset.prep;if(pid){rec.prep=rec.prep||{};if(ev.target.checked)rec.prep[pid]=true;else delete rec.prep[pid];prepSync();saveDay();render();return}var id=ev.target.dataset.id;if(!id)return;var on=ev.target.checked,x=null;B.forEach(function(o){o.items.forEach(function(q){if(q.id===id)x=q})});
     if(x&&x.k==='prep'){var pl=Y.prepItems(view,S);rec.prep={};if(on)pl.items.forEach(function(q){rec.prep[q.id]=true});prepSync();saveDay();render();return}
+    if(x&&x.k==='course'&&D.lib.c){var cid=D.lib.c.id,cl=Y.courseLog(view,cid),ms=cl.reduce(function(a,l){return a+(+l.ms||0)},0),nv=cl.reduce(function(a,l){return a+(+l.n||0)},0),go=function(){Y.setDone(rec,id,false);saveDay();Y.courseMark(view,cid,on);render()};
+      if(!on&&(ms||nv)){ev.target.checked=true;Y.confirm('تشيل الحصة؟','حصة «'+D.lib.c.name+'» متسجلة'+(ms?' بـ'+dur(Math.round(ms/60000)):'')+(nv?' و'+Y.plural(nv,'فيديو واحد','فيديوهين','فيديوهات','فيديو'):'')+'. هتتمسح من سجل الكورس'+(nv?'، والفيديوهات هترجع «لسه»':'')+'.',go,'شيل');return}
+      go();return}
     Y.setDone(rec,id,on);if(x&&x.k==='sleep'){var sb=null;B.forEach(function(o){o.items.forEach(function(q){if(q.id===id)sb=o.b})});if(on&&view===C.today&&sb&&C.min>=sb.e){Y.setDone(rec,id,false);rec.late=true;rec.bed=C.min}else if(on&&view===C.today&&sb&&C.min>=sb.s-60){rec.bed=C.min;delete rec.late}else if(!on){delete rec.bed;delete rec.late}}saveDay();render()});
   // النوم: الميعاد هو نهاية بلوك مهمة النوم. بعده النوم بيتسجل متأخر بساعته
 

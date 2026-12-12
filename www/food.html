@@ -213,6 +213,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   var DEF=Y.foodDefaults();
   var PRE=[['بروتين','سكوب',24,120,'post'],['ماس جينر','سكوب',20,380,'post'],['كرياتين','5 جم',0,0,'pre'],['فيتامين د','حباية',0,0,'meal:m1'],['أوميجا 3','كبسولة',0,0,'meal:m2'],['مكمل تاني','جرعة',0,0,'time']];
   var st=Y.food();st.dtype=Y.typeOf(TODAY,S);st.look=S.look;st.day=Y.day(TODAY);
+  (function(){var b=st.bought&&typeof st.bought==='object'?st.bought:{};Object.keys(b).forEach(function(k){if(b[k]===true)b[k]=TODAY;else if(typeof b[k]!=='string'||Y.addDays(b[k],7)<=TODAY)delete b[k]});st.bought=b})();
   function save(){var o=Y.clone(st);delete o.day;delete o.dtype;delete o.look;Y.store(KEY,o);var cur=Y.day(TODAY);['sel','ate','extra','sup'].forEach(function(k){cur[k]=st.day[k]});Y.saveDay(TODAY,cur);st.day=cur}
   var ui={tab:'day',open:null,fq:'',ff:'all',fed:null,sed:null,err:'',note:'',addm:false,sc:'none'};
 
@@ -231,7 +232,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
     meals().forEach(function(m){var x=tot(items(m));pl.p+=x.p;pl.k+=x.k;if(st.day.ate[m.id]){ea.p+=x.p;ea.k+=x.k}});
     sups().forEach(function(x){pl.p+=x.s.p;pl.k+=x.s.k;if(st.day.sup[x.s.id]){ea.p+=x.s.p;ea.k+=x.s.k}});
     return{pl:pl,ea:ea}}
-  function weakest(key){var ms=meals(),best=null,bv=1e9;ms.forEach(function(m){var v=tot(items(m))[key];if(v<bv){bv=v;best=m}});return best}
+  function weakest(key){var now=Y.clock(S).min,ms=meals().filter(function(m){return !st.day.ate[m.id]&&mt(m)>now}),best=null,bv=1e9;ms.forEach(function(m){var v=tot(items(m))[key];if(v<bv){bv=v;best=m}});return best}
   function cheapProtein(){return st.foods.filter(function(f){return f.p>=6}).sort(function(a,b){return a.c-b.c||b.p-a.p})}
   function cheapEnergy(){return st.foods.filter(function(f){return f.k>=150&&f.k<=260}).sort(function(a,b){return a.c-b.c||b.k-a.k})}
   function verdict(){var T=totals(),p=T.pl.p,k=T.pl.k,bad=[],fx=[],used={};
@@ -362,8 +363,8 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
     // قائمة الشراء (اتنقلت هنا)
     h+=shopCard();
     return h}
-  function shopCard(){var h='',need={};meals().forEach(function(m){optItems(m).forEach(function(q){need[q[0]]=(need[q[0]]||0)+q[1]*7})});var ids=Object.keys(need);
-    h+='<section class="card"><h2>قائمة شراء الأسبوع</h2><p class="hint">محسوبة من اختياراتك الحالية في 7 أيام.</p>'+(ids.length?ids.map(function(id){var f=food(id),on=!!st.bought[id];return '<label class="chk'+(on?' on':'')+'" for="bo-'+id+'"><input type="checkbox" id="bo-'+id+'" data-bought="'+id+'"'+(on?' checked':'')+'><span>'+esc(f.n)+': '+need[id]+' × '+esc(f.u)+'</span></label>'}).join(''):'<p class="hint">مفيش اختيارات.</p>')+''+(S.shop||[]).map(function(x){var id='man:'+x,on=!!st.bought[id];return '<label class="chk'+(on?' on':'')+'"><input type="checkbox" data-bought="'+esc(id)+'"'+(on?' checked':'')+'><span>'+esc(x)+'</span></label>'}).join('')+'<p class="hint">الحاجات اليدوية (زي الملح والزيت) بتضيفها من الإعدادات، ثم الوجبات.</p></section>';
+  function shopCard(){var h='',need=rangeNeed(TODAY,Y.addDays(TODAY,6),function(){return true});Object.keys(need).forEach(function(id){need[id]=Math.round(need[id]*10)/10});var ids=Object.keys(need);
+    h+='<section class="card"><h2>قائمة شراء الأسبوع</h2><p class="hint">محسوبة من اختياراتك في الـ7 أيام الجاية، كل يوم بوجبات نوعه (شغل أو أجازة). علامة «اشتريته» بتتشال لوحدها بعد أسبوع.</p>'+(ids.length?ids.map(function(id){var f=food(id),on=!!st.bought[id];return '<label class="chk'+(on?' on':'')+'" for="bo-'+id+'"><input type="checkbox" id="bo-'+id+'" data-bought="'+id+'"'+(on?' checked':'')+'><span>'+esc(f.n)+': '+need[id]+' × '+esc(f.u)+'</span></label>'}).join(''):'<p class="hint">مفيش اختيارات.</p>')+''+(S.shop||[]).map(function(x){var id='man:'+x,on=!!st.bought[id];return '<label class="chk'+(on?' on':'')+'"><input type="checkbox" data-bought="'+esc(id)+'"'+(on?' checked':'')+'><span>'+esc(x)+'</span></label>'}).join('')+'<p class="hint">الحاجات اليدوية (زي الملح والزيت) بتضيفها من الإعدادات، ثم الوجبات.</p></section>';
     return h}
   function tabWeek(){var n=logged().length,h='',rv=review();
     h+='<section class="card"><h2>المراجعة الأسبوعية</h2><p class="hint">بتقارن أكلك باتجاه وزنك، وتقولك تزوّد ولا تقلّل. محتاجة 14 يوم تسجيل.</p><div class="kv"><span>أيام مسجّلة</span><b>'+Math.min(n,14)+' من 14</b></div><div class="bar"><i style="width:'+Math.min(100,Math.round(n/14*100))+'%"></i></div>'
@@ -450,7 +451,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
     lbRe();if(a==='open'&&lu.open){var o=document.querySelector('.lbd');if(o&&o.scrollIntoView)o.scrollIntoView({block:'nearest'})}},true);
   document.addEventListener('input',function(ev){var t=ev.target;if(ui.tab!=='foods')return;
     if(t.id==='lq'){lu.q=t.value;lu.open=null;lbList()}
-    else if(t.id==='lb-g'){lu.g=Math.max(0,Math.min(3000,parseInt(t.value,10)||0));var x=lFind(lu.open);if(!x)return;$('lb-sum').innerHTML=lSum(x);document.querySelector('[data-lb=log]').disabled=!(lu.g>0)}},true);
+    else if(t.id==='lb-g'){lu.g=Math.max(0,Math.min(3000,Math.round(Y.num(t.value))||0));var x=lFind(lu.open);if(!x)return;$('lb-sum').innerHTML=lSum(x);document.querySelector('[data-lb=log]').disabled=!(lu.g>0)}},true);
   document.addEventListener('change',function(ev){var t=ev.target;if(ui.tab!=='foods')return;
     if(t.id==='lb-u'){lu.u=+t.value;lu.qty=1;lbRe()}else if(t.id==='lb-m'){lu.meal=t.value;lbRe()}else if(t.id==='lb-s'){lu.sort=t.value;lbRe()}},true);
   function tabFoods(){return tabLib()+'<section class="card"><h2>أكلة جديدة</h2><p class="hint">مش عارف أرقامها؟ اختار أكلة شبهها وأنا هاخد قيمها.</p><form data-form="fadd" style="display:flex;flex-direction:column;gap:8px"><div class="two2"><label class="f" for="fa-n">الاسم<input class="field" id="fa-n" maxlength="24"></label><label class="f" for="fa-u">المقدار<input class="field" id="fa-u" maxlength="16" placeholder="طبق، قطعة"></label></div><label class="f" for="fa-like">شبه إيه؟<select class="field" id="fa-like">'+st.foods.map(function(f){return '<option value="'+f.id+'">'+esc(f.n)+' ('+f.p+' جم · '+f.k+' سعرة)</option>'}).join('')+'</select></label>'+(ui.tab==='foods'&&ui.fed===null&&ui.err?'<div class="msg warn" role="alert">'+ui.err+'</div>':'')+(ui.note?'<div class="msg" role="status">'+ui.note+'</div>':'')+'<button type="submit" class="btn primary">إضافة</button></form><p class="hint">القيم كلها تقريبية وأنا اللي حاططها. لو عندك رقم أدق من على العلبة، افتحها من قسم «أكلاتي» في المكتبة فوق ودوس «تعديل الأكلة».</p></section>'}
@@ -520,14 +521,14 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   });
   $('view').addEventListener('change',function(ev){var t=ev.target,d=t.dataset;if(d.ck){var f0=food(d.ck);if(f0){f0.cook=+t.value;save();var cd=document.querySelector('.ckd'),op=cd&&cd.open,y=window.scrollY;render();cd=document.querySelector('.ckd');if(cd)cd.open=op;window.scrollTo(0,y)}return}
     if(d.sup)keep(function(){st.day.sup[d.sup]=t.checked;save()});
-    else if(d.bought)keep(function(){st.bought[d.bought]=t.checked;save()});
+    else if(d.bought)keep(function(){if(t.checked)st.bought[d.bought]=TODAY;else delete st.bought[d.bought];save()});
     else if(d.mt)keep(function(){var m=meal(d.mt),v=parse(t.value),b=isNaN(v)?null:blockOf(v,st.dtype);
       if(!b)ui.err='الميعاد '+(isNaN(v)?'':fmt(v)+' ')+'خارج بلوكات اليوم (أو وقت الجيم والمواصلات). اختار وقت جوه بلوك.';
       else{if(st.dtype==='off')m.to=v;else m.t=v;save();ui.note='';ui.err=''}});
     else if(d.mn)keep(function(){var v=t.value.trim(),m=meal(d.mn);if(!v)ui.err='الوجبة لازم يكون لها اسم.';else if(st.meals.some(function(x){return x!==m&&x.n===v}))ui.err='في وجبة تانية بالاسم ده.';else{m.n=v;save()}});
     else if(t.id==='se-w')$('se-t').disabled=t.value!=='time'});
   $('view').addEventListener('input',function(ev){});
-  function num(id,max){var v=$(id).value.trim();return /^\d+$/.test(v)&&+v<=max?+v:NaN}
+  function num(id,max){var v=Y.num($(id).value);return v>=0&&v<=max?Math.round(v*10)/10:NaN}
   $('view').addEventListener('submit',function(ev){ev.preventDefault();var k=ev.target.dataset.form;
     if(k==='meal')keep(function(){var n=$('nm-n').value.trim(),t=parse($('nm-t').value);
       if(!n)ui.err='اكتب اسم الوجبة.';else if(st.meals.some(function(x){return x.n===n}))ui.err='في وجبة بالاسم ده.';else if(isNaN(t)||!blockOf(t,st.dtype))ui.err='الميعاد خارج بلوكات اليوم. اختار وقت جوه بلوك.';

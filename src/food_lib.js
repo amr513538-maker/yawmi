@@ -69,6 +69,6 @@
     lbRe();if(a==='open'&&lu.open){var o=document.querySelector('.lbd');if(o&&o.scrollIntoView)o.scrollIntoView({block:'nearest'})}},true);
   document.addEventListener('input',function(ev){var t=ev.target;if(ui.tab!=='foods')return;
     if(t.id==='lq'){lu.q=t.value;lu.open=null;lbList()}
-    else if(t.id==='lb-g'){lu.g=Math.max(0,Math.min(3000,parseInt(t.value,10)||0));var x=lFind(lu.open);if(!x)return;$('lb-sum').innerHTML=lSum(x);document.querySelector('[data-lb=log]').disabled=!(lu.g>0)}},true);
+    else if(t.id==='lb-g'){lu.g=Math.max(0,Math.min(3000,Math.round(Y.num(t.value))||0));var x=lFind(lu.open);if(!x)return;$('lb-sum').innerHTML=lSum(x);document.querySelector('[data-lb=log]').disabled=!(lu.g>0)}},true);
   document.addEventListener('change',function(ev){var t=ev.target;if(ui.tab!=='foods')return;
     if(t.id==='lb-u'){lu.u=+t.value;lu.qty=1;lbRe()}else if(t.id==='lb-m'){lu.meal=t.value;lbRe()}else if(t.id==='lb-s'){lu.sort=t.value;lbRe()}},true);

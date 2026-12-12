@@ -272,7 +272,7 @@ button.tagb{cursor:pointer;border-style:dashed}
           h+='<li'+(sk?' class="skipd"':'')+'><label><input type="checkbox" id="'+x.id+'" data-id="'+x.id+'"'+(has(day.on,x.id)?' checked':'')+(rel>0?' disabled':'')+'><span>'+txt(x.t)
             +(o.from?'<em>منقولة من '+o.from+'</em>':'')+(sk?'<em>اتلغت النهارده</em>':'')+(x.d?'<small>'+x.d+'</small>':'')+'</span></label></li>'});
         h+='</ul>'}
-      if(s==='miss'){h+='<div class="miss"><div class="miss-row"><span>فاتك '+missed.length+(missed.length===1?' مهمة':' مهام')+'</span><button type="button" class="btn" data-replan="'+i+'">أعد التخطيط</button></div>';
+      if(s==='miss'){h+='<div class="miss"><div class="miss-row"><span>فاتك '+Y.plural(missed.length,'مهمة واحدة','مهمتين','مهام','مهمة')+'</span><button type="button" class="btn" data-replan="'+i+'">أعد التخطيط</button></div>';
         if(replan===i)h+='<div class="miss-opts"><button type="button" class="btn primary" data-move="'+i+'"'+(view===C.today&&targetOf(B)>-1?'':' disabled')+'>انقلهم لـ'+(view===C.today&&targetOf(B)>-1?B[targetOf(B)].n:'بلوك جاي')+'</button><button type="button" class="btn" data-skip="'+i+'">الغيهم النهارده</button></div>';
         h+='</div>'}
       h+='</div></li>';

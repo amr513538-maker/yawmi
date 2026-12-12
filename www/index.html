@@ -82,8 +82,8 @@ iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg
   function lockNow(){var L=Y.settings().lock;if(!L||!L.on||!L.pin||document.getElementById('lock'))return;
     var o=document.createElement('div');o.className='lock';o.id='lock';
     o.innerHTML='<h1>يومي</h1><p>اكتب الرقم السري</p><form><input id="lock-in" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="الرقم السري"><p class="err" id="lock-err" role="alert"></p><button type="submit">افتح</button></form>';
-    phone.appendChild(o);var inp=o.querySelector('input');
-    o.querySelector('form').addEventListener('submit',function(e){e.preventDefault();if(inp.value===Y.settings().lock.pin)o.remove();else{o.querySelector('#lock-err').textContent='الرقم غلط';inp.value='';inp.focus()}});
+    phone.appendChild(o);var inp=o.querySelector('input'),bg=[document.getElementById('frame'),document.querySelector('.nav')];bg.forEach(function(x){if(x){x.inert=true;x.setAttribute('aria-hidden','true')}});
+    o.querySelector('form').addEventListener('submit',function(e){e.preventDefault();if(inp.value===Y.settings().lock.pin){o.remove();bg.forEach(function(x){if(x){x.inert=false;x.removeAttribute('aria-hidden')}})}else{o.querySelector('#lock-err').textContent='الرقم غلط';inp.value='';inp.focus()}});
     setTimeout(function(){inp.focus()},50)}
   lockNow();
   // زرار الرجوع في التليفون: الشاشة تقفل اللي مفتوح فيها، وإلا نرجع لـ«اليوم»، وفي «اليوم» دوستين ورا بعض تخرج

@@ -109,6 +109,13 @@ p.rep("لو عندك رقم أدق من على العلبة، عدّله من ا
 p.rep("    else if(a==='ff')keep(function(){ui.ff=d.v});\n","")
 p.rep("if(ev.target.id==='fq'){ui.fq=ev.target.value;$('flist').innerHTML=foodList()}","")
 backstep(p,"\n    function q(s){return document.querySelector(s)}\n    if(ui.fed!==null)return{form:q('[data-form=fedit]'),run:function(){keep(function(){ui.fed=null})}};\n    if(ui.sed!==null)return{form:q('[data-form=sedit]'),run:function(){keep(function(){ui.sed=null})}};\n    if(ui.addm)return{form:q('[data-form=meal]'),run:function(){keep(function(){ui.addm=false})}};\n    if(ui.tab==='foods'&&lu.open)return{run:function(){lu.open=null;render()}};\n    if(ui.tab==='day'&&ui.open)return{run:function(){keep(function(){ui.open=null})}};\n    if(ui.tab!=='day')return{form:ui.tab==='foods'?q('[data-form=fadd]'):null,run:function(){ui.tab='day';ui.err='';ui.note='';render();window.scrollTo(0,0)}};\n    ")
+# المرحلة 1: قائمة الشراء من الـ7 أيام الجاية بنوع كل يوم، و«اشتريته» بيتمسح بعد أسبوع، وأضعف وجبة من اللي لسه جاية، والأرقام العربي والكسور
+p.rep("function shopCard(){var h='',need={};meals().forEach(function(m){optItems(m).forEach(function(q){need[q[0]]=(need[q[0]]||0)+q[1]*7})});","function shopCard(){var h='',need=rangeNeed(TODAY,Y.addDays(TODAY,6),function(){return true});Object.keys(need).forEach(function(id){need[id]=Math.round(need[id]*10)/10});")
+p.rep("<p class=\"hint\">محسوبة من اختياراتك الحالية في 7 أيام.</p>","<p class=\"hint\">محسوبة من اختياراتك في الـ7 أيام الجاية، كل يوم بوجبات نوعه (شغل أو أجازة). علامة «اشتريته» بتتشال لوحدها بعد أسبوع.</p>")
+p.rep("    else if(d.bought)keep(function(){st.bought[d.bought]=t.checked;save()});","    else if(d.bought)keep(function(){if(t.checked)st.bought[d.bought]=TODAY;else delete st.bought[d.bought];save()});")
+p.rep("  function save(){var o=Y.clone(st);","  (function(){var b=st.bought&&typeof st.bought==='object'?st.bought:{};Object.keys(b).forEach(function(k){if(b[k]===true)b[k]=TODAY;else if(typeof b[k]!=='string'||Y.addDays(b[k],7)<=TODAY)delete b[k]});st.bought=b})();\n  function save(){var o=Y.clone(st);")
+p.rep("function weakest(key){var ms=meals(),best=null,bv=1e9;","function weakest(key){var now=Y.clock(S).min,ms=meals().filter(function(m){return !st.day.ate[m.id]&&mt(m)>now}),best=null,bv=1e9;")
+p.rep("  function num(id,max){var v=$(id).value.trim();return /^\\d+$/.test(v)&&+v<=max?+v:NaN}","  function num(id,max){var v=Y.num($(id).value);return v>=0&&v<=max?Math.round(v*10)/10:NaN}")
 shell('food',p.js,'الأكل',css=('food_prov.css','food_protein.css','food_lib.css'))
 
 # ---------- الإعدادات
@@ -256,11 +263,33 @@ p.rep("db.timer=db.timer||null;","db.timer=db.timer||null;if(db.timer&&!db.cours
 p.rep("db.courses=db.courses.filter(function(q){return q.id!==c.id});","db.courses=db.courses.filter(function(q){return q.id!==c.id});if(db.timer&&db.timer.id===c.id)db.timer=null;")
 p.rep("(c.status==='paused'?'كمّل':'إيقاف مؤقت')","(c.status==='paused'?'كمّل':'وقّف الكورس')")
 p.rep("    else if(a==='pause'){\n","    else if(a==='pause'&&c.status==='active'&&db.timer&&db.timer.id===c.id&&elapsed()>0&&!t.dataset.ok){confirmDel('توقف الكورس؟','المؤقت شغال على «'+esc(c.name)+'»، ووقته ('+hms(elapsed())+') هيضيع لو ما سجلتش الحصة الأول.',function(){t.dataset.ok='1';t.click()},'وقّف');return}\n    else if(a==='pause'){\n")
-p.rep("+wl.length+' / '+goal+' حصة</b>","+wl.length+' من '+goal+' حصة</b>")
+p.rep("+wl.length+' / '+goal+' حصة</b>","+wl.length+' من '+Y.plural(goal,'حصة واحدة','حصتين','حصص','حصة')+'</b>")
 p.rep("+dn+' / '+sc.count+'</span>","+dn+' من '+sc.count+'</span>")
 # المراجعة المتباعدة: الفاصل حسب الصندوق الحالي قبل الترقية (1، 2، 4، 7، 14 يوم) — Cepeda 2006
 p.rep("w.box=Math.min(5,w.box+1);w.due=addDays(T,IV[w.box]);","w.due=addDays(T,IV[Math.min(5,Math.max(1,w.box))]);w.box=Math.min(5,w.box+1);")
 backstep(p,"\n    if(ui.view==='wiz'&&ui.w&&ui.w.step>1)return{run:function(){document.querySelector('[data-act=wprev]').click()}};\n    if(ui.view==='home'&&ui.open)return{run:function(){ui.open=null;render()}};\n    if(ui.view==='home'&&ui.mode!=='courses')return{run:function(){ui.mode='courses';render();window.scrollTo(0,0)}};\n    ")
+# المرحلة 1: الكورسات. حساب الخلاص من سجل الكورس نفسه، ومن غير بلوك مذاكرة ما يطلعش تاريخ وهمي، والسلسلة بتعدّي الأجازات، وتعديل كورس خلص من غير خطوة الأيام، وتنبيه الأيام المحجوزة
+p.rep("function endDate(days,per,left){var k=db.log.some(function(l){return l.d===T})?T:addDays(T,-1),g=0;while(left>0&&g++<4000){k=addDays(k,1);if(days.indexOf(dow(k))>-1&&!isOff(k))left-=per}return k}",
+"function endDate(days,per,left,cid){var k=cid&&db.log.some(function(l){return l.d===T&&l.id===cid})?T:addDays(T,-1),g=0,any=false;for(var z=1;z<=28&&!any;z++){var kz=addDays(T,z-1);if(days.indexOf(dow(kz))>-1&&!isOff(kz))any=true}if(!any)return null;while(left>0&&g++<4000){k=addDays(k,1);if(days.indexOf(dow(k))>-1&&!isOff(k))left-=per}return left>0?null:k}")
+p.rep("  function fit(days,per,left,target){var o={end:endDate(days,per,left)};","  function fit(days,per,left,target,cid){var o={end:endDate(days,per,left,cid)};if(!o.end)return{none:true};")
+p.rep("if(endDate(days,q,left)<=target){o.per=q;break}","{var eq=endDate(days,q,left,cid);if(eq&&eq<=target){o.per=q;break}}")
+p.rep("  function fitHtml(days,per,left,target,act){var f=fit(days,per,left,target),warn=f.bad||f.diff<0;","  function fitHtml(days,per,left,target,act,cid){var f=fit(days,per,left,target,cid),warn=f.bad||f.diff<0;if(f.none)return NOSLOT;")
+p.rep("h+=fitHtml(s.days,s.per,c.total-c.done,s.target,'stgt');","h+=fitHtml(s.days,s.per,c.total-c.done,s.target,'stgt',c.id);")
+p.rep("h+=fitHtml(w.days,w.per,left,w.target,'wtgt')}","h+=fitHtml(w.days,w.per,left,w.target,'wtgt',w.id)}")
+p.rep("    var r={end:endDate(c.days,c.per||1,left)};","    var r={end:endDate(c.days,c.per||1,left,c.id)};if(!r.end)return null;")
+p.rep("var ft=fit(c.days,c.per||1,left,c.target);","var ft=fit(c.days,c.per||1,left,c.target,c.id);")
+p.rep("    if(f){kv.push(['المتوقع يخلص',nice(f.end)]);","    if(!f&&c.status==='active'&&c.days.length&&c.total>c.done)kv.push(['المتوقع يخلص','مش محسوب: مفيش بلوك مذاكرة في أيامه']);\n    if(f){kv.push(['المتوقع يخلص',nice(f.end)]);")
+p.rep("في الأسبوع) يخلص '+nice(endDate(fd,1,c.total))","في الأسبوع)'+(function(e){return e?' يخلص '+nice(e):'، بس مفيش بلوك مذاكرة فيها'})(endDate(fd,1,c.total))")
+p.rep("+(f?'<dt>المتوقع يخلص</dt><dd>'+nice(f.end)+'</dd>':'')","+(f?'<dt>المتوقع يخلص</dt><dd>'+nice(f.end)+'</dd>':(c.status==='active'&&c.days.length&&c.total>c.done?'<dt>المتوقع يخلص</dt><dd>مفيش بلوك مذاكرة</dd>':''))")
+p.rep("  function streak(){var has=function(k){return db.log.some(function(l){return l.d===k})},n=0,k=T;if(!has(k))k=addDays(k,-1);while(has(k)){n++;k=addDays(k,-1)}return n}",
+"  function streak(){var has=function(k){return db.log.some(function(l){return l.d===k})},first=db.log.reduce(function(a,l){return !a||l.d<a?l.d:a},''),n=0,k=T;if(!first)return 0;if(!has(k))k=addDays(k,-1);while(k>=first&&(has(k)||isOff(k))){if(has(k))n++;k=addDays(k,-1)}return n}")
+p.rep("  function owner(d,self){","  var NOSLOT='<div class=\"msg warn\">مفيش بلوك مذاكرة في الأيام دي، فمش هقدر أحسب هتخلص إمتى. شغّل «بلوك مذاكرة» في بلوك من الإعدادات.</div>';\n  function owner(d,self){")
+p.rep("if(w.mode==='now'){if(c.status==='wait'){c.status='active';c.start=T;delete c.order}c.days=w.days.filter(function(d){return !owner(d,c.id)});c.per=w.per;c.target=w.target}",
+"var drop=[];if(w.mode==='now'&&c.status!=='done'){if(c.status==='wait'){c.status='active';c.start=T;delete c.order}drop=w.days.filter(function(d){return owner(d,c.id)});c.days=w.days.filter(function(d){return !owner(d,c.id)});c.per=w.per;c.target=w.target}")
+p.rep("[c.status]+'.';ui.w=null}","[c.status]+'.'+(drop.length?' أيام '+drop.map(function(d){return DN[d]}).join('، ')+' اتحجزت لكورس تاني، فاتشالت منه. عدّل أيامه.':'');ui.w=null}")
+p.rep("      else if(!w.err){if(w.step<3){","      else if(!w.err){var fin2=w.step===2&&w.id&&byId(w.id).status==='done';if(w.step<3&&!fin2){")
+p.rep("data-act=\"wnext\">'+(w.step<3?'التالي':'حفظ الكورس')","data-act=\"wnext\">'+(w.step<3&&!(w.step===2&&w.id&&byId(w.id).status==='done')?'التالي':'حفظ الكورس')")
+p.rep("'+wTotal()+' فيديو في '+w.secs.length+' أقسام</span>","'+wTotal()+' فيديو في '+Y.plural(w.secs.length,'قسم واحد','قسمين','أقسام','قسم')+'</span>")
 shell('courses',p.js,'الكورسات')
 
 # ---------- المتابعة
@@ -284,7 +313,7 @@ p.rep("<span class=\"pill\">أسبوع '+Math.min(26,Math.floor(diff(T,START)/7)
 n=p.js.count('<span class="ex">مثال</span>'); p.js=p.js.replace('<span class="ex">مثال</span>',''); print('ex removed',n)
 p.rep("    if(ui.tab==='sum')h+='<div class=\"msg\">الوزن أرقامك الحقيقية. باقي الأرقام <b>بيانات مثال</b>، وفي التطبيق هتتحسب من علاماتك اليومية.</div>';",
 """    if(!DAYS.length){$('bar').innerHTML='';$('view').innerHTML=h+'<section class="card"><h2>اللوحة هتبدأ من بكرة</h2><p class="hint">المتابعة بتتحسب من الأيام اللي خلصت. علّم على مهامك ووجباتك النهارده من شاشة اليوم، وبكرة هتلاقي هنا رقمك اليومي والتنبيهات والتوقعات.</p></section><section class="card"><h2>الوزن</h2>'+secW(c)+'</section>';return}
-    if(DAYS.length<7&&ui.tab==='sum')h+='<div class="msg">عندك '+DAYS.length+' '+(DAYS.length>2?'أيام':'يوم')+' مسجلة بس. الأرقام هتبقى أدق بعد أسبوع.</div>';""")
+    if(DAYS.length<7&&ui.tab==='sum')h+='<div class="msg">عندك '+YW.plural(DAYS.length,'يوم واحد','يومين','أيام','يوم')+' مسجلة بس. الأرقام هتبقى أدق بعد أسبوع.</div>';""")
 p.rep("alHtml(al.slice(0,3))+(al.length>3?","alHtml(al.slice(0,S.smart.max||3))+(al.length>(S.smart.max||3)?")
 p.rep("+(x.fix?'<button","+(false&&x.fix?'<button")
 p.rep("<p class=\"hint\">في التطبيق هدف الوزن بيتحدد من مكان واحد: الإعدادات، ثم بياناتي. الخانة دي هنا للتجربة في النموذج بس.</p>","<p class=\"hint\">هدف الوزن هو نفسه اللي في الإعدادات، ثم بياناتي. لو عدلته هنا بيتعدل هناك.</p>")
@@ -316,8 +345,8 @@ p.rep("function(c){return num(avg(c.P,function(o){return o.hrs}))+' س في ال
 p.rep("' ('+y.meal.filter(Boolean).length+'/4)'","' ('+y.meal.filter(Boolean).length+' من '+y.meal.length+')'")
 p.rep("Math.round(p[2]*v)+'/'+p[2]+'</b>","Math.round(p[2]*v)+' من '+p[2]+'</b>")
 p.rep("أكل '+o.meal.filter(Boolean).length+'/4'","أكل '+o.meal.filter(Boolean).length+' من '+o.meal.length")
-p.rep("+'/'+c.P.length+' يوم كامل'","+' من '+c.P.length+' يوم كامل'")
-p.rep("+'/'+c.gD.length+' تمرين'","+' من '+c.gD.length+' تمرين'")
+p.rep("+'/'+YW.plural(c.P.length,'يوم واحد','يومين','أيام','يوم')+' كامل'","+' من '+YW.plural(c.P.length,'يوم واحد','يومين','أيام','يوم')+' كامل'")
+p.rep("+'/'+YW.plural(c.gD.length,'تمرين واحد','تمرينين','تمارين','تمرين')+''","+' من '+YW.plural(c.gD.length,'تمرين واحد','تمرينين','تمارين','تمرين')")
 p.js=p.js.replace("+' / '+","+' من '+"); assert "+' / '+" not in p.js
 p.rep("<small>أيام 4 وجبات كاملة</small>","<small>أيام الأكل الكامل</small>")
 p.rep("في الملخص بيظهر أهم 3 بس.","في الملخص بيظهر أهم '+(S.smart.max||3)+' بس.")
@@ -348,12 +377,12 @@ p.rep("if(hasSl(w7)&&ah<6.5)add('d','نومك أقل من 6 ساعات ونص',"
 p.rep("(a[i-1].hrs<6.5?s1:s2)","(a[i-1].hrs<SLP?s1:s2)")
 p.rep("'بعد ليلة نوم أقل من 6 ساعات ونص، رقمك","'بعد ليلة نوم أقل من '+slTxt(SLP)+'، رقمك")
 p.rep("""    return '<div class="tiles"><div class="tile"><small>متوسط ميعاد النوم</small><b>'+bt(ab)+'</b></div><div class="tile"><small>متوسط ساعات النوم</small><b>'+num(ah)+' س</b></div></div>'
-      +'<p class="hint">نمت قبل 12 في '+ok+' من '+P.length+' يوم.</p>'+(ah<6.5?'<div class="msg warn">متوسط نومك أقل من 6 ساعات ونص، وده بيأثر على التمرين والتضخيم.</div>':'')""",
+      +'<p class="hint">نمت قبل 12 في '+ok+' من '+YW.plural(P.length,'يوم واحد','يومين','أيام','يوم')+'.</p>'+(ah<6.5?'<div class="msg warn">متوسط نومك أقل من 6 ساعات ونص، وده بيأثر على التمرين والتضخيم.</div>':'')""",
 """    var sl=P.filter(function(o){return o.hrs!==null&&o.hrs!==undefined}),hit=sl.filter(function(o){return o.hrs>=SLP}).length,sd=bedSd(P);
     return '<div class="tiles"><div class="tile"><small>متوسط ميعاد النوم</small><b>'+bt(ab)+'</b></div><div class="tile"><small>متوسط ساعات النوم</small><b>'+num(ah)+' س</b></div>'
       +'<div class="tile"><small>وصلت هدف النوم</small><b>'+hit+' من '+sl.length+'</b><span class="dl eq">هدفك '+slTxt(SLP)+'</span></div>'
       +'<div class="tile"><small>انتظام ميعاد النوم</small><b>'+(sd===null?'—':'± '+Math.round(sd)+' د')+'</b><span class="dl '+(sd===null?'eq':(sd<=30?'up':(sd<=60?'eq':'dn')))+'">'+(sd===null?'محتاج 3 ليالي':(sd<=30?'منتظم':(sd<=60?'متذبذب شوية':'مش منتظم')))+'</span></div></div>'
-      +'<p class="hint">نمت قبل 12 في '+ok+' من '+P.length+' يوم. الانتظام: ميعاد نومك بيبعد في المتوسط كام دقيقة عن ميعادك المعتاد، وأقل من نص ساعة كويس.</p>'
+      +'<p class="hint">نمت قبل 12 في '+ok+' من '+YW.plural(P.length,'يوم واحد','يومين','أيام','يوم')+'. الانتظام: ميعاد نومك بيبعد في المتوسط كام دقيقة عن ميعادك المعتاد، وأقل من نص ساعة كويس.</p>'
       +(ah<SLP?'<div class="msg warn">متوسط نومك أقل من هدفك ('+slTxt(SLP)+')، وده بيأثر على التمرين والتضخيم.</div>':'')""")
 p.rep("(o.hrs!==null&&o.hrs<6.5?'lo':'')","(o.hrs!==null&&o.hrs<SLP?'lo':'')")
 p.rep("<p class=\"hint\">البرتقالي: أقل من 6 ساعات ونص.","<p class=\"hint\">البرتقالي: أقل من هدفك ('+slTxt(SLP)+').")
@@ -384,6 +413,24 @@ p.js=re.sub(r'\bY\.','YW.',p.js)
 left=[m.group(0) for m in re.finditer(r"[^'<>]{0,60}(نموذج|في التطبيق|للعرض|مثال|pdf|PDF)[^'<>]{0,60}",p.js)]
 print('progress leftovers:'); [print('   ',x) for x in left]
 backstep(p,"\n    if(ui.edit)return{run:function(){ui.edit=false;render()}};\n    if(ui.day)return{run:function(){keep(function(){ui.day=null})}};\n    if(Object.keys(ui.open).some(function(k){return ui.open[k]}))return{run:function(){keep(function(){ui.open={}})}};\n    if(ui.tab!=='sum')return{run:function(){ui.tab='sum';ui.draft=null;render();window.scrollTo(0,0)}};\n    ")
+# المرحلة 1: المتابعة. مذاكرة الأجازة من سجل الكورسات، «—» بدل 0% لما مفيش أيام، جملة واحدة لما الأقوى هو الأضعف، حد الجيم من الإعدادات، وتأكيد قبل مسح هدف الوزن
+p.rep("sess=P.filter(function(o){return o.course}).length;","sess=P.filter(function(o){return o.course}).length;var a0=addDays(T,-({week:7,month:30,q:90,all:9999}[ui.per])),offd={};(LB.log||[]).forEach(function(l){if(!l||typeof l.d!=='string'||l.d<a0||l.d>Y)return;if(P.some(function(o){return o.d===l.d&&!o.off&&o.course}))return;if(l.id)cm[l.id]=(cm[l.id]||0)+Math.round((+l.ms||0)/60000);vids+=(+l.n||0);offd[l.d]=1});var nOff=Object.keys(offd).length;mx=Math.max.apply(null,Object.keys(cm).map(function(k){return cm[k]}).concat([1]));")
+p.rep("<small>حصص</small><b>'+sess+' من '+gD.length+'</b></div>","<small>حصص</small><b>'+sess+' من '+gD.length+'</b>'+(nOff?'<span class=\"dl up\">+ مذاكرة في '+YW.plural(nOff,'يوم واحد','يومين','أيام','يوم')+' برّه الجدول</span>':'')+'</div>")
+p.rep("rows.map(function(x){var f=function(a){var u=a.map(x[1]).filter(function(v){return v!==null});return u.length?x[2]*u.reduce(function(p,q){return p+q},0)/u.length:0},A=f(tw),B=f(lw);return rrow(x[0],tw.length?Math.round(A)+(x[2]===100?'%':''):'—',Math.round(B)+(x[2]===100?'%':''),tw.length?Math.sign(Math.round(A)-Math.round(B)):0)}).join('')",
+"rows.map(function(x){var f=function(a){var u=a.map(x[1]).filter(function(v){return v!==null});return u.length?x[2]*u.reduce(function(p,q){return p+q},0)/u.length:null},A=f(tw),B=f(lw),tx=function(v){return v===null?'مفيش أيام':Math.round(v)+(x[2]===100?'%':'')};return rrow(x[0],tw.length?tx(A):'—',tx(B),A!==null&&B!==null?Math.sign(Math.round(A)-Math.round(B)):0)}).join('')")
+p.rep("PARTS.forEach(function(p){var v=avg(mo.filter(function(o){return !skipPart(o,p[0])}),function(o){return part(o,p[0])});if(!best||v>best[1])best=[p[1],v];if(!wst||v<wst[1])wst=[p[1],v]});",
+"PARTS.forEach(function(p){var u=mo.filter(function(o){return !skipPart(o,p[0])});if(!u.length)return;var v=avg(u,function(o){return part(o,p[0])});if(!best||v>best[1])best=[p[1],v];if(!wst||v<wst[1])wst=[p[1],v]});")
+p.rep("<dt>أقوى حاجة</dt><dd>'+best[0]+' · '+Math.round(100*best[1])+'%</dd><dt>محتاجة شغل</dt><dd>'+wst[0]+' · '+Math.round(100*wst[1])+'%</dd>'",
+"'+(!best?'':(Math.round(100*best[1])===Math.round(100*wst[1])?'<dt>الأجزاء</dt><dd>كلها نفس المستوى · '+Math.round(100*best[1])+'%</dd>':'<dt>أقوى حاجة</dt><dd>'+best[0]+' · '+Math.round(100*best[1])+'%</dd><dt>محتاجة شغل</dt><dd>'+wst[0]+' · '+Math.round(100*wst[1])+'%</dd>'))+'")
+p.rep("rate=function(a,k){var u=a.filter(function(o){return !skipPart(o,k)});return u.length?avg(u,function(o){return part(o,k)}):0};","rate=function(a,k){var u=a.filter(function(o){return !skipPart(o,k)});return u.length?avg(u,function(o){return part(o,k)}):null};")
+p.rep("PARTS.forEach(function(p){var x=rate(lw,p[0]),y=ww.length?rate(ww,p[0]):x,d=Math.round(100*(x-y));","PARTS.forEach(function(p){var x=rate(lw,p[0]),y=ww.length?rate(ww,p[0]):x;if(x===null)return;if(y===null)y=x;var d=Math.round(100*(x-y));")
+p.rep("أقوى حاجة '+hi[0]+(lo[1]<1?'، واللي نقصك '+lo[0]+'.':'، وما نقصكش حاجة.')","'+(!hi?'مفيش أجزاء متحسبة.':(hi[1]===lo[1]?(lo[1]>=1?'عملت كل حاجة.':(lo[1]<=0?'ما اتعلّمش على حاجة.':'كل الأجزاء اتعملت جزء منها بس.')):'أقوى حاجة '+hi[0]+(lo[1]<1?'، واللي نقصك '+lo[0]+'.':'، وما نقصكش حاجة.')))")
+p.rep("if(g7.length>=3&&ga>135)","if(g7.length>=3&&ga>GM-15)")
+p.rep("(gAvg>150?'<div class=\"msg warn\">متوسط التمرين أطول من ساعتين ونص، وده بياكل من وقت الكورس.</div>':'')","(gAvg>GM?'<div class=\"msg warn\">متوسط التمرين أطول من '+durW(GM)+'، وده بياكل من وقت الكورس.</div>':'')")
+p.rep("lg=wd.filter(function(o){return o.gmin>130}),sh=wd.filter(function(o){return o.gmin<=130});","lg=wd.filter(function(o){return o.gmin>GM-20}),sh=wd.filter(function(o){return o.gmin<=GM-20});")
+p.rep("'لما التمرين بيعدّي ساعتين و10 دقايق،","'لما التمرين بيعدّي '+durW(GM-20)+'،")
+p.rep("  function perDays(){","  var GM=+(S.policy&&S.policy.gymmax)||150;\n  function durW(m){var h=Math.floor(m/60),r=m%60;return (h?YW.plural(h,'ساعة','ساعتين','ساعات','ساعة'):'')+(r?(h?' و':'')+(r===30&&h?'نص':(r===15&&h?'ربع':YW.plural(r,'دقيقة','دقيقتين','دقايق','دقيقة'))):'')}\n  function perDays(){")
+p.rep("if($('in-goal').value===''){st.goal=0;save()}","if($('in-goal').value===''){if(st.goal){confirmDel('تمسح هدف الوزن؟','هدف '+num(st.goal)+' كجم هيتشال، والتوقعات هتتحسب من غير هدف.',function(){st.goal=0;save()});return}}")
 shell('progress','var YW=window.Y;\n'+p.js,'المتابعة',css=('progress_train.css',))
 for f in ['core.js','app.css','train.css','progress_train.css','food_prov.css','food_protein.css','food_lib.css','notif_days.css','foodlib.js']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
 # صور التمارين (Free Exercise DB، ملكية عامة): src/ex → www/ex
