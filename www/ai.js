@@ -3,13 +3,15 @@
 // المفتاح في yawmi-ai-key لوحده (برّه النسخة الاحتياطية)، وسجل التعديلات في yawmi-ai-log وفيه «ارجع فيه».
 (function(G){
   var Y=G.Y,KEY='yawmi-ai-key',LOG='yawmi-ai-log',MAXLOG=50,ROUNDS=6;
-  var MODELS={gemini:'gemini-flash-latest',claude:'claude-opus-5-5',or:'openrouter/free'};
+  var MODELS={gemini:'gemini-flash-latest',claude:'claude-opus-5-5',or:'openrouter/free',local:'e4b'};
+  // الموديل على التليفون: Gemma 4 (مجاني، من غير نت). e4b أذكى، وe2b أخف
+  var LOCM={e4b:'Gemma 4 E4B',e2b:'Gemma 4 E2B'};
   function isObj(x){return !!x&&typeof x==='object'&&!Array.isArray(x)}
   function keys(){try{var o=JSON.parse(localStorage.getItem(KEY)||'{}');return isObj(o)?o:{}}catch(e){return{}}}
   function getKey(p){var k=keys()[p];return typeof k==='string'?k:''}
   function setKey(p,v){var o=keys();if(v)o[p]=String(v).trim();else delete o[p];try{if(Object.keys(o).length)localStorage.setItem(KEY,JSON.stringify(o));else localStorage.removeItem(KEY)}catch(e){}}
-  function conf(){var st=Y.settings(),a=isObj(st.ai)?st.ai:{};return{prov:['gemini','claude','or'].indexOf(a.prov)>-1?a.prov:'gemini',model:isObj(a.model)?a.model:{},auto:!!a.auto}}
-  function modelOf(p,c){c=c||conf();var m=c.model[p];return typeof m==='string'&&m.trim()?m.trim():MODELS[p]}
+  function conf(){var st=Y.settings(),a=isObj(st.ai)?st.ai:{};return{prov:['gemini','claude','or','local'].indexOf(a.prov)>-1?a.prov:'gemini',model:isObj(a.model)?a.model:{},auto:!!a.auto}}
+  function modelOf(p,c){c=c||conf();var m=c.model[p];if(p==='local')return LOCM[m]?m:MODELS.local;return typeof m==='string'&&m.trim()?m.trim():MODELS[p]}
 
   // ---- الأدوات
   var S=function(props,req){return{type:'object',properties:props,required:req||[]}},str=function(d){return{type:'string',description:d}},num=function(d){return{type:'number',description:d}};
@@ -148,7 +150,7 @@
     e.kind=stopped?'stopped':late?'timeout':off?'offline':bg?'bg':'net';if(stopped)e.stopped=true;e.detail=(raw&&(raw.name+': '+raw.message))||'';return e}
   // كل طلب ليه مهلة 90 ثانية، وزرار «وقّف» بيلغي اللي شغال (abort)
   var CTL=null,TIMEOUT=90000;
-  function abort(){if(CTL){CTL.stopped=true;try{CTL.abort()}catch(e){}}}
+  function abort(){if(LRUN){LRUN.stopped=true;var N=natL();if(N)N.stop()}if(CTL){CTL.stopped=true;try{CTL.abort()}catch(e){}}}
   function post(url,headers,body,p,onChunk){var c=typeof AbortController!=='undefined'?new AbortController():null,tm=null,t0=Date.now();CTL=c;
     var arm=function(){clearTimeout(tm);if(c)tm=setTimeout(function(){c.late=true;c.abort()},TIMEOUT)};arm();
     var end=function(){clearTimeout(tm);if(CTL===c)CTL=null};
@@ -205,10 +207,58 @@
         var m=j.choices&&j.choices[0]&&j.choices[0].message;if(!m)throw new Error((j.error&&j.error.message)||'مفيش رد من الخدمة.');s.messages.push(m);
         return{text:String(m.content||'').trim(),calls:(m.tool_calls||[]).map(function(c){var a={};try{a=JSON.parse(c.function.arguments||'{}')}catch(e){}return{id:c.id,name:c.function.name,args:a}})}})},
     results:function(s,rs){rs.forEach(function(r){s.messages.push({role:'tool',tool_call_id:r.id,content:JSON.stringify(r.result)})})}};
-  var PROV={gemini:GEM,claude:CLA,or:ORT};
+  // ---- على التليفون: الموديل شغال جوه التطبيق (LocalAIPlugin.java). من غير أدوات في التجربة دي
+  function natL(){var N=window.YawmiNative;if(!N)try{N=window.parent.YawmiNative}catch(e){}return N&&N.isNative&&N.isNative()&&N.local?N.local:null}
+  // اللي التطبيق عارفه عن الموديلات المتحمّلة (الإعدادات بتحدّثه): {e4b:{have,tps,be,at}}
+  var LK='yawmi-ai-local';
+  function lcache(){try{var o=JSON.parse(localStorage.getItem(LK)||'{}');return isObj(o)?o:{}}catch(e){return{}}}
+  function lsave(id,o){var c=lcache();c[id]=Object.assign({},isObj(c[id])?c[id]:{},o);try{localStorage.setItem(LK,JSON.stringify(c))}catch(e){}}
+  // «بيجهّز الموديل في الذاكرة» (أول رسالة بس)
+  var LST='',LSTFN=null;function lstate(fn){if(fn!==undefined)LSTFN=fn;return LST}
+  function setL(v){LST=v;if(LSTFN)try{LSTFN(v)}catch(e){}}
+  var LRUN=null,TOOLMARK='[[أداة]]',LBUDGET=12000;
+  function sysLocal(){var st=Y.settings(),T=today(),d=Y.toDate(T),DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+    return 'إنت «مساعد يومي»، مساعد شخصي شغال على تليفون المستخدم نفسه من غير نت. اتكلم بالعامية المصرية، باختصار ووضوح، ومن غير مقدمات.'
+      +'\nالنهارده '+DAYS[d.getDay()]+' '+Y.dmy(T)+'، والساعة '+Y.fmt(Y.clock(st).min)+'.'+(st.me&&st.me.name?' اسم المستخدم '+st.me.name+'.':'')
+      +'\nالتواريخ بصيغة يوم/شهر/سنة، والأعداد زي «2 من 4». ما تخمّنش أرقام عن المستخدم إنت ما تعرفهاش.'
+      +'\nإنت مش شايف بيانات التطبيق ومش بتقدر تعدّل فيها ولا تتصل ولا تبعت رسايل ولا تظبط منبه. لو المستخدم طلب حاجة زي كده (يعلّم مهمة، يسجّل أكل أو وزن، يكلّم حد، يبعت رسالة، يضيف موعد، يشوف خطة يومه أو أكله أو تقدّمه)، اكتب السطر ده بس من غير أي حاجة تانية: '+TOOLMARK
+      +'\nأي سؤال أو شرح أو كتابة أو تخطيط عادي جاوب عليه إنت.'}
+  function lerr(m,kind,d){var e=new Error(m);e.kind=kind;e.prov='local';e.detail=d||'';return e}
+  var LOC={
+    init:function(){return{messages:[]}},
+    user:function(s,parts){var t=[],att=false;parts.forEach(function(x){if(x.text!==undefined)t.push(x.text);else if(x.doc)t.push('[ملف: '+x.doc.name+']\n'+x.doc.text);else att=true});
+      var last=s.messages[s.messages.length-1];if(last&&last.role==='user'){last.text+='\n'+t.join('\n');last.att=last.att||att;return}s.messages.push({role:'user',text:t.join('\n'),att:att})},
+    call:function(s,key,model){var N=natL(),M=s.messages,last=M[M.length-1];
+      if(!N)return Promise.reject(lerr('الموديل على التليفون بيشتغل جوه تطبيق يومي على أندرويد بس.','nolocal'));
+      if(!last||last.role!=='user')return Promise.reject(lerr('مفيش رسالة.','other'));
+      if(last.att)return Promise.reject(lerr('الصور والصوت والفيديو لسه مش متاحين للموديل اللي على التليفون في التجربة دي.','localatt'));
+      // اللي فات: آخر رسايل بس لحد حوالي 12 ألف حرف (الموديل بيشيل حوالي 8 آلاف كلمة)
+      var hist=[],n=last.text.length;for(var i=M.length-2;i>=0;i--){var t=String(M[i].text||'');n+=t.length;if(n>LBUDGET&&hist.length)break;hist.unshift({u:M[i].role==='user',t:t})}
+      if(hist.length&&!hist[0].u)hist.shift();
+      var shown='',run={stopped:false};LRUN=run;
+      var clean=function(t){t=String(t||'');var x=t.replace(/^\s+/,'');return x.indexOf('[[')===0?'':t};
+      var sub=N.on('localChunk',function(d){if(LRUN!==run||!LIVE)return;var t=clean(d.t);if(t!==shown){shown=t;LIVE(t)}});
+      var sub2=N.on('localState',function(d){if(LRUN!==run)return;if(d.state==='loading')setL('loading');else if(d.state==='ready'){setL('');lsave(model,{be:d.backend})}});
+      var end=function(){if(LRUN===run)LRUN=null;try{sub.remove();sub2.remove()}catch(e){}setL('')};
+      return N.chat({m:model,sys:sysLocal(),hist:hist,text:last.text}).then(function(r){end();
+        if(!r||!r.ok){var c=r&&r.code||'';
+          if(c==='NO_MODEL'){lsave(model,{have:false});throw lerr('لسه ما حمّلتش الموديل على التليفون. حمّله من الإعدادات › المساعد.','nomodel')}
+          if(c==='NO_MEMORY')throw lerr('التليفون ما فيهوش ذاكرة فاضية كفاية للموديل دلوقتي. اقفل تطبيقات تانية، أو اختار E2B الأخف من الإعدادات.','local',r&&r.error);
+          throw lerr('الموديل اللي على التليفون ما ردّش'+(r&&r.error?': '+String(r.error).slice(0,120):'.'),'local',r&&r.error)}
+        if(r.stopped||run.stopped){var e=lerr('وقّفت الرد.','stopped');e.stopped=true;throw e}
+        var text=String(r.text||'').trim();
+        if(!text)throw lerr('الموديل ما كتبش رد.','empty');
+        if(text.indexOf(TOOLMARK)>-1||/^\[\[/.test(text))throw lerr('الطلب ده محتاج أداة تشوف أو تعدّل في يومك أو تستخدم التليفون، ودي لسه مش متاحة للموديل اللي على التليفون.','notool');
+        lsave(model,{have:true,tps:r.tps>0?Math.round(r.tps*10)/10:undefined,be:r.backend});
+        M.push({role:'model',text:text});return{text:text,calls:[]}},function(e){end();throw lerr('الموديل اللي على التليفون ما ردّش.','local',e&&e.message)})},
+    results:function(){},
+    // رد جه من خدمة تانية («ابعتها لـ Gemini المرة دي»): يتسجّل هنا عشان المحادثة تكمّل وهي فاكراه
+    note:function(s,u,a){s.messages.push({role:'user',text:u});s.messages.push({role:'model',text:a})}};
+  var PROV={gemini:GEM,claude:CLA,or:ORT,local:LOC};
 
   // ---- المحادثة: send بترجع {text, pending:[اقتراحات]}، وdecide بتكمّل بعد «نفّذ» أو «لأ»
-  function Chat(){var c=conf();this.prov=c.prov;this.model=modelOf(c.prov,c);this.P=PROV[c.prov];this.s=this.P.init();this.wait=null}
+  function Chat(pv){var c=conf();this.prov=PROV[pv]?pv:c.prov;this.model=modelOf(this.prov,c);this.P=PROV[this.prov];this.s=this.P.init();this.wait=null}
+  function keyOf(p){return p==='local'?'local':getKey(p)}
   // النتايج بترجع بنفس ترتيب الطلبات (Gemini بيطابق بالترتيب والاسم)
   function slot(c,r){return{id:c.id,gid:c.gid,name:c.name,result:r}}
   Chat.prototype.loop=function(res,n){var me=this;n=n||0;var calls=res.calls;
@@ -227,12 +277,12 @@
   // لو الطلب فشل، رسالة المستخدم بتتشال من المحادثة عشان ما تتبعتش تاني مع كل طلب
   // رقم دور المستخدم: أفعال التليفون بتتأكد إن المستخدم رد بعد البحث عن الاسم (مش في نفس الدور)
   var TURN=0;
-  Chat.prototype.send=function(parts){var me=this;me.key=getKey(me.prov);if(!me.key)return Promise.reject(new Error('NOKEY'));TURN++;if(me.wait)me.cancel();
+  Chat.prototype.send=function(parts){var me=this;me.key=keyOf(me.prov);if(!me.key)return Promise.reject(new Error('NOKEY'));TURN++;if(me.wait)me.cancel();
     var H=hist(me.s),L=H.length,last=H[L-1],lastLen=last?(last.parts||last.content||[]).length:0;
     me.mark={L:L,last:last,lastLen:lastLen};me.P.user(me.s,parts);return me.P.call(me.s,me.key,me.model).then(function(r){return me.loop(r,0)},function(e){
       H.length=L;if(last&&H[L-1]===last){var k=last.parts?'parts':'content';if(Array.isArray(last[k]))last[k].length=lastLen}throw e})};
   // ok: id→true للي اتوافق عليه. بترجّع اللي اتعمل (سجل) والرد بعده
-  Chat.prototype.decide=function(ok,edit){var me=this,W=me.wait;me.key=me.key||getKey(me.prov);if(!W)return Promise.resolve({text:'',stale:true});me.wait=null;var done=[];
+  Chat.prototype.decide=function(ok,edit){var me=this,W=me.wait;me.key=me.key||keyOf(me.prov);if(!W)return Promise.resolve({text:'',stale:true});me.wait=null;var done=[];
     // واحدة ورا التانية بالترتيب: أفعال التليفون (X.act) بتفتح تطبيق تاني، ومالهاش «ارجع فيه»
     var chain=Promise.resolve();
     W.pend.forEach(function(p){chain=chain.then(function(){if(edit&&edit[p.id])p.P=edit[p.id];var X=tool(p.name);
@@ -245,6 +295,12 @@
     return chain.then(function(){me.P.results(me.s,W.out.map(XRES));return me.P.call(me.s,me.key,me.model).then(function(r){return me.loop(r,W.n+1)}).then(function(x){x.done=done;return x},function(e){e.done=done;throw e})})};
   Chat.prototype.cancel=function(){var W=this.wait;if(!W)return;this.wait=null;W.pend.forEach(function(p){p.st='no';W.out[p.i]=slot(p,{rejected:true,note:'المستخدم بعت رسالة جديدة من غير ما يرد'})});this.P.results(this.s,W.out.map(XRES))};
   Chat.prototype.size=function(){return hist(this.s).length};
+  // كلام عادي من محادثة تانية (نص بس) عشان الخدمة تعرف اللي فات
+  Chat.prototype.seed=function(turns){var me=this;(turns||[]).forEach(function(t){if(!t||!t.t)return;if(t.u)me.P.user(me.s,[{text:t.t}]);
+    else if(me.prov==='gemini')me.s.contents.push({role:'model',parts:[{text:t.t}]});else if(me.prov==='claude')me.s.messages.push({role:'assistant',content:[{type:'text',text:t.t}]});else if(me.prov==='local')me.s.messages.push({role:'model',text:t.t});else me.s.messages.push({role:'assistant',content:t.t})})};
+  // نص المحادثة (للموديل اللي على التليفون بس): [{u,t}]
+  Chat.prototype.turns=function(){return this.prov==='local'?this.s.messages.map(function(m){return{u:m.role==='user',t:m.text}}):[]};
+  Chat.prototype.note=function(u,a){if(this.P.note)this.P.note(this.s,u,a)};
   // يرجع لقبل آخر رسالة بعتها المستخدم (عشان «جرّب تاني» و«عدّل»): بيشيل الرسالة والرد بعدها
   Chat.prototype.rewind=function(){var M=this.mark;if(!M)return false;var H=hist(this.s);if(H.length<M.L)return false;H.length=M.L;if(M.last&&H[M.L-1]===M.last){var k=M.last.parts?'parts':'content';if(Array.isArray(M.last[k]))M.last[k].length=M.lastLen}this.wait=null;this.mark=null;return true};
   // حفظ المحادثة عشان تكمل بين الشات الصغير (الفقاعة/الويدجت) والتطبيق: المرفقات بتتشال (كبيرة) والنصوص الطويلة بتتقص
@@ -265,5 +321,5 @@
     return post('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(modelOf('gemini'))+':generateContent',{'content-type':'application/json','x-goog-api-key':key},
       {contents:[{role:'user',parts:[{inlineData:{mimeType:'audio/wav',data:b64}},{text:'اكتب الكلام اللي في التسجيل ده بالظبط زي ما اتقال (عامية مصرية أو أي لغة)، من غير أي إضافة أو شرح. لو مفيش كلام واضح اكتب: -'}]}]},'gemini').then(function(j){
         var c=j.candidates&&j.candidates[0],t=c&&c.content&&Array.isArray(c.content.parts)?c.content.parts.filter(function(p){return typeof p.text==='string'&&!p.thought}).map(function(p){return p.text}).join('').trim():'';return t==='-'?'':t})}
-  G.YAI={turn:function(){return TURN},transcribe:transcribe,live:live,hook:hook,Chat:Chat,abort:abort,TOOLS:TOOLS,tools:tools,addTools:addTools,MODELS:MODELS,KEY:KEY,LOG:LOG,getKey:getKey,setKey:setKey,conf:conf,modelOf:modelOf,readTool:readTool,propose:propose,apply:apply,record:record,log:log,undo:undo,test:test,system:system};
+  G.YAI={LOCM:LOCM,natL:natL,lcache:lcache,lsave:lsave,lstate:lstate,turn:function(){return TURN},transcribe:transcribe,live:live,hook:hook,Chat:Chat,abort:abort,TOOLS:TOOLS,tools:tools,addTools:addTools,MODELS:MODELS,KEY:KEY,LOG:LOG,getKey:getKey,setKey:setKey,conf:conf,modelOf:modelOf,readTool:readTool,propose:propose,apply:apply,record:record,log:log,undo:undo,test:test,system:system};
 })(window);

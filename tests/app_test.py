@@ -9,8 +9,9 @@ def ok(name,cond,info=''):
     res.append((name,bool(cond),info))
     if not cond: print('  FAIL',name,'|',str(info)[:300])
     if os.environ.get("VERB"): print("  ok",name)
-async def newctx(b,when=SAT_1830,width=384,seed=None):
+async def newctx(b,when=SAT_1830,width=384,seed=None,init=None):
     ctx=await b.new_context(viewport={'width':width,'height':800},timezone_id='Africa/Cairo',accept_downloads=True)
+    if init: await ctx.add_init_script(init)
     pg=await ctx.new_page(); await pg.clock.install(time=when)
     pg.on('pageerror',lambda e:errs.append('pageerror: '+str(e)[:300])); pg.on('console',lambda m:errs.append('console: '+m.text[:300]) if m.type=='error' and 'Failed to load resource' not in m.text else None)
     if seed:
@@ -2054,13 +2055,123 @@ async def t_chat2(b):
     mode['v']='ok'
     await ctx.close()
 
+# تليفون وهمي للموديل اللي على التليفون: نفس شكل LocalAIPlugin (الحالة والتحميل والشات بالحتت)
+LOCMOCK=r"""(()=>{function mk(){var L={st:{e4b:{name:'Gemma 4 E4B',total:3659530240,have:false,state:'none',done:0,at:0,err:'',tps:0,backend:''},e2b:{name:'Gemma 4 E2B',total:2588147712,have:false,state:'none',done:0,at:0,err:'',tps:0,backend:''}},free:20e9,metered:false,calls:[],mode:'ok',ls:{},stopped:false};window.__L=L;
+ function emit(ev,d){(L.ls[ev]||[]).slice().forEach(function(f){f(d)})}
+ var ok=function(o){return Promise.resolve(Object.assign({native:true,ok:true},o||{}))},bad=function(c){return Promise.resolve({native:true,ok:false,code:c,error:c})};
+ var dl=function(){return Object.keys(L.st).find(function(k){return ['dl','retry','check'].indexOf(L.st[k].state)>-1})||''};
+ return{status:function(){return ok({models:JSON.parse(JSON.stringify(L.st)),free:L.free,online:true,metered:L.metered,loaded:'',downloading:dl()})},
+  download:function(o){L.calls.push(['download',o.m]);var m=L.st[o.m];if(L.free<m.total-m.done+3e8)return bad('NO_SPACE');if(dl()&&dl()!==o.m)return bad('BUSY');m.state='dl';m.err='';return ok()},
+  pause:function(){L.calls.push(['pause']);var k=dl();if(k)L.st[k].state='paused';return ok()},
+  cancel:function(o){L.calls.push(['cancel',o.m]);L.st[o.m].state='none';L.st[o.m].done=0;return ok()},
+  remove:function(o){L.calls.push(['remove',o.m]);Object.assign(L.st[o.m],{have:false,state:'none',done:0,at:0,tps:0,backend:''});return ok()},
+  bench:function(o){L.calls.push(['bench',o.m]);L.st[o.m].tps=12.3;L.st[o.m].backend='gpu';return ok({tps:12.3,first:0.8,backend:'gpu',init:4})},
+  stop:function(){L.calls.push(['stop']);L.stopped=true;return ok()},
+  chat:function(o){L.calls.push(['chat',JSON.parse(JSON.stringify(o))]);L.stopped=false;var md=L.mode,sl=md==='slow';if(md==='nomodel')return bad('NO_MODEL');
+   return new Promise(function(res){emit('localState',{state:'loading'});setTimeout(function(){emit('localState',{state:'ready',backend:'gpu',init:3});
+    var text=md==='tool'?'[[أداة]]':'مثال: أهلًا يا صاحبي',parts=md==='tool'?[text]:['مثال: ','مثال: أهلًا','مثال: أهلًا يا صاحبي'],i=0;
+    var t=setInterval(function(){if(L.stopped){clearInterval(t);return res({native:true,ok:true,text:parts[i-1]||'',stopped:true,backend:'gpu',first:0.5,tps:10})}
+     if(i<parts.length){emit('localChunk',{t:parts[i]});i++;return}clearInterval(t);res({native:true,ok:true,text:text,stopped:false,backend:'gpu',first:0.5,tps:14.2})},sl?300:40)},sl?600:60)})},
+  on:function(ev,cb){(L.ls[ev]=L.ls[ev]||[]).push(cb);return{remove:function(){var a=L.ls[ev],i=a.indexOf(cb);if(i>-1)a.splice(i,1)}}}}}
+ Object.defineProperty(window,'YawmiNative',{configurable:true,get:function(){return this.__yn},set:function(v){if(v){v.isNative=function(){return true};v.local=window===window.top?(window.__LM||(window.__LM=mk())):window.top.__LM}this.__yn=v}})})()"""
+
+async def t_local(b):
+    # الموديل على التليفون: الإعدادات (اختيار، تحميل، وقفة، إلغاء بتأكيد، فشل، مساحة، جاهز، قياس، مسح بتأكيد) والشات
+    ctx,pg=await newctx(b,init=LOCMOCK)
+    L=lambda e:pg.evaluate("()=>{var L=window.__L;"+e+"}")
+    calls=lambda:pg.evaluate("()=>window.__L.calls.map(function(c){return c[0]})")
+    fr=lambda:[x for x in pg.frames if x!=pg.main_frame][0]
+    async def rd(): await fr().evaluate("()=>document.dispatchEvent(new Event('visibilitychange'))"); await pg.wait_for_timeout(250)
+    f=await go(pg,'prefs'); await f.locator('[data-p=ai]').click(); await f.locator('select[id="g-ai.prov"]').select_option('local'); await pg.wait_for_timeout(300)
+    v=await f.locator('#view').inner_text()
+    ok('local: كارت الموديل بدل المفتاح','الموديل على التليفون' in v and 'Gemma 4 E4B' in v and 'مقترح' in v and await f.locator('#ai-key').count()==0,v[:300])
+    ok('local: مش متحمّل: المساحة وزرار التحميل','هيحتاج' in v and '3.66 جيجا' in v and '20.00 جيجا' in v and await f.locator('[data-act=ldl]').count()==1)
+    ok('local: «في التجربة دي»: الشات بس','في التجربة دي' in v and 'بعدين' in v)
+    ok('local: الافتراضي E4B',await f.locator('[data-lm=e4b]').is_checked())
+    await f.locator('[data-lm=e2b]').check(); await pg.wait_for_timeout(250)
+    ok('local: اختيار E2B بيتحفظ',await pg.evaluate("()=>Y.settings().ai.model.local")=='e2b' and '2.59 جيجا' in await f.locator('#view').inner_text())
+    await L("L.metered=true"); await f.locator('[data-lm=e4b]').check(); await pg.wait_for_timeout(250)
+    await f.locator('[data-act=ldl]').click(); await pg.wait_for_timeout(100)
+    ok('local: من غير واي فاي بيسأل قبل التحميل','مش على واي فاي' in await f.locator('#view').inner_text() and 'download' not in await calls())
+    await f.locator('[data-act=lwait]').click(); await pg.wait_for_timeout(100)
+    ok('local: «استنى الواي فاي» ما بيحمّلش','download' not in await calls() and 'لما تبقى على واي فاي' in await f.locator('#view').inner_text())
+    await f.locator('[data-act=ldl]').click(); await f.locator('[data-act=lany]').click(); await pg.wait_for_timeout(300)
+    ok('local: «حمّل برضه» بيبدأ تحميل E4B',await pg.evaluate("()=>JSON.stringify(window.__L.calls)")=='[["download","e4b"]]')
+    await L("L.st.e4b.done=1e9"); await pg.wait_for_timeout(1200); v=await f.locator('#view').inner_text()
+    ok('local: الشريط والنسبة و«X من Y جيجا» بيتحدّثوا لوحدهم','27%' in v and '1.00 من 3.66 جيجا' in v and await f.locator('[role=progressbar]').get_attribute('aria-valuenow')=='27',v[:400])
+    await L("L.st.e4b.done=2e9"); await pg.wait_for_timeout(1100); v=await f.locator('#view').inner_text()
+    ok('local: الوقت الباقي','الوقت الباقي' in v and ('حوالي' in v or 'بيحسب' in v),v[:400])
+    await f.locator('[data-act=lpause]').click(); await pg.wait_for_timeout(1000); v=await f.locator('#view').inner_text()
+    ok('local: وقّف مؤقت','واقف مؤقت عند 54%' in v and '▶ كمّل' in v,v[:300])
+    await f.locator('[data-act=ldl]').click(); await pg.wait_for_timeout(300)
+    ok('local: كمّل بيكمّل نفس التحميل',(await calls()).count('download')==2 and '⏸' in await f.locator('#view').inner_text(),[await calls(),(await f.locator('#view').inner_text())[:300]])
+    await f.locator('[data-act=lcancel]').click(); await pg.wait_for_timeout(100)
+    ok('local: الإلغاء بيسأل الأول',await f.locator('.dlg').count()==1 and 'cancel' not in await calls())
+    await f.locator('.dlg .btn.del').click(); await pg.wait_for_timeout(1100)
+    ok('local: اتلغى ورجع لزرار التحميل','cancel' in await calls() and '⬇ حمّل الموديل' in await f.locator('#view').inner_text())
+    await L("L.st.e4b.state='fail';L.st.e4b.err='مثال: النت فصل';L.st.e4b.done=5e8;L.metered=false"); await rd(); v=await f.locator('#view').inner_text()
+    ok('local: الفشل: السبب و«كمّل التحميل»','التحميل وقف عند 13%' in v and 'مثال: النت فصل' in v and '↻ كمّل التحميل' in v and 'مش هيتحمّل تاني من الأول' in v,v[:400])
+    await L("L.st.e4b.state='none';L.st.e4b.done=0;L.free=1e9"); await rd(); await f.locator('[data-act=ldl]').click(); await pg.wait_for_timeout(200); v=await f.locator('#view').inner_text()
+    ok('local: المساحة مش كفاية: رسالة واضحة واقتراح E2B','المساحة مش كفاية' in v and 'E2B' in v and await f.locator('.msg.warn').count()>=1,v[-300:])
+    await L("L.free=20e9;Object.assign(L.st.e4b,{have:true,state:'ok',done:L.st.e4b.total,at:Date.now(),tps:0,backend:''})"); await rd(); v=await f.locator('#view').inner_text()
+    ok('local: جاهز: الموديل والمساحة والتاريخ والسرعة','✓ الموديل جاهز' in v and '12/12/2026' in v and 'لسه ما اتقاستش' in v and 'متحمّل' in v,v[:500])
+    ok('local: التطبيق عرف إن الموديل موجود',(await ls(pg,'yawmi-ai-local') or {}).get('e4b',{}).get('have')==True)
+    await f.locator('[data-act=lbench]').click(); await pg.wait_for_timeout(400); v=await f.locator('#view').inner_text()
+    ok('local: قيس السرعة','حوالي 12.3 كلمة في الثانية' in v and 'كارت الشاشة' in v and '0.8 ثانية' in v,v[:600])
+    await f.locator('[data-act=ldel]').click(); await pg.wait_for_timeout(100)
+    ok('local: المسح بيسأل الأول',await f.locator('.dlg').count()==1 and 'remove' not in await calls() and '3.66' in await f.locator('.dlg').inner_text())
+    await f.locator('.dlg .btn.del').click(); await pg.wait_for_timeout(400); v=await f.locator('#view').inner_text()
+    ok('local: اتمسح','remove' in await calls() and 'اتمسح الموديل' in v and '⬇ حمّل الموديل' in v and (await ls(pg,'yawmi-ai-local'))['e4b']['have']==False)
+    ok('local: الإعدادات من غير أخطاء',True)
+    # الشات
+    await L("Object.assign(L.st.e4b,{have:true,state:'ok',done:L.st.e4b.total,at:Date.now()})"); await rd()
+    await pg.click('#ai-fab'); await pg.wait_for_timeout(200)
+    ok('local: عنوان الشات','على التليفون · Gemma 4 E4B · من غير نت' in await pg.locator('#ai').inner_text(),(await pg.locator('#ai').inner_text())[:200])
+    await pg.fill('#ai-q','إزيك 😀'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(500)
+    c=await pg.evaluate("()=>window.__L.calls.filter(function(c){return c[0]==='chat'}).map(function(c){return c[1]})")
+    ok('local: الرسالة راحت للموديل اللي على التليفون',len(c)==1 and c[0]['m']=='e4b' and c[0]['text']=='إزيك 😀' and c[0]['hist']==[] and 'مساعد يومي' in c[0]['sys'],c)
+    ok('local: الرد ظهر','مثال: أهلًا يا صاحبي' in await pg.locator('#ai-chat').inner_text())
+    await pg.fill('#ai-q','تاني'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(500)
+    c=await pg.evaluate("()=>window.__L.calls.filter(function(c){return c[0]==='chat'}).map(function(c){return c[1]})")
+    ok('local: فاكر اللي فات',c[-1]['hist']==[{'u':True,'t':'إزيك 😀'},{'u':False,'t':'مثال: أهلًا يا صاحبي'}],c[-1]['hist'])
+    ok('local: السرعة اتحفظت',(await ls(pg,'yawmi-ai-local'))['e4b'].get('tps')==14.2)
+    await L("L.mode='slow'"); await pg.fill('#ai-q','سؤال طويل'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(200)
+    ok('local: أول رسالة: «بيجهّز الموديل»','بيجهّز الموديل' in await pg.locator('#ai-chat').inner_text(),(await pg.locator('#ai-chat').inner_text())[-120:])
+    await pg.wait_for_timeout(700); await pg.click('[data-a=stop]'); await pg.wait_for_timeout(600)
+    ok('local: ■ بيوقّف الموديل','stop' in await calls() and await pg.locator('#ai-form [type=submit]').is_visible())
+    await L("L.mode='tool'"); await pg.fill('#ai-q','كلّم مثال'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(500)
+    t=await pg.locator('.ai-err').last.inner_text()
+    ok('local: طلب أداة: الكارت من غير «جرّب تاني»','الأداة دي لسه مش متاحة على التليفون' in t and await pg.locator('.ai-err').last.locator('[data-retry]').count()==0,t)
+    ok('local: من غير مفتاح Gemini: مفيش «ابعتها لـ Gemini»',await pg.locator('[data-a=viagem]').count()==0)
+    seen=[]
+    async def gr(route):
+        seen.append(json.loads(route.request.post_data or '{}')); await route.fulfill(status=200,content_type='application/json',body=gem([{'text':'مثال: رد Gemini'}]))
+    await ctx.route('**/generativelanguage.googleapis.com/**',gr)
+    await pg.evaluate("()=>{YAI.setKey('gemini','K')}")
+    await pg.fill('#ai-q','كلّم مثال تاني'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(500)
+    ok('local: مع مفتاح Gemini: الزرار ظاهر',await pg.locator('[data-a=viagem]').count()==1)
+    await pg.click('[data-a=viagem]'); await pg.wait_for_timeout(500)
+    t=await pg.locator('#ai-chat').inner_text()
+    ok('local: اتبعتت لـ Gemini المرة دي','مثال: رد Gemini' in t and 'رد من Gemini' in t and len(seen)==1,t[-200:])
+    us=[p.get('text') for x in (seen[0].get('contents') if seen else []) for p in x['parts'] if x['role']=='user']
+    ok('local: Gemini خد الكلام اللي فات والرسالة',any(u and 'إزيك' in u for u in us) and any(u and 'كلّم مثال تاني' in u for u in us),us)
+    await L("L.mode='ok'"); await pg.fill('#ai-q','بعدها'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(500)
+    c=await pg.evaluate("()=>window.__L.calls.filter(function(c){return c[0]==='chat'}).map(function(c){return c[1]})")
+    ok('local: رد Gemini بقى جزء من المحادثة على التليفون',any(h['t']=='مثال: رد Gemini' for h in c[-1]['hist']),c[-1]['hist'][-4:])
+    await L("L.mode='nomodel'"); await pg.fill('#ai-q','سؤال'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(400)
+    t=await pg.locator('.ai-err').last.inner_text()
+    ok('local: الموديل مش موجود: كارت فيه الإعدادات','الموديل لسه ما اتحمّلش' in t and await pg.locator('.ai-err').last.locator('[data-a=set]').count()==1,t)
+    ok('local: العنوان بيقول إنه مش متحمّل','الموديل لسه ما اتحمّلش' in await pg.locator('#ai .ai-sub, #ai header').first.inner_text() if await pg.locator('#ai .ai-sub, #ai header').count() else 'الموديل لسه ما اتحمّلش' in await pg.locator('#ai').inner_text())
+    ok('local: مفتاح الحالة برّه النسخة الاحتياطية',await pg.evaluate("()=>!('yawmi-ai-local' in Y.exportAll().data)"))
+    await ctx.close()
+
 async def main():
     srv=subprocess.Popen([sys.executable,'-m','http.server',str(PORT)],cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
     try:
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4,t_p4r,t_p4b,t_l2,t_l3,t_mic,t_chat2] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4,t_p4r,t_p4b,t_l2,t_l3,t_mic,t_chat2,t_local] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])

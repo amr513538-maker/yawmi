@@ -23,6 +23,7 @@ public class MiniActivity extends BridgeActivity {
         registerPlugin(PhonePlugin.class);
         registerPlugin(HomePlugin.class);
         registerPlugin(ScreenPlugin.class);
+        registerPlugin(LocalAIPlugin.class);
         config = miniConfig();
         super.onCreate(savedInstanceState);
         getWindow().setFormat(PixelFormat.TRANSLUCENT);
