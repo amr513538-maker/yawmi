@@ -183,7 +183,7 @@
   function grab(region){var x=X();if(!x||S.grab)return;S.grab=true;S.errs=[];render();
     x.grab(region).then(function(r){S.grab=false;if(r.cancel)return render();if(r.error){err(r.error);return render()}S.scr=r;render()},function(){S.grab=false;err('ما قدرتش أقرا الشاشة.');render()})}
   function tm(s){return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
-  function open(){S.open=true;S.errs=[];S.stick=true;render();setTimeout(function(){var q=$('ai-q');if(q)q.focus()},50)}
+  function open(){S.open=true;S.errs=[];S.stick=true;render();try{if(A.warm)A.warm(S.chat)}catch(e){}setTimeout(function(){var q=$('ai-q');if(q)q.focus()},50)}
   function close(){if(S.lis)micStop();if(S.rec)recStop(false);S.pop=null;render();if(MINI){if(H)H.closeMini();return}S.open=false;S.menu=false;render();fab.focus()}
 
   // ---- الإرسال
@@ -194,7 +194,17 @@
     else if(!r.text&&!r.stale)S.msgs.push({t:'e',x:'مفيش رد من الخدمة. جرّب تاني.',kind:'empty'});S.stick=true;render()}
   function liveOn(){A.live(function(t){S.live=X()?X().unmask(t):t;var el=$('ai-live');if(el){el.innerHTML=fmtText(S.live);var c=$('ai-chat');if(S.stick)c.scrollTop=c.scrollHeight}else render()})}
   // الرسالة نفسها بتتحفظ مع الخطأ (rt) عشان «جرّب تاني» يبعتها تاني من غير ما تكتبها
-  function go(parts,rt){S.busy=true;S.live=null;S.stick=true;render();var ch;try{ch=chat();liveOn();S.lastParts=parts;ch.send(parts).then(function(r){got(r,ch)},function(e){fail(e,rt)});persist(true)}catch(e){fail(e,rt)}}
+  function go(parts,rt){S.busy=true;S.live=null;S.stick=true;render();var ch;try{ch=chat();S.lastParts=parts;
+    if(navigator.onLine===false&&offOk(parts))return viaLocal(parts,rt);
+    liveOn();ch.send(parts).then(function(r){got(r,ch)},function(e){if(e&&(e.kind==='offline'||e.kind==='net')&&offOk(parts))viaLocal(parts,rt);else fail(e,rt)});persist(true)}catch(e){fail(e,rt)}}
+  // مفيش نت: الموديل اللي على التليفون بيرد بداله، والمحادثة الأساسية بتفضل فاكرة الكلام عشان لما النت يرجع تكمّل عادي
+  function offOk(parts){var c=A.conf(),a=Y.settings().ai||{};return c.prov!=='local'&&a.offLocal!==false&&!!A.localReady&&A.localReady()&&parts.every(function(p){return p.text!==undefined})}
+  function msgTurns(){var t=[];S.msgs.forEach(function(m){if(m.t==='u'&&m.x)t.push({u:true,t:m.x});else if(m.t==='a'&&m.x)t.push({u:false,t:m.x})});return t}
+  function viaLocal(parts,rt){var main=chat(),u=S.msgs[lastU()];
+    // نفس محادثة التليفون بتكمّل طول ما مفيش رسايل جات من برّه، عشان الموديل ما يعيدش قراية الكلام كله
+    if(!S.off||S.offC!==main||S.offN!==S.msgs.length-1){S.off=new A.Chat('local');S.off.seed(msgTurns().slice(0,-1).slice(-10));S.offC=main}
+    var lc=S.off;liveOn();
+    lc.send(parts).then(function(r){r.via='الموديل اللي على التليفون، عشان مفيش نت';if(r.text&&u)main.seed([{u:true,t:u.x||''},{u:false,t:r.text}]);main.mark=null;got(r,lc);S.offN=S.msgs.length;persist(true)},function(e){fail(e,rt)})}
   function send(text){text=String(text||'').trim();if(S.busy||(!text&&!S.att.length))return;
     if(S.att.some(function(x){return !x.part})){S.errs=['استنى لحد ما المرفقات تجهز.'];return render()}
     S.errs=[];S.pop=null;var att=S.att.slice(),parts=[];S.att=[];att.forEach(function(x){parts.push(x.part)});parts.push({text:text||'شوف المرفق.'});
@@ -227,7 +237,7 @@
       if(r==='changed'){Y.confirm('ترجع فيه برضه؟','البيانات دي اتغيرت تاني بعد ما المساعد عدّلها. لو رجعت فيه، اللي المساعد عمله بس هو اللي هيتشال.',function(){run(true)},'ارجع فيه','لأ');return}
       if(r==='ok'){S.msgs.forEach(function(m){if(m.t==='p')m.pend.forEach(function(p){if(p.log===id)p.u=true})});refresh()}
       else S.msgs.push({t:'e',x:'التعديل ده اترجع فيه قبل كده أو مش موجود في السجل.'});render()}}
-  function fresh(){archive();S.chat=null;S.msgs=[];S.att=[];S.errs=[];S.rev=0;S.scr=null;S.cid=0;S.live=null;S.lastParts=null;S.lastAtt=null;S.pop=null;if(X())X().reset();try{localStorage.removeItem(CK)}catch(e){}render()}
+  function fresh(){archive();S.chat=null;S.off=null;S.msgs=[];S.att=[];S.errs=[];S.rev=0;S.scr=null;S.cid=0;S.live=null;S.lastParts=null;S.lastAtt=null;S.pop=null;if(X())X().reset();try{localStorage.removeItem(CK)}catch(e){}render()}
 
   // ---- المرفقات
   function b64(buf){var b=new Uint8Array(buf),s='',i;for(i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)}
@@ -357,7 +367,7 @@
   // «بيجهّز الموديل في الذاكرة» وهو بيستنى أول رد من الموديل اللي على التليفون
   A.lstate(function(){if(S.open&&S.busy&&!S.live)render()});
   window.addEventListener('focus',function(){if(!S.busy&&restore())render()});
-  restore();if(MINI){S.open=!document.getElementById('lock');render();if(H)H.onLaunch(function(d){if(d.from)MINI.from=d.from;if(!S.busy)restore();render()})}
+  restore();if(MINI){S.open=!document.getElementById('lock');render();try{if(A.warm)A.warm(S.chat)}catch(e){}if(H)H.onLaunch(function(d){if(d.from)MINI.from=d.from;if(!S.busy)restore();render()})}
   // القفل برقم سري: الشات والزرار بيختفوا تمامًا لحد ما يتفتح
   function lockSync(){var L=!!document.getElementById('lock');if(L&&S.open&&!MINI)close();if(!L&&MINI&&!S.open){S.open=true;render()}fab.hidden=L||S.open;box.hidden=L;if(L){fab.setAttribute('inert','');box.setAttribute('inert','')}else{fab.removeAttribute('inert');box.removeAttribute('inert')}}
   if(window.MutationObserver)new MutationObserver(lockSync).observe(phone,{childList:true});lockSync();
