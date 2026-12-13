@@ -12,6 +12,6 @@
     <string name="w_score_desc">رقم النهارده بس</string>
     <string name="acc_name">مساعد يومي</string>
     <string name="acc_desc">المساعد بيقرا الشاشة لما تطلب بس، وبينفّذ الخطة اللي وافقت عليها في التطبيقات اللي اخترتها من إعدادات يومي. البنوك والمحافظ وكلمات السر والأكواد مقفولة لحد ما تفتحها بنفسك.</string>
-    <!-- الدخول بجوجل: Web client ID من Google Cloud. فاضي = الدخول بجوجل مقفول -->
-    <string name="google_web_client_id" translatable="false"></string>
+    <!-- الدخول بجوجل: Web client ID من Google Cloud (مشروع Yawmi). مش سري. فاضي = الدخول بجوجل مقفول -->
+    <string name="google_web_client_id" translatable="false">21018827560-k8l5dh95n2o2c5gdi7tr0r0rulid706g.apps.googleusercontent.com</string>
 </resources>
