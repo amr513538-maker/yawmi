@@ -15,12 +15,13 @@ body{background:transparent!important;padding:0!important;margin:0}
 .dfield{position:relative;display:block}
 .dnative{position:absolute!important;inset:0;width:100%!important;height:100%!important;min-height:0!important;opacity:0;cursor:pointer;margin:0}
 .dtext{display:flex!important;align-items:center;justify-content:space-between;font-variant-numeric:tabular-nums}
-.dtext.empty span{color:var(--muted)}
+.dtext.is-empty span{color:var(--muted)}
 .dtext i{font-style:normal;color:var(--muted)}
 .dfield:focus-within .dtext{outline:2px solid var(--accent);outline-offset:2px}
 /* أيام الكورس: 7 خانات متساوية على قد الشاشة */
 .days{grid-template-columns:repeat(7,minmax(0,1fr))!important}
-.days button{min-width:0}
+.days button{min-width:0;overflow:hidden}
+.days button small{display:block;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .days-own{margin:6px 0 0;font-size:13px;color:var(--muted)}
 /* مهام اليوم: الشطب على اسم المهمة بس، والعلامة في سطر لوحدها */
 .items label>span{min-width:0;flex:1}
@@ -106,3 +107,8 @@ body{background:transparent!important;padding:0!important;margin:0}
 .items li.wk small.warn{color:var(--now);font-weight:700}.items li.wk small.good{color:var(--accent);font-weight:700}
 .items li.wk .slp,.items li.wk .slp-pick{margin-inline-start:0;padding:0}
 .slw{margin:0 0 8px;padding:8px 10px;border-radius:10px;background:var(--now);color:#fff;font-size:14px;font-weight:700}
+
+/* الكلام الطويل من غير مسافات ما يطلعش برّه الكارت */
+h1,h2,h3,.card.hero,.bk-h,.mh,.brow,.brow b,.brow small,.tile2 b,.tile2 small{overflow-wrap:anywhere;min-width:0}
+/* المفتاح المقفول باين على أي شكل */
+.switch:not(:checked){background:var(--muted)}

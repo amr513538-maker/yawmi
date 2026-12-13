@@ -1159,13 +1159,48 @@ async def t_p1c(b):
     nm=await pg.evaluate("()=>[Y.num('1,234'),Y.num('12,5')]"); ok('p1c: فاصلة الآلاف والكسر',nm==[1234,12.5],nm)
     await ctx.close()
 
+async def t_p2(b):
+    # المرحلة 2: نوع الوجبة الجديدة، بحث الكلمات، كل الأوزان، الأرقام العربي، التحية، والأقسام المشالة
+    ctx,pg=await newctx(b)
+    f=await go(pg,'food'); await f.locator('[data-act=addm]').first.click()
+    await f.locator('#nm-n').fill('سناك الشغل'); await f.locator('#nm-t').fill('10:00'); await f.locator('#nm-k').select_option('work'); await f.locator('[data-form=meal] [type=submit]').click()
+    F=await ls(pg,'yawmi-food2'); m=[x for x in F['meals'] if x['n']=='سناك الشغل']
+    ok('p2: وجبة لأيام الشغل بس',m and m[0]['work'] is True and m[0]['off'] is False,m)
+    await f.locator('[data-act=addm]').first.click(); await f.locator('#nm-n').fill('فطار متأخر'); await f.locator('#nm-t').fill('07:00'); await f.locator('#nm-k').select_option('off'); await f.locator('[data-form=meal] [type=submit]').click()
+    wt=[await x.inner_text() for x in await f.locator('.msg').all()]; ok('p2: ميعاد برّه بلوكات الأجازة مرفوض',any('يوم الأجازة' in x for x in wt),wt)
+    # الكلمات
+    await pg.evaluate("()=>{var db=Y.lib();var c=db.courses.find(x=>x.id==='eng');c.secs=[{name:'أ',count:10}];c.total=10;c.set=[];c.done=0;c.words=[];for(var i=1;i<=14;i++)c.words.push({w:'word'+i,m:'معنى '+i,box:1,due:'2026-12-20'});c.words.push({w:'invoice',m:'فاتورة',box:1,due:'2026-12-20'});localStorage.setItem('yawmi4-lib',JSON.stringify(db))}")
+    f=await go(pg,'courses'); await f.locator('[data-id=eng]').first.click(); await pg.wait_for_timeout(200)
+    n0=await f.locator('#wlist li').count(); await f.locator('[data-act=wall]').click(); n1=await f.locator('#wlist li').count()
+    ok('p2: الكلمات: آخر 10 ثم عرض الكل',n0==10 and n1==15,(n0,n1))
+    await f.locator('#wq').fill('فاتور'); n2=await f.locator('#wlist li').count(); t2=await f.locator('#wlist').inner_text()
+    await f.locator('#wq').fill('zzz'); t3=await f.locator('#wlist').inner_text()
+    ok('p2: بحث الكلمات بالمعنى',n2==1 and 'invoice' in t2 and 'مفيش كلمة' in t3,(n2,t3))
+    # الأوزان
+    await pg.evaluate("()=>{var d=JSON.parse(localStorage.getItem('yawmi-dash')||'{}');d.w=[];for(var i=1;i<=8;i++)d.w.push({d:'2026-12-0'+i,v:70+i/10});localStorage.setItem('yawmi-dash',JSON.stringify(d));['2026-12-09','2026-12-10','2026-12-11'].forEach(k=>{var r=Y.day(k);r.ate.m1=true;Y.saveDay(k,r)})}")
+    f=await go(pg,'progress'); await f.locator('[data-act=jump][data-s=w]').click(); await pg.wait_for_timeout(150)
+    a=await f.locator('[data-act=wdel]').count(); await f.locator('[data-act=wall]').click(); b2=await f.locator('[data-act=wdel]').count()
+    ok('p2: الوزن: آخر 5 ثم الكل',a==5 and b2==8,(a,b2))
+    await f.locator('#in-w').fill('٧١٫٥'); await f.locator('[data-form=w] button').click(); d=await ls(pg,'yawmi-dash')
+    ok('p2: الوزن بالأرقام العربي',d['w'][-1]=={'d':'2026-12-12','v':71.5},d['w'][-1])
+    # التحية
+    await pg.evaluate("()=>{var s=Y.settings();s.me.name='عمرو';Y.store(Y.K.set,s)}"); f=await go(pg,'today')
+    g=await f.locator('#greet').inner_text(); ok('p2: التحية بالاسم',g=='مساء الخير يا عمرو' and await f.locator('#greet').is_visible(),g)
+    await f.locator('#prev').click(); ok('p2: التحية النهارده بس',not await f.locator('#greet').is_visible())
+    # المفتاح المقفول باين، والأقسام المشالة
+    f=await go(pg,'prefs'); await f.locator('[data-p=notif]').click()
+    bg=await f.locator('input.switch:not(:checked)').first.evaluate("e=>getComputedStyle(e).backgroundColor")
+    ln=await f.locator('#phone').evaluate("e=>getComputedStyle(e).getPropertyValue('--muted')")
+    ok('p2: المفتاح المقفول لونه غامق',bg!='rgba(0, 0, 0, 0)' and 'اقتراحات اتطبقت' not in await f.locator('#view').inner_text(),(bg,ln))
+    await ctx.close()
+
 async def main():
     srv=subprocess.Popen([sys.executable,'-m','http.server',str(PORT)],cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
     try:
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])

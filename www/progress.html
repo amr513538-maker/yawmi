@@ -235,8 +235,6 @@ button.cell.rest{border:1px dashed var(--line)}
 .f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
 .panel{background:var(--bg);border:1px solid var(--line);border-radius:var(--r-s);padding:12px;display:flex;flex-direction:column;gap:10px}
 .phone[data-look="3"] .panel{border-radius:16px}
-.pic{aspect-ratio:3/4;border:1px dashed var(--line);border-radius:var(--r-s);display:grid;place-items:center;cursor:pointer;overflow:hidden;color:var(--muted);font-size:14px;background:var(--bg)}
-.pic img{width:100%;height:100%;object-fit:cover}
 </style>
 <main class="phone" id="phone" data-look="1">
   <header class="head" id="head"><div><p>يومي</p><h1>المتابعة</h1></div></header>
@@ -307,7 +305,7 @@ var YW=window.Y;
   function bedSd(a){var b=a.filter(function(o){return o.hrs!==null&&o.hrs!==undefined});if(b.length<3)return null;var m=avg(b,function(o){return o.bed});return Math.sqrt(avg(b,function(o){return (o.bed-m)*(o.bed-m)}))}
   function hasSl(a){return a.some(function(o){return o.hrs!==null&&o.hrs!==undefined})}
   function sum(a,f){return a.reduce(function(x,o){return x+f(o)},0)}
-  var Y=addDays(T,-1),ui={tab:'sum',per:'week',fc:'w',hab:'score',note:'',open:{},edit:false,day:null,perr:'',merr:'',pics:{}};
+  var Y=addDays(T,-1),ui={tab:'sum',per:'week',fc:'w',hab:'score',note:'',open:{},edit:false,day:null,perr:'',merr:''};
   var GM=+(S.policy&&S.policy.gymmax)||150;
   function durW(m){var h=Math.floor(m/60),r=m%60;return (h?YW.plural(h,'ساعة','ساعتين','ساعات','ساعة'):'')+(r?(h?' و':'')+(r===30&&h?'نص':(r===15&&h?'ربع':YW.plural(r,'دقيقة','دقيقتين','دقايق','دقيقة'))):'')}
   function perDays(){var n={week:7,month:30,q:90,all:9999}[ui.per];return range(addDays(T,-n),Y)}
@@ -387,8 +385,8 @@ var YW=window.Y;
     var by=ORD.map(function(d){var x=a.filter(function(o){return dow(o.d)===d});return{d:d,n:x.length,v:avg(x,function(o){return o.s})}}).filter(function(x){return x.n>=2}).sort(function(x,y){return x.v-y.v});
     if(by.length>3&&by[by.length-1].v-by[0].v>=8)out.push(['أضعف يوم في الأسبوع',WD[by[0].d]+' أضعف أيامك بمتوسط '+Math.round(by[0].v)+'، و'+WD[by[by.length-1].d]+' أحسنها بمتوسط '+Math.round(by[by.length-1].v)+'.',YW.plural(by[0].n,'مرة واحدة','مرتين','مرات','مرة')+' لكل يوم تقريبًا']);
     return out}
-  function alHtml(a){return a.length?'<div class="al">'+a.map(function(x){var done=x.fix&&st.fixes[x.fix[0]];
-    return '<div class="'+x.l+'"><span class="lv">'+LV[x.l][0]+'</span><b>'+x.t+'</b>'+x.x+(false&&x.fix?'<button type="button" class="btn'+(done?'':' primary')+'" data-act="fix" data-k="'+x.fix[0]+'" data-t="'+esc(x.fix[1])+'"'+(done?' disabled':'')+'>'+(done?'✓ اتطبق: '+x.fix[1]:x.fix[1])+'</button>':'')+'</div>'}).join('')+'</div>':'<p class="hint">مفيش تنبيهات. كله ماشي تمام.</p>'}
+  function alHtml(a){return a.length?'<div class="al">'+a.map(function(x){
+    return '<div class="'+x.l+'"><span class="lv">'+LV[x.l][0]+'</span><b>'+x.t+'</b>'+x.x+'</div>'}).join('')+'</div>':'<p class="hint">مفيش تنبيهات. كله ماشي تمام.</p>'}
   // ملخص الصبح وبالليل
   function brief(c){var y=c.y,off=YW.typeOf(T,S)==='off',LT=YW.libToday(T),al=alerts(c).filter(function(x){return x.l==='d'||x.l==='w'})[0];
     var lo=null,hi=null;PARTS.forEach(function(p){if(skipPart(y,p[0]))return;var v=part(y,p[0]);if(!lo||v<lo[1])lo=[p[1],v];if(!hi||v>hi[1])hi=[p[1],v]});
@@ -476,10 +474,10 @@ var YW=window.Y;
     var gp=st.goal&&st.goal>st.w[0].v?Math.max(0,Math.min(100,100*(lastW.v-st.w[0].v)/(st.goal-st.w[0].v))):0;
     h+=chart()+'<div class="lgd"><span><i></i>خط الاتجاه</span><span><i class="d"></i>القراءات</span>'+(st.goal?'<span><i class="g"></i>الهدف</span>':'')+'</div>'
       +(st.goal?'<div class="row"><span class="hint">من '+num(st.w[0].v)+' إلى '+num(st.goal)+' كجم</span><span class="pct">'+Math.round(gp)+'%</span></div><div class="bar"><i style="width:'+gp+'%"></i></div>':'')
-      +'<p class="hint">هدف الوزن هو نفسه اللي في الإعدادات، ثم بياناتي. لو عدلته هنا بيتعدل هناك.</p><form class="add" data-form="goal"><input class="field" id="in-goal" type="number" inputmode="decimal" step="0.5" min="40" max="150" value="'+(st.goal||'')+'" placeholder="هدف الوزن بالكيلو" aria-label="هدف الوزن بالكيلو"><button type="submit" class="btn">'+(st.goal?'عدّل الهدف':'حدد الهدف')+'</button></form>'
-      +'<form class="add" data-form="w"><input class="field" id="in-w" type="number" inputmode="decimal" step="0.1" min="40" max="150" placeholder="وزن النهارده بالكيلو" aria-label="وزن النهارده بالكيلو"><button type="submit" class="btn primary">سجّل</button></form>'
+      +'<p class="hint">هدف الوزن هو نفسه اللي في الإعدادات، ثم بياناتي. لو عدلته هنا بيتعدل هناك.</p><form class="add" data-form="goal"><input class="field" id="in-goal" type="text" inputmode="decimal" autocomplete="off" value="'+(st.goal||'')+'" placeholder="هدف الوزن بالكيلو" aria-label="هدف الوزن بالكيلو"><button type="submit" class="btn">'+(st.goal?'عدّل الهدف':'حدد الهدف')+'</button></form>'
+      +'<form class="add" data-form="w"><input class="field" id="in-w" type="text" inputmode="decimal" autocomplete="off" placeholder="وزن النهارده بالكيلو" aria-label="وزن النهارده بالكيلو"><button type="submit" class="btn primary">سجّل</button></form>'
       +(ui.werr?'<div class="msg warn" role="alert">'+ui.werr+'</div>':'')
-      +'<ul class="log">'+st.w.slice().reverse().slice(0,5).map(function(x){return '<li><span>'+nice(x.d)+'</span><b>'+num(x.v)+' كجم</b>'+(st.w.length>1?'<button type="button" class="x" data-act="wdel" data-d="'+x.d+'" aria-label="احذف وزن '+nice(x.d)+'">×</button>':'<span></span>')+'</li>'}).join('')+'</ul>';
+      +'<ul class="log">'+st.w.slice().reverse().slice(0,ui.wall?st.w.length:5).map(function(x){return '<li><span>'+nice(x.d)+'</span><b>'+num(x.v)+' كجم</b>'+(st.w.length>1?'<button type="button" class="x" data-act="wdel" data-d="'+x.d+'" aria-label="احذف وزن '+nice(x.d)+'">×</button>':'<span></span>')+'</li>'}).join('')+'</ul>'+(st.w.length>5?'<button type="button" class="btn" data-act="wall">'+(ui.wall?'اعرض آخر 5 بس':'عرض الكل ('+st.w.length+' قراءة)')+'</button>':'');
 
     return h}
   function secEat(c){var h='',P=c.P;
@@ -654,12 +652,11 @@ var YW=window.Y;
     else if(a==='notedel')confirmDel('حذف الملاحظة؟','هتتحذف ملاحظة يوم '+nice(d)+'.',function(){delete st.notes[d];save()});
     else if(a==='mdel')confirmDel('حذف المقاسات؟','هتتحذف مقاسات '+nice(d)+'.',function(){st.meas=st.meas.filter(function(x){return x.d!==d});save()});
     else if(a==='ptsreset')keep(function(){ui.draft=null;st.pts=JSON.parse(JSON.stringify(DEFPTS));rescore();save()});
-    else if(a==='fix')keep(function(){st.fixes[k]=true;save();ui.note='اتطبق: '+t.dataset.t+'. في التطبيق ده هيعدّل المواعيد أو التنبيهات فعلًا، وتقدر ترجع فيه من الإعدادات.'});
+    else if(a==='wall')keep(function(){ui.wall=!ui.wall});
     else if(a==='wdel')confirmDel('حذف الوزن؟','هتتحذف قراءة '+nice(d)+'. التوقعات هتتحسب من غيرها.',function(){st.w=st.w.filter(function(x){return x.d!==d});save()})});
-  $('view').addEventListener('change',function(ev){var t=ev.target;if(!t.dataset.pic||!t.files||!t.files[0])return;try{ui.pics[t.dataset.pic]=URL.createObjectURL(t.files[0])}catch(e){}keep(function(){})});
   $('view').addEventListener('submit',function(ev){ev.preventDefault();var k=ev.target.dataset.form,v;ui.werr='';ui.note='';ui.perr='';ui.merr='';
-    if(k==='w'){v=parseFloat($('in-w').value);if(!(v>=40&&v<=150))ui.werr='اكتب وزن بين 40 و150 كيلو.';else{st.w=st.w.filter(function(x){return x.d!==T});st.w.push({d:T,v:Math.round(v*10)/10});st.w.sort(function(a,b){return a.d<b.d?-1:1});save()}}
-    if(k==='goal'){v=parseFloat($('in-goal').value);if($('in-goal').value===''){if(st.goal){confirmDel('تمسح هدف الوزن؟','هدف '+num(st.goal)+' كجم هيتشال، والتوقعات هتتحسب من غير هدف.',function(){st.goal=0;save()});return}}else if(!(v>=40&&v<=150))ui.werr='اكتب هدف بين 40 و150 كيلو.';else{st.goal=Math.round(v*10)/10;save()}}
+    if(k==='w'){v=YW.num($('in-w').value);if(!(v>=40&&v<=150))ui.werr='اكتب وزن بين 40 و150 كيلو.';else{st.w=st.w.filter(function(x){return x.d!==T});st.w.push({d:T,v:Math.round(v*10)/10});st.w.sort(function(a,b){return a.d<b.d?-1:1});save()}}
+    if(k==='goal'){v=YW.num($('in-goal').value);if($('in-goal').value===''){if(st.goal){confirmDel('تمسح هدف الوزن؟','هدف '+num(st.goal)+' كجم هيتشال، والتوقعات هتتحسب من غير هدف.',function(){st.goal=0;save()});return}}else if(!(v>=40&&v<=150))ui.werr='اكتب هدف بين 40 و150 كيلو.';else{st.goal=Math.round(v*10)/10;save()}}
     if(k==='target'){v=Math.round(+$('in-target').value);if($('in-target').value===''){st.target=0;save()}else if(!(v>=1&&v<=100))ui.perr='اكتب رقم من 1 لـ100.';else{st.target=v;save()}}
     if(k==='note'){v=$('in-note').value.trim();if(v)st.notes[ui.day]=v;else if(st.notes[ui.day]){var dd=ui.day;confirmDel('حذف الملاحظة؟','الخانة فاضية، فملاحظة يوم '+nice(dd)+' هتتحذف.',function(){delete st.notes[dd];save()});return}save()}
     if(k==='meas'){var a=parseFloat($('m-arm').value),c=parseFloat($('m-chest').value);if(!(a>=10&&a<=80&&c>=50&&c<=200))ui.merr='اكتب مقاس الدراع والصدر بالسنتيمتر.';else{st.meas=st.meas.filter(function(x){return x.d!==T});st.meas.push({d:T,arm:a,chest:c});st.meas.sort(function(x,y){return x.d<y.d?-1:1});save()}}

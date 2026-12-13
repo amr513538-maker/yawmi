@@ -321,7 +321,7 @@
     document.addEventListener('keydown',esc);(document.getElementById('phone')||document.body).appendChild(o);bs[1].focus()}
 
   // خانات التاريخ: نص بالأرقام (يوم/شهر/سنة) فوق الخانة الأصلية، عشان الصيغة تبقى ثابتة على أي تليفون
-  function dateText(inp){var w=inp.parentNode&&inp.parentNode.querySelector('.dtext');if(!w)return;w.firstChild.textContent=inp.value?dmy(inp.value):'يوم/شهر/سنة';w.classList.toggle('empty',!inp.value)}
+  function dateText(inp){var w=inp.parentNode&&inp.parentNode.querySelector('.dtext');if(!w)return;w.firstChild.textContent=inp.value?dmy(inp.value):'يوم/شهر/سنة';w.classList.toggle('is-empty',!inp.value)}
   function enhanceDates(root){[].forEach.call((root||document).querySelectorAll('input[type=date]:not([data-df])'),function(inp){inp.dataset.df='1';
     var wrap=document.createElement('span'),tx=document.createElement('span');wrap.className='dfield';tx.className='field dtext';tx.setAttribute('aria-hidden','true');tx.innerHTML='<span dir="ltr"></span><i>▾</i>';
     inp.parentNode.insertBefore(wrap,inp);wrap.appendChild(tx);wrap.appendChild(inp);inp.classList.add('dnative');dateText(inp);

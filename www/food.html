@@ -286,7 +286,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
     var line=meals().map(function(m){return{t:mt(m),m:m}}).concat(sups().map(function(x){return{t:x.t,s:x}})).sort(function(a,b){return a.t-b.t||(a.s?-1:1)});
     h+=line.map(function(x){return x.m?mealCard(x.m):supRow(x.s)}).join('');
     if(!meals().length)h+='<p class="hint">مفيش وجبات في اليوم ده.</p>';
-    h+=ui.addm?'<section class="card"><h2>وجبة جديدة</h2><form data-form="meal" style="display:flex;flex-direction:column;gap:8px"><div class="two2"><label class="f" for="nm-n">الاسم<input class="field" id="nm-n" maxlength="20" value="سناك"></label><label class="f" for="nm-t">الميعاد<input class="field" type="time" id="nm-t" value="10:00" style="direction:ltr;text-align:center"></label></div>'+(ui.err?'<div class="msg warn" role="alert">'+ui.err+'</div>':'')+'<div class="acts"><button type="submit" class="btn primary">إضافة</button><button type="button" class="btn" data-act="addm">إلغاء</button></div></form></section>'
+    h+=ui.addm?'<section class="card"><h2>وجبة جديدة</h2><form data-form="meal" style="display:flex;flex-direction:column;gap:8px"><div class="two2"><label class="f" for="nm-n">الاسم<input class="field" id="nm-n" maxlength="20" value="سناك"></label><label class="f" for="nm-t">الميعاد<input class="field" type="time" id="nm-t" value="10:00" style="direction:ltr;text-align:center"></label></div><label class="f" for="nm-k">في أنهي أيام<select class="field" id="nm-k"><option value="both">أيام الشغل والأجازة</option><option value="work">أيام الشغل بس</option><option value="off">أيام الأجازة بس</option></select></label>'+(ui.err?'<div class="msg warn" role="alert">'+ui.err+'</div>':'')+'<div class="acts"><button type="submit" class="btn primary">إضافة</button><button type="button" class="btn" data-act="addm">إلغاء</button></div></form></section>'
       :'<button type="button" class="btn" data-act="addm">+ وجبة جديدة</button>';
     return h+'<p class="hint">الأرقام تقريبية بمقادير البيت. هدف البروتين من '+PMIN+' لـ'+PMAX+' جم محسوب من وزنك ('+W+' كجم)، وهدف السعرات تقدير مبدئي بيتظبط من المراجعة الأسبوعية.</p>'}
   function mealCard(m){var it=items(m),x=tot(it),low=x.p<PMEAL,done=!!st.day.ate[m.id],open=ui.open===m.id,sel=st.day.sel[m.id]||0,ex=extras(m);
@@ -481,8 +481,8 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   document.addEventListener('keydown',function(ev){if(ev.key==='Escape'&&pending)closeDlg(false)});
 
   function addExtra(mid,fid){var l=st.day.extra[mid]||(st.day.extra[mid]=[]),q=l.filter(function(x){return x[0]===fid})[0];if(q)q[1]++;else l.push([fid,1]);save()}
-  function newMeal(n,t,opts){var names=st.meals.map(function(m){return m.n}),nm=n,i=2;while(names.indexOf(nm)>=0)nm=n+' '+(i++);
-    var m={id:uid(),n:nm,t:t,to:t,work:!!blockOf(t,'work'),off:!!blockOf(t,'off'),opts:opts||[]};st.meals.push(m);save();return m}
+  function newMeal(n,t,opts,kd){var names=st.meals.map(function(m){return m.n}),nm=n,i=2;while(names.indexOf(nm)>=0)nm=n+' '+(i++);
+    var m={id:uid(),n:nm,t:t,to:t,work:kd?kd!=='off':!!blockOf(t,'work'),off:kd?kd!=='work':!!blockOf(t,'off'),opts:opts||[]};st.meals.push(m);save();return m}
   function auto(){var ms=meals().filter(function(m){return m.opts.length}),best=null,bs=-1e9,cur=[];
     var base={p:0,k:0};sups().forEach(function(x){base.p+=x.s.p;base.k+=x.s.k});meals().forEach(function(m){var e=tot(extras(m));base.p+=e.p;base.k+=e.k});
     (function rec(i,p,k,c){if(i===ms.length){var ok=p>=PMIN&&Math.abs(k-st.kcal)<=200,s=ok?10000-c-Math.max(0,p-PMAX)*20:-Math.abs(k-st.kcal)/10-Math.max(0,PMIN-p)*5;if(s>bs){bs=s;best=cur.slice()}return}
@@ -530,9 +530,9 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   $('view').addEventListener('input',function(ev){});
   function num(id,max){var v=Y.num($(id).value);return v>=0&&v<=max?Math.round(v*10)/10:NaN}
   $('view').addEventListener('submit',function(ev){ev.preventDefault();var k=ev.target.dataset.form;
-    if(k==='meal')keep(function(){var n=$('nm-n').value.trim(),t=parse($('nm-t').value);
-      if(!n)ui.err='اكتب اسم الوجبة.';else if(st.meals.some(function(x){return x.n===n}))ui.err='في وجبة بالاسم ده.';else if(isNaN(t)||!blockOf(t,st.dtype))ui.err='الميعاد خارج بلوكات اليوم. اختار وقت جوه بلوك.';
-      else{var m=newMeal(n,t);ui.addm=false;ui.open=m.id;ui.note='اتضافت «'+esc(n)+'». ضيف أكلها من جوه الوجبة.'}});
+    if(k==='meal')keep(function(){var n=$('nm-n').value.trim(),t=parse($('nm-t').value),kd=$('nm-k')?$('nm-k').value:'both',tw=kd!=='off',to=kd!=='work';
+      if(!n)ui.err='اكتب اسم الوجبة.';else if(st.meals.some(function(x){return x.n===n}))ui.err='في وجبة بالاسم ده.';else if(isNaN(t)||(tw&&!blockOf(t,'work'))||(to&&!blockOf(t,'off')))ui.err='الميعاد خارج بلوكات '+(tw&&to?'يوم الشغل أو يوم الأجازة':(tw?'يوم الشغل':'يوم الأجازة'))+'. اختار وقت جوه بلوك.';
+      else{var m=newMeal(n,t,null,kd);ui.addm=false;ui.open=m.id;ui.note='اتضافت «'+esc(n)+'»'+(kd==='both'?'':(kd==='work'?' لأيام الشغل':' لأيام الأجازة'))+'. ضيف أكلها من جوه الوجبة.'}});
     if(k==='fadd')keep(function(){var n=$('fa-n').value.trim(),u=$('fa-u').value.trim()||'مقدار',l=food($('fa-like').value);
       if(!n)ui.err='اكتب اسم الأكلة.';else if(st.foods.some(function(f){return f.n===n}))ui.err='الأكلة دي موجودة.';else{st.foods.push(F(uid(),n,u,l.p,l.k,l.c));save();ui.note='اتضافت «'+esc(n)+'» بقيم '+esc(l.n)+': '+l.p+' جم بروتين و'+l.k+' سعرة.'}});
     if(k==='fedit')keep(function(){var f=food(ui.fed),n=$('fe-n').value.trim(),p=num('fe-p',100),c=num('fe-k',2000);

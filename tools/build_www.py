@@ -433,6 +433,21 @@ p.rep("'لما التمرين بيعدّي ساعتين و10 دقايق،","'ل�
 p.rep("<dd>'+low[0]+' ('+Math.round(100*low[1])+'% بس)</dd>","<dd>'+(low?low[0]+' ('+Math.round(100*low[1])+'% بس)':'—')+'</dd>")
 p.rep("  function perDays(){","  var GM=+(S.policy&&S.policy.gymmax)||150;\n  function durW(m){var h=Math.floor(m/60),r=m%60;return (h?YW.plural(h,'ساعة','ساعتين','ساعات','ساعة'):'')+(r?(h?' و':'')+(r===30&&h?'نص':(r===15&&h?'ربع':YW.plural(r,'دقيقة','دقيقتين','دقايق','دقيقة'))):'')}\n  function perDays(){")
 p.rep("if($('in-goal').value===''){st.goal=0;save()}","if($('in-goal').value===''){if(st.goal){confirmDel('تمسح هدف الوزن؟','هدف '+num(st.goal)+' كجم هيتشال، والتوقعات هتتحسب من غير هدف.',function(){st.goal=0;save()});return}}")
+# المرحلة 2: كل قراءات الوزن بزرار «عرض الكل»، وخانات الوزن بتقبل الأرقام العربي
+p.rep("+'<ul class=\"log\">'+st.w.slice().reverse().slice(0,5).map(","+'<ul class=\"log\">'+st.w.slice().reverse().slice(0,ui.wall?st.w.length:5).map(")
+p.rep("(st.w.length>1?'<button type=\"button\" class=\"x\" data-act=\"wdel\" data-d=\"'+x.d+'\" aria-label=\"احذف وزن '+nice(x.d)+'\">×</button>':'<span></span>')+'</li>'}).join('')+'</ul>';",
+"(st.w.length>1?'<button type=\"button\" class=\"x\" data-act=\"wdel\" data-d=\"'+x.d+'\" aria-label=\"احذف وزن '+nice(x.d)+'\">×</button>':'<span></span>')+'</li>'}).join('')+'</ul>'+(st.w.length>5?'<button type=\"button\" class=\"btn\" data-act=\"wall\">'+(ui.wall?'اعرض آخر 5 بس':'عرض الكل ('+st.w.length+' قراءة)')+'</button>':'');")
+p.rep("    else if(a==='wdel')","    else if(a==='wall')keep(function(){ui.wall=!ui.wall});\n    else if(a==='wdel')")
+p.rep("<input class=\"field\" id=\"in-w\" type=\"number\" inputmode=\"decimal\" step=\"0.1\" min=\"40\" max=\"150\"","<input class=\"field\" id=\"in-w\" type=\"text\" inputmode=\"decimal\" autocomplete=\"off\"")
+p.rep("id=\"in-goal\" type=\"number\" inputmode=\"decimal\" step=\"0.5\" min=\"40\" max=\"150\"","id=\"in-goal\" type=\"text\" inputmode=\"decimal\" autocomplete=\"off\"")
+p.rep("if(k==='w'){v=parseFloat($('in-w').value);","if(k==='w'){v=YW.num($('in-w').value);")
+p.rep("if(k==='goal'){v=parseFloat($('in-goal').value);","if(k==='goal'){v=YW.num($('in-goal').value);")
+# ق2 وق3: شيل «اقتراحات اتطبقت» وزرار التطبيق المقفول وبقايا الصور (البيانات المتخزنة زي ما هي)
+p.rep("var done=x.fix&&st.fixes[x.fix[0]];\n","\n")
+p.sub(r"\+\(false&&x\.fix\?'<button type=\"button\" class=\"btn'.*?'</button>':''\)","")
+p.sub(r"\n    else if\(a==='fix'\)keep\(function\(\)\{st\.fixes\[k\]=true;save\(\);ui\.note='[^']*'\+t\.dataset\.t\+'[^']*'\}\);","")
+p.rep("  $('view').addEventListener('change',function(ev){var t=ev.target;if(!t.dataset.pic||!t.files||!t.files[0])return;try{ui.pics[t.dataset.pic]=URL.createObjectURL(t.files[0])}catch(e){}keep(function(){})});\n","")
+p.rep(",merr:'',pics:{}};",",merr:''};")
 shell('progress','var YW=window.Y;\n'+p.js,'المتابعة',css=('progress_train.css',))
 for f in ['core.js','app.css','train.css','progress_train.css','food_prov.css','food_protein.css','food_lib.css','notif_days.css','foodlib.js']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
 # صور التمارين (Free Exercise DB، ملكية عامة): src/ex → www/ex

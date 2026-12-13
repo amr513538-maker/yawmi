@@ -38,6 +38,7 @@ button{font:inherit;color:inherit}
 .h-mid{text-align:center;min-width:0}
 .h-mid h1{margin:0;font:var(--w) 28px/1.2 var(--display)}
 .h-mid p{margin:0;font-size:13px;color:var(--head-muted)}
+.h-mid .greet{font-weight:600;overflow-wrap:anywhere}
 .arr{width:44px;height:44px;border:1px solid currentColor;background:none;border-radius:var(--r-s);font-size:22px;line-height:1;cursor:pointer;opacity:.85}
 .phone[data-look="1"] .arr{border-radius:12px}
 .arr:disabled{opacity:.3;cursor:not-allowed}
@@ -60,7 +61,7 @@ button.tagb{cursor:pointer;border-style:dashed}
   <header class="head">
     <div class="h-row">
       <button type="button" class="arr" id="prev" aria-label="اليوم السابق">›</button>
-      <div class="h-mid"><h1 id="dayname">اليوم</h1><p id="date">التاريخ</p></div>
+      <div class="h-mid"><p id="greet" class="greet" hidden></p><h1 id="dayname">اليوم</h1><p id="date">التاريخ</p></div>
       <button type="button" class="arr" id="next" aria-label="اليوم التالي">‹</button>
     </div>
     <div class="h-tags" id="tags"></div>
@@ -201,6 +202,7 @@ button.tagb{cursor:pointer;border-style:dashed}
   function render(){S=Y.applyLook();C=Y.clock(S);if(C.today!==shown){if(view===shown)view=C.today;open={};replan=null;shown=C.today;Y.closeStale()}D=Y.dayItems(view,S);rec=D.rec;B=D.blocks;
     var d=toDate(view),rel=view<C.today?-1:(view>C.today?1:0),type=D.type,ni=nowIdx(),auto=type===Y.natural(view,S);
     $('dayname').textContent=DAYS[d.getDay()]+(rel===0?'':(view===shift(C.today,-1)?' (أمس)':(view===shift(C.today,1)?' (بكرة)':'')));
+    var nm=String(S.me&&S.me.name||'').trim(),gr=$('greet');if(gr){gr.hidden=!(nm&&rel===0);gr.textContent=nm?(C.min%1440<720?'صباح الخير يا ':'مساء الخير يا ')+nm:''}
     $('date').textContent=Y.dmy(view);$('reset').hidden=view>C.today;
     $('prev').disabled=view<=shift(C.today,-30);$('next').disabled=view>=shift(C.today,7);
     var tg='<span class="tagb fill">'+(type==='off'?'أجازة':'يوم شغل')+(auto?'':' (يدوي)')+'</span>';

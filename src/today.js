@@ -38,6 +38,7 @@
   function render(){S=Y.applyLook();C=Y.clock(S);if(C.today!==shown){if(view===shown)view=C.today;open={};replan=null;shown=C.today;Y.closeStale()}D=Y.dayItems(view,S);rec=D.rec;B=D.blocks;
     var d=toDate(view),rel=view<C.today?-1:(view>C.today?1:0),type=D.type,ni=nowIdx(),auto=type===Y.natural(view,S);
     $('dayname').textContent=DAYS[d.getDay()]+(rel===0?'':(view===shift(C.today,-1)?' (أمس)':(view===shift(C.today,1)?' (بكرة)':'')));
+    var nm=String(S.me&&S.me.name||'').trim(),gr=$('greet');if(gr){gr.hidden=!(nm&&rel===0);gr.textContent=nm?(C.min%1440<720?'صباح الخير يا ':'مساء الخير يا ')+nm:''}
     $('date').textContent=Y.dmy(view);$('reset').hidden=view>C.today;
     $('prev').disabled=view<=shift(C.today,-30);$('next').disabled=view>=shift(C.today,7);
     var tg='<span class="tagb fill">'+(type==='off'?'أجازة':'يوم شغل')+(auto?'':' (يدوي)')+'</span>';
