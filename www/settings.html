@@ -19,6 +19,8 @@ button,input,select{font:inherit;color:inherit}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="train.css">
+<link rel="stylesheet" href="notif_days.css">
 </head>
 <body>
 
@@ -183,7 +185,10 @@ textarea.field{padding:10px 12px;font-family:inherit}
     <a class="on" href="#prefs"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>الإعدادات</a>
   </nav>
 </main>
+<script src="foodlib.js"></script>
+<script src="prayer.js"></script>
 <script src="core.js"></script>
+<script src="ai.js"></script>
 <script>
 (function(){
   var COL=['#0f7a5c','#2563eb','#c2410c','#7c3aed','#be123c','#0e7490','#64748b'];
@@ -206,10 +211,11 @@ textarea.field{padding:10px 12px;font-family:inherit}
   function check(bl){var err='',warn=[],i,a,b;bl=bl.slice().sort(function(x,y){return x.s-y.s});if(!bl.length)return{err:'',warn:[],sleep:0};
     for(i=0;i<bl.length&&!err;i++)if(bl[i].e<=bl[i].s)err='«'+esc(bl[i].n)+'»: النهاية لازم تكون بعد البداية';
     for(i=0;i<bl.length-1&&!err;i++){a=bl[i];b=bl[i+1];if(b.s<a.e)err='«'+esc(a.n)+'» داخل في «'+esc(b.n)+'» بـ '+(a.e-b.s)+' دقيقة'}
+    for(i=0;i<bl.length&&!err;i++)if(bl[i].e>1440+(+st.dayEnd||0))err='«'+esc(bl[i].n)+'» بيعدّي نهاية اليوم ('+fmt(+st.dayEnd||0)+'). غيّر نهاية اليوم أو قصّر البلوك';
     var first=bl[0],last=bl[bl.length-1];if(!err&&last.e-1440>first.s)err='«'+esc(last.n)+'» داخل في صحيان اليوم اللي بعده';
     if(err)return{err:err,warn:[]};
     for(i=0;i<bl.length-1;i++){a=bl[i];b=bl[i+1];if(a.locked||b.locked||a.rest||b.rest)continue;if(b.s-a.e<st.policy.gap)warn.push('الفاصل بين «'+esc(a.n)+'» و«'+esc(b.n)+'» '+(b.s-a.e)+' دقيقة، أقل من '+st.policy.gap)}
-    var sl=first.s+1440-last.e;if(sl<st.policy.sleep)warn.push('النوم '+dur(sl)+' ساعة، أقل من '+dur(st.policy.sleep));
+    var sl=first.s+1440-last.e;if(sl<Y.sleepMin(st))warn.push('النوم '+dur(sl)+' ساعة، أقل من '+dur(Y.sleepMin(st)));
     bl.forEach(function(x){if(x.gym&&x.e-x.s>st.policy.gymmax)warn.push('الجيم '+dur(x.e-x.s)+' ساعة، أكتر من '+dur(st.policy.gymmax));if(x.study&&x.studyMin>x.e-x.s)warn.push('وقت المذاكرة في «'+esc(x.n)+'» أطول من البلوك نفسه')});
     return{err:'',warn:warn,sleep:sl}}
   function list(a){return '<ul>'+a.map(function(w){return '<li>'+w+'</li>'}).join('')+'</ul>'}
@@ -217,12 +223,14 @@ textarea.field{padding:10px 12px;font-family:inherit}
   function mealBlock(m){return st.sched.work.filter(function(b){return m.t>=b.s&&m.t<b.e})[0]}
 
   // ---- الصفحات
-  var PAGES=[['days','الأيام','أيام الشغل والأجازة','اجازة جمعة شغل ايام'],['blocks','البلوكات والمواعيد','الأوقات، المهام، المؤقت، وسياسة التعارض','مواعيد وقت بلوك مهام مؤقت تعارض جيم'],['study','بلوكات المذاكرة','مصدر وقت الكورسات','كورس مذاكرة حصة'],
-    ['meals','الوجبات','بتتدار من شاشة الأكل، وحاجات الشراء اليدوية','اكل فطار غدا عشا سناك شراء'],['courses','الكورسات','الخطوات الافتراضية لأي كورس جديد','كورس خطوات حصة فيديو'],['marks','العلامات اليومية','العلامات ونقط الرقم اليومي','نقط رقم علامة'],['notif','التنبيهات','الأنواع، الذكية، الملخصات، والصلاحيات','اشعار صوت تأجيل صلاحيات بطارية ملخص ذكية مدرب'],
-    ['me','بياناتي','الاسم، الطول، هدف الوزن، وخطة الجيم','اسم طول وزن هدف خطة'],['look','الشكل','الألوان وحجم الخط','لون خط شكل ليلي'],['data','البيانات','نسخة احتياطية تلقائية، استرجاع، ومسح','نسخ احتياطي backup مسح استرجاع تلقائي'],['lock','القفل والخصوصية','رقم سري','قفل رقم سري خصوصية'],['about','عن التطبيق','النسخة والتحديثات','نسخة تحديث']];
+  var PAGES=[['days','الأيام','أيام الشغل والأجازة','اجازة جمعة شغل ايام نهاية اليوم سهر بعد 12 منتصف الليل'],['blocks','البلوكات والمواعيد','الأوقات، المهام، المؤقت، وسياسة التعارض','مواعيد وقت بلوك مهام مؤقت تعارض جيم'],['study','بلوكات المذاكرة','مصدر وقت الكورسات','كورس مذاكرة حصة'],
+    ['meals','الوجبات','بتتدار من شاشة الأكل، وحاجات الشراء اليدوية','اكل فطار غدا عشا سناك شراء'],['courses','الكورسات','الخطوات الافتراضية لأي كورس جديد','كورس خطوات حصة فيديو'],['marks','العلامات اليومية','العلامات ونقط الرقم اليومي','نقط رقم علامة'],['ai','المساعد','الخدمة، المفتاح، التليفون، واللي عمله المساعد','مساعد ذكي ذكاء اصطناعي ai جيميناي gemini claude كلود openrouter مفتاح شات صوت مايك مرفقات'],['phoneai','المساعد على التليفون','الفقاعة فوق التطبيقات، والويدجت','فقاعة ويدجت widget الشاشة الرئيسية فوق التطبيقات إحصائيات شات صغير'],['ctl','المساعد يتحكم في الشاشة','يقرا الشاشة لما تطلب، ويعمل مهام في التطبيقات اللي تسمح بيها','تحكم شاشه سهوله الاستخدام accessibility تطبيقات مسموحه صلاحيات حساسه فكرني تذكير روتين واتساب بنوك كلمه سر'],['prayer','الصلاة','المواقيت، المكان، وتنبيه كل صلاة','صلاه صلوات فجر ظهر عصر مغرب عشاء جمعه اذان موقع مكان محافظه مدينه مواقيت'],['notif','التنبيهات','الأنواع، الذكية، الملخصات، والصلاحيات','اشعار اشعارات تنبيه تنبيهات منبه صوت تأجيل ايقاف مؤقت صلاحيات بطارية ملخص ذكية مدرب'],
+    ['me','بياناتي','الاسم، الطول، هدف الوزن، وخطة الجيم','اسم الاسم طول وزن هدف خطة'],['look','الشكل','الألوان وحجم الخط','لون خط شكل ليلي'],['data','البيانات','نسخة احتياطية تلقائية، استرجاع، ومسح','نسخ النسخ احتياطي الاحتياطي نسخة backup مسح استرجاع تلقائي تصدير'],['train','أنظمة التمرين','النظام الحالي، المكتبة، والتمارين','تمرين نظام جيم ارنولد عضلة مجموعات قياس تخفيف'],['lock','القفل والخصوصية','رقم سري','قفل رقم سري خصوصية'],['about','عن التطبيق','النسخة والتحديثات','نسخة تحديث']];
+  function norm(x){return String(x).toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim()}
+  function pMatch(p,q){q=norm(q);if(!q)return true;var t=norm(p[1]+' '+p[2]+' '+p[3]);return q.split(' ').every(function(w){return t.indexOf(w)>-1})}
   function head(t,sub){$('head').innerHTML='<div><p>'+(sub||'الإعدادات')+'</p><h1>'+t+'</h1></div>'+(ui.page==='home'?'':'<button type="button" class="back" data-act="go" data-p="'+(ui.ed!==null&&ui.page==='blocks'?'blocks':'home')+'">رجوع ›</button>')}
-  function home(){head('الإعدادات','يومي');var q=ui.q.trim(),w=health(),sub={days:ORD.filter(function(d){return st.days[d]==='off'}).map(function(d){return DN[d]}).join('، ')||'مفيش أجازات',blocks:w?w+' تحذيرات':'المواعيد سليمة',notif:st.notif.all?'شغالة':'مقفولة كلها',lock:st.lock.on&&st.lock.pin?'مقفول برقم سري':(st.lock.on?'حدد الرقم السري':'من غير قفل'),data:st.abk.on?'نسخة تلقائية شغالة':'النسخ التلقائي مقفول',look:['','هادي','ليلي','جريء'][st.look]};
-    var ps=PAGES.filter(function(p){return !q||(p[1]+' '+p[2]+' '+p[3]).indexOf(q)>-1});
+  function home(){head('الإعدادات','يومي');var q=ui.q.trim(),w=health(),sub={days:ORD.filter(function(d){return st.days[d]==='off'}).map(function(d){return DN[d]}).join('، ')||'مفيش أجازات',blocks:w?Y.plural(w,'تحذير واحد','تحذيرين','تحذيرات','تحذير'):'المواعيد سليمة',notif:st.notif.all?'شغالة':'مقفولة كلها',lock:st.lock.on&&st.lock.pin?'مقفول برقم سري':(st.lock.on?'حدد الرقم السري':'من غير قفل'),train:(Y.trainSys(st.train.active,st)||{n:''}).n,data:st.abk.on?'نسخة تلقائية شغالة':'النسخ التلقائي مقفول',look:['','هادي','ليلي','جريء'][st.look]};
+    var ps=PAGES.filter(function(p){return pMatch(p,q)});
     return '<input class="field" id="q" type="search" value="'+esc(ui.q)+'" placeholder="ابحث في الإعدادات" aria-label="بحث في الإعدادات"><div id="plist" style="display:flex;flex-direction:column;gap:10px">'+plist(ps,sub)+'</div>'}
   function plist(ps,sub){return ps.length?ps.map(function(p){return '<button type="button" class="card tile2" data-act="go" data-p="'+p[0]+'"><span><b>'+p[1]+'</b><small'+(p[0]==='blocks'&&health()?' class="warn"':'')+'>'+(sub[p[0]]||p[2])+'</small></span><span class="chev">‹</span></button>'}).join(''):'<p class="empty">مفيش إعداد بالاسم ده.</p>'}
 
@@ -238,10 +246,10 @@ textarea.field{padding:10px 12px;font-family:inherit}
     head('البلوكات والمواعيد');var r=check(bl),h='<div class="seg" role="group" aria-label="نوع اليوم"><button type="button" data-act="sk" data-v="work" aria-pressed="'+(ui.sk==='work')+'">يوم الشغل</button><button type="button" data-act="sk" data-v="off" aria-pressed="'+(ui.sk==='off')+'">يوم الأجازة</button></div>';
     if(ui.note)h+='<div class="msg" role="status">'+ui.note+'</div>';
     h+='<section class="card"><div class="msg'+(r.warn.length?' warn':'')+'">'+(r.warn.length?'<b>تحذيرات ('+r.warn.length+')</b>'+list(r.warn):'المواعيد سليمة. مدة النوم '+dur(r.sleep)+' ساعة.')+'</div><ul class="rows">'
-      +bl.slice().sort(function(a,b){return a.s-b.s}).map(function(b,i){return '<li><button type="button" class="brow" data-act="bedit" data-id="'+b.id+'"><span class="n" style="background:'+b.color+'">'+(i+1)+'</span><span><b>'+esc(b.n)+'</b><small>'+fmt(b.s)+' – '+fmt(b.e)+' · '+dur(b.e-b.s)+' · '+b.tasks.length+' مهام</small><small>'+[b.locked?'مقفول':'',b.timer?'مؤقت':'',b.study?'مذاكرة':'',b.rest?'راحة':''].filter(Boolean).map(function(x){return '<i class="tg">'+x+'</i>'}).join(' ')+'</small></span><span class="chev">‹</span></button></li>'}).join('')
+      +bl.slice().sort(function(a,b){return a.s-b.s}).map(function(b,i){return '<li><button type="button" class="brow" data-act="bedit" data-id="'+b.id+'"><span class="n" style="background:'+b.color+'">'+(i+1)+'</span><span><b>'+esc(b.n)+'</b><small>'+fmt(b.s)+' – '+fmt(b.e)+' · '+dur(b.e-b.s)+' · '+Y.plural(b.tasks.length,'مهمة واحدة','مهمتين','مهام','مهمة')+'</small><small>'+[b.locked?'مقفول':'',b.timer?'مؤقت':'',b.study?'مذاكرة':'',b.rest?'راحة':''].filter(Boolean).map(function(x){return '<i class="tg">'+x+'</i>'}).join(' ')+'</small></span><span class="chev">‹</span></button></li>'}).join('')
       +'</ul><button type="button" class="btn primary" data-act="badd">+ بلوك جديد</button><p class="hint">الترتيب بيتبع الوقت تلقائي.</p></section>';
     h+='<section class="card"><h2>سياسة الأوقات</h2><div class="line"><span>منع تعارض البلوكات<small>بلوكين داخلين في بعض: الحفظ يترفض</small></span><b class="fixed">دايمًا شغال</b></div>'
-      +sel('أقل فاصل بين البلوكات','pol-gap',st.policy.gap,[[10,'10 دقايق'],[15,'15 دقيقة'],[20,'20 دقيقة']])+sel('أقل مدة نوم','pol-sleep',st.policy.sleep,[[360,'6 ساعات'],[390,'6 ونص'],[420,'7 ساعات']])+sel('أقصى مدة للجيم','pol-gymmax',st.policy.gymmax,[[120,'ساعتين'],[150,'ساعتين ونص'],[180,'3 ساعات']])+'</section>';
+      +sel('أقل فاصل بين البلوكات','pol-gap',st.policy.gap,[[10,'10 دقايق'],[15,'15 دقيقة'],[20,'20 دقيقة']])+sel('أقل مدة نوم','pol-sleep',Y.sleepMin(st),[[420,'7 ساعات'],[450,'7 ونص'],[480,'8 ساعات']])+sel('أقصى مدة للجيم','pol-gymmax',st.policy.gymmax,[[120,'ساعتين'],[150,'ساعتين ونص'],[180,'3 ساعات']])+'</section>';
     h+='<section class="card"><h2>المؤقت</h2>'+gsel('نبّهني قبل نهاية وقت البلوك بـ','timer.warn',[[0,'من غير تنبيه'],[5,'5 دقايق'],[10,'10 دقايق'],[15,'15 دقيقة']])+'<p class="hint">المؤقت بيظهر في البلوكات اللي مشغّل فيها "مؤقت للبلوك" بس.</p></section>';
     return h}
   function sel(lab,id,val,opts){return '<div class="line"><label for="'+id+'"><span>'+lab+'</span></label><select class="field" id="'+id+'" style="width:auto">'+opts.map(function(o){return '<option value="'+o[0]+'"'+(val===o[0]?' selected':'')+'>'+o[1]+'</option>'}).join('')+'</select></div>'}
@@ -270,7 +278,7 @@ textarea.field{padding:10px 12px;font-family:inherit}
   function nat(){try{var n=window.parent.YawmiNative;return n&&n.isNative()?n:null}catch(e){return null}}
   function tg(id,lab,on){return '<label class="tgl" for="'+id+'"><span>'+lab+'</span><input class="switch" type="checkbox" id="'+id+'"'+(on?' checked':'')+'></label>'}
   function readEd(){var d=ui.draft,g=function(id){return $(id)};if(!d)return;
-    if(g('ed-n'))d.n=g('ed-n').value.trim();if(g('ed-s')){var s=parse(g('ed-s').value),e=parse(g('ed-e').value);if(!isNaN(s))d.s=s;if(!isNaN(e))d.e=e<=d.s&&e<180?e+1440:e}
+    if(g('ed-n'))d.n=g('ed-n').value.trim();if(g('ed-s')){var s=parse(g('ed-s').value),e=parse(g('ed-e').value);var cut=+st.dayEnd||0;if(!isNaN(s))d.s=s<cut?s+1440:s;if(!isNaN(e))d.e=d.s>=1440?e+1440:(e<=d.s&&(e<=cut||e<720)?e+1440:e)}
     if(g('ed-shift'))d.shift=g('ed-shift').checked;d.timer=g('ed-timer').checked;d.study=g('ed-study').checked;d.rest=g('ed-rest').checked;d.locked=g('ed-locked').checked;if(g('ed-smin'))d.studyMin=+g('ed-smin').value;
     d.tasks.forEach(function(t,i){if(g('tk-'+i)){t.t=g('tk-'+i).value.trim();t.m=g('tm-'+i).value}})}
 
@@ -278,7 +286,7 @@ textarea.field{padding:10px 12px;font-family:inherit}
     ['work','off'].forEach(function(k){var bs=st.sched[k].filter(function(b){return b.study}),ds=ORD.filter(function(d){return st.days[d]===k}).map(function(d){return DN[d]}).join('، ');
       h+='<h2 style="font-size:15px">'+(k==='work'?'يوم الشغل':'يوم الأجازة')+'</h2><p class="hint">'+(ds||'مفيش أيام من النوع ده')+'</p>'+(bs.length?'<ul class="rows">'+bs.map(function(b){var m=Math.min(b.studyMin||60,b.e-b.s);return '<li><button type="button" class="brow" data-act="bjump" data-k="'+k+'" data-id="'+b.id+'"><span class="n" style="background:'+b.color+'">'+dur(m)+'</span><span><b>'+fmt(b.e-m)+' – '+fmt(b.e)+'</b><small>جوه بلوك «'+esc(b.n)+'»</small></span><span class="chev">‹</span></button></li>'}).join('')+'</ul>':'<div class="msg">مفيش بلوك مذاكرة. الكورسات مش هتتجدول في الأيام دي.</div>')});
     var n=st.sched.work.filter(function(b){return b.study}).length*ORD.filter(function(d){return st.days[d]==='work'}).length+st.sched.off.filter(function(b){return b.study}).length*ORD.filter(function(d){return st.days[d]==='off'}).length;
-    return h+'<div class="msg">عندك '+n+' حصة مذاكرة متاحة في الأسبوع.</div><p class="hint">عشان تضيف حصة تانية في اليوم: افتح أي بلوك من "البلوكات" وشغّل "بلوك مذاكرة".</p></section>'}
+    return h+'<div class="msg">عندك '+Y.plural(n,'حصة واحدة','حصتين','حصص','حصة')+' مذاكرة متاحة في الأسبوع.</div><p class="hint">عشان تضيف حصة تانية في اليوم: افتح أي بلوك من "البلوكات" وشغّل "بلوك مذاكرة".</p></section>'}
 
   function pMeals(){head('الوجبات');var f=Y.food();
     return '<section class="card"><h2>الوجبات والمكملات</h2><p class="hint">المواعيد والاختيارات والمكملات بتتدار من شاشة الأكل نفسها، عشان كل معلومة يبقى ليها مكان واحد.</p><ul class="rows">'+f.meals.slice().sort(function(a,b){return a.t-b.t}).map(function(m){return '<li><span>'+esc(m.n)+'<small>'+(m.work?'يوم الشغل '+fmt(m.t):'')+(m.work&&m.off?' · ':'')+(m.off?'الأجازة '+fmt(m.to):'')+'</small></span></li>'}).join('')+'</ul><button type="button" class="btn primary" data-act="gofood">افتح شاشة الأكل</button></section>'
@@ -300,28 +308,27 @@ textarea.field{padding:10px 12px;font-family:inherit}
   function pMarks(){head('العلامات اليومية');var d=ui.mdraft||st.marks,tot=d.filter(function(m){return m.on}).reduce(function(a,m){return a+(+m.p||0)},0);
     return '<section class="card"><h2>العلامات ونقطها</h2><p class="hint">مجموع نقط العلامات الشغالة لازم يكون 100. العلامة المقفولة ما بتتحسبش.</p><form data-form="marks" style="display:flex;flex-direction:column;gap:8px"><ul class="rows">'
       +d.map(function(m,i){return '<li class="mrow"><input class="field" id="mk-n-'+i+'" maxlength="20" value="'+esc(m.n)+'" aria-label="اسم العلامة"><input class="field" id="mk-p-'+i+'" type="number" inputmode="numeric" min="0" max="100" value="'+m.p+'" aria-label="نقط '+esc(m.n)+'"><input class="switch" type="checkbox" id="mk-on-'+i+'"'+(m.on?' checked':'')+' aria-label="تشغيل '+esc(m.n)+'">'+(m.custom?'<button type="button" class="x" data-act="mkdel" data-i="'+i+'" aria-label="احذف العلامة">×</button>':'<span></span>')+'</li>'}).join('')
-      +'</ul><div class="row"><span class="hint">المجموع</span><b id="mk-tot" class="'+(tot===100?'ok':'bad')+'">'+tot+' / 100</b></div>'+(ui.perr?'<div class="msg warn" role="alert">'+ui.perr+'</div>':'')+(ui.note?'<div class="msg" role="status">'+ui.note+'</div>':'')
-      +'<div class="acts"><button type="submit" class="btn primary grow">حفظ</button><button type="button" class="btn" data-act="mkadd">+ علامة</button></div></form><p class="hint">العلامات الأساسية الستة ما بتتحذفش، بس تتقفل. العلامة اللي تضيفها تتحذف عادي.</p><p class="hint">ده المكان الوحيد لتوزيع النقط. لوحة المتابعة بتعرضه بس.</p></section>'}
+      +'</ul><div class="row"><span class="hint">المجموع</span><b id="mk-tot" class="'+(tot===100?'ok':'bad')+'">'+tot+' من 100</b></div>'+(ui.perr?'<div class="msg warn" role="alert">'+ui.perr+'</div>':'')+(ui.note?'<div class="msg" role="status">'+ui.note+'</div>':'')
+      +'<div class="acts"><button type="submit" class="btn primary grow">حفظ</button><button type="button" class="btn" data-act="mkadd">+ علامة</button></div></form><p class="hint">العلامات الأساسية ما بتتحذفش، بس تتقفل. العلامة اللي تضيفها تتحذف عادي.</p><p class="hint">ده المكان الوحيد لتوزيع النقط. لوحة المتابعة بتعرضه بس.</p></section>'}
 
   function pNotif(){head('التنبيهات');var n=st.notif,T=[['meal','الوجبات'],['cre','القهوة والكرياتين'],['gym','الجيم'],['course','الكورس'],['prep','تجهيز بكرة'],['sleep','النوم'],['weight','وزن الجمعة']];
-    var h='<section class="card"><h2>الأنواع</h2>'+tg('n-all','كل التنبيهات',n.all)+T.map(function(t){return '<label class="tgl" for="n-'+t[0]+'"><span>'+t[1]+'</span><input class="switch" type="checkbox" id="n-'+t[0]+'" data-nt="'+t[0]+'"'+(n.types[t[0]]?' checked':'')+(n.all?'':' disabled')+'></label>'}).join('')+'</section>';
+    var h=nDays()+nPause()+'<section class="card"><h2>الأنواع</h2>'+tg('n-all','كل التنبيهات',n.all)+T.map(function(t){return '<label class="tgl" for="n-'+t[0]+'"><span>'+t[1]+'</span><input class="switch" type="checkbox" id="n-'+t[0]+'" data-nt="'+t[0]+'"'+(n.types[t[0]]?' checked':'')+(n.all?'':' disabled')+'></label>'}).join('')+'</section>';
     h+='<section class="card"><h2>الشكل والتوقيت</h2>'+sel('التنبيه قبل الميعاد بـ','n-lead',n.lead,[[0,'في الميعاد'],[5,'5 دقايق'],[10,'10 دقايق'],[15,'15 دقيقة']])
       +tg('n-q','وقت الهدوء<small>مفيش تنبيهات في الوقت ده غير النوم</small>',n.q.on)+(n.q.on?'<div class="two2"><label class="f" for="n-qs">من<input class="field" type="time" id="n-qs" value="'+toVal(n.q.s)+'" style="direction:ltr;text-align:center"></label><label class="f" for="n-qe">إلى<input class="field" type="time" id="n-qe" value="'+toVal(n.q.e)+'" style="direction:ltr;text-align:center"></label></div>':'')+'</section>';
     h+='<section class="card"><h2>التنبيهات الذكية</h2><p class="hint">اللي بتطلع في ملخص لوحة المتابعة من تحليل بياناتك.</p>'+gsel('أقصى عدد في الملخص','smart.max',[[1,'تنبيه واحد'],[3,'3 تنبيهات'],[5,'5 تنبيهات']])
       +'</section>';
     h+='<section class="card"><h2>الملخصات</h2>'+[['am','ملخص الصبح<small>خطة اليوم وأهم حاجة تركز عليها</small>'],['pm','ملخص بالليل<small>يومك في سطرين</small>'],['fri','تقرير المدرب يوم الجمعة<small>إيه اتحسن وإيه رجع لورا</small>']].map(function(x){return gtg(x[1],'brief.'+x[0]+'.on',1)+(st.brief[x[0]].on?gtime('الميعاد','brief.'+x[0]+'.t'):'')}).join('')+'</section>';
-    h+='<section class="card"><h2>اقتراحات اتطبقت</h2><p class="hint">تنبيهات وتعديلات اتضافت من اقتراحات لوحة المتابعة.</p>'+(st.fixes.length?'<ul class="rows">'+st.fixes.map(function(f){return '<li><span>'+esc(f.t)+'<small>'+esc(f.from)+'</small></span><button type="button" class="btn" data-act="fixundo" data-id="'+f.id+'">ارجع فيه</button></li>'}).join('')+'</ul>':'<p class="hint">مفيش اقتراحات مطبقة.</p>')+'</section>';
     var N=nat(),ps=ui.pst;if(N&&!ps&&!ui.pstAsk){ui.pstAsk=true;N.status().then(function(x){ui.pst=x;if(ui.page==='notif')keep(function(){})})}
     h+='<section class="card"><h2>الصلاحيات</h2><p class="hint">التطبيق بيطلبها بنفسه من نافذة أندرويد. مفيش حاجة تتظبط يدوي من إعدادات التليفون.</p>'
       +(N?'<ul class="rows"><li><span>الإشعارات<small>عشان التنبيهات توصلك</small></span><button type="button" class="btn'+(ps&&ps.display?'':' primary')+'" data-act="perm" data-i="0"'+(ps&&ps.display?' disabled':'')+'>'+(ps&&ps.display?'✓ مسموح':'اطلب')+'</button></li><li><span>التنبيهات الدقيقة<small>عشان التنبيه ييجي في ميعاده بالظبط</small></span><button type="button" class="btn'+(ps&&ps.exact?'':' primary')+'" data-act="perm" data-i="1"'+(ps&&ps.exact?' disabled':'')+'>'+(ps&&ps.exact?'✓ مسموح':'اطلب')+'</button></li></ul><button type="button" class="btn" data-act="ntest">ابعت تنبيه تجريبي بعد 5 ثواني</button>'
          :'<div class="msg">التنبيهات بتشتغل في التطبيق المثبت على التليفون بس.</div>')+'</section>';
     return h}
 
-  function pMe(){head('بياناتي');var m=st.me;return '<section class="card"><form data-form="me" style="display:flex;flex-direction:column;gap:10px"><label class="f" for="me-name">الاسم<input class="field" id="me-name" maxlength="30" value="'+esc(m.name)+'" placeholder="هيظهر في التحية والتقارير"></label>'
-      +'<div class="two2"><label class="f" for="me-h">الطول (سم)<input class="field" id="me-h" type="number" inputmode="numeric" min="120" max="230" value="'+m.height+'"></label><label class="f" for="me-goal">هدف الوزن (كجم)<input class="field" id="me-goal" type="number" inputmode="decimal" step="0.5" min="40" max="150" value="'+esc(m.goal)+'" placeholder="اختياري"></label></div>'
+  function pMe(){head('بياناتي');var m=st.me;return '<section class="card"><form data-form="me" style="display:flex;flex-direction:column;gap:10px"><label class="f" for="me-name">الاسم<input class="field" id="me-name" maxlength="30" value="'+esc(m.name)+'" placeholder="هيظهر في تحية شاشة اليوم، والمساعد هيناديك بيه"></label>'
+      +'<div class="two2"><label class="f" for="me-h">الطول (سم)<input class="field" id="me-h" type="number" inputmode="numeric" min="120" max="230" value="'+m.height+'"></label><label class="f" for="me-goal">هدف الوزن (كجم)<input class="field" id="me-goal" type="text" inputmode="decimal" maxlength="6" value="'+esc(m.goal)+'" placeholder="اختياري"></label></div>'
       +'<div class="two2"><label class="f" for="me-s">بداية خطة الجيم<input class="field" id="me-s" type="date" value="'+m.start+'"></label><label class="f" for="me-e">نهاية الخطة<input class="field" id="me-e" type="date" value="'+m.end+'"></label></div>'
       +(ui.perr?'<div class="msg warn" role="alert">'+ui.perr+'</div>':'')+(ui.note?'<div class="msg" role="status">'+ui.note+'</div>':'')+'<button type="submit" class="btn primary">حفظ</button></form><p class="hint">هدف الوزن بيتحدد من هنا بس، ولوحة المتابعة بتقراه. الوزن نفسه بيتسجل من المتابعة.</p></section>'
-      +'<section class="card"><h2>معدل الزيادة المستهدف</h2>'+gsel('في الأسبوع','me.rate',[['low','ربع كيلو'],['mid','ربع إلى نص كيلو'],['high','نص كيلو']])+'<p class="hint">لوحة المتابعة بتقارن معدلك بيه وبتحذرك لو أسرع أو أبطأ.</p></section>'}
+      +'<section class="card"><h2>معدل الزيادة المستهدف</h2>'+(function(){var W=Y.weight(),g=Y.gainBand(W).kg,f=function(v){return (Math.round(v*100)/100).toString()};return '<p>من 0.25% إلى 0.5% من وزنك في الأسبوع. على وزنك الحالي ('+f(W)+' كجم) يعني من '+f(g[0])+' إلى '+f(g[1])+' كجم في الأسبوع.</p>'})()+'<p class="hint">ده المعدل العلمي لزيادة العضل بأقل دهون (Iraki وزملاؤه 2019)، وبيكبر مع وزنك. لوحة المتابعة ومراجعة الأكل بيقارنوا معدلك بيه.</p></section>'}
 
   function pLook(){head('الشكل');return '<section class="card"><h2>شكل التطبيق</h2><div class="looks">'+[['1','هادي',['#f2f5f1','#0f7a5c','#c77d0a']],['2','ليلي',['#0d1424','#ff8a3d','#5cc8ff']],['3','جريء',['#f3f2fb','#4338ca','#e8456b']]].map(function(l){return '<button type="button" data-act="look" data-v="'+l[0]+'" aria-pressed="'+(st.look===l[0])+'"><span class="sws">'+l[2].map(function(c){return '<i style="background:'+c+'"></i>'}).join('')+'</span>'+l[1]+'</button>'}).join('')+'</div></section>'
       +'<section class="card"><h2>حجم الخط</h2><div class="seg" style="grid-template-columns:repeat(3,1fr)">'+[['s','صغير'],['m','عادي'],['l','كبير']].map(function(f){return '<button type="button" data-act="font" data-v="'+f[0]+'" aria-pressed="'+(st.font===f[0])+'">'+f[1]+'</button>'}).join('')+'</div><p class="hint">ده سطر تجربة عشان تشوف حجم الخط على باقي الشاشات.</p></section>'}
@@ -334,9 +341,101 @@ textarea.field{padding:10px 12px;font-family:inherit}
   function pAbout(){head('عن التطبيق');var b=build();return '<section class="card"><h2>يومي</h2><dl class="kv"><dt>النسخة</dt><dd>2.0'+(b?' (بناء '+b+')':'')+'</dd><dt>التخزين</dt><dd>على التليفون فقط، من غير حساب</dd></dl>'
       +'<button type="button" class="btn primary" data-act="update">تحقق من التحديثات</button>'+(ui.note?'<div class="msg" role="status">'+ui.note+'</div>':'')+(ui.upd?'<a class="btn primary" style="display:grid;place-items:center;text-decoration:none" href="'+ui.upd+'" target="_blank" rel="noopener">نزّل النسخة الجديدة</a>':'')+'<p class="hint">النسخة الجديدة بتتثبت فوق القديمة من غير ما بياناتك تتمسح. اعمل نسخة احتياطية الأول للاحتياط.</p></section>'}
 
-  function render(){var f={home:home,days:pDays,blocks:pBlocks,study:pStudy,meals:pMeals,courses:pCourses,marks:pMarks,notif:pNotif,me:pMe,look:pLook,data:pData,lock:pLock,about:pAbout}[ui.page];
+  // ---- أنظمة التمرين (جوه الإعدادات: بيشتغل على نفس st وبيحفظ بـ save())
+  var EXD=Y.EXDB,MUS=Y.MUS,MUO=Y.MUO,tu={sub:'home',sid:null,ex:null,edit:false,q:'',dn:0,dq:'',mf:'',pick:null,open:{},back:'home'};
+  function tsys(id){return Y.TRPRE.filter(function(s){return s.id===id})[0]||st.train.mine.filter(function(s){return s.id===id})[0]||null}
+  function tmine(id){return st.train.mine.some(function(s){return s.id===id})}
+  function tdd(n){return n+(n===1?' يوم':(n<=10?' أيام':' يوم'))}
+  function trest(s){return s>=60?(s%60?Math.floor(s/60)+':'+(s%60<10?'0':'')+s%60+' د':s/60+' د'):s+' ث'}
+  function tweek(s){return s.week.map(function(i){return s.days[i]?s.days[i].n:'؟'}).join(' ← ')}
+  function tsci(s){var o=Y.trainVol(s);return MUO.filter(function(m){return m!=='abs'&&m!=='calves'}).every(function(m){return o.f[m]>=2})}
+  function tthumb(id){return '<img class="th" src="'+Y.exImg(id,0)+'" alt="'+esc(EXD[id].n)+': كبّر الصورة" data-zoom="'+id+'" data-zi="0" loading="lazy">'}
+  function thead(t,sub,back){$('head').innerHTML='<div><p>'+(sub||'الإعدادات')+'</p><h1>'+t+'</h1></div><button type="button" class="back" '+(back?'data-ta="back" data-to="'+back+'"':'data-act="go" data-p="home"')+'>رجوع ›</button>'}
+  function tvol(s){var o=Y.trainVol(s);return '<div class="vol">'+MUO.map(function(m){var v=o.v[m];return '<div class="'+(v<10?'lo':'')+'"><span>'+MUS[m]+'</span><span class="bar"><i style="width:'+Math.min(100,v/24*100)+'%"></i><em style="inset-inline-start:'+(10/24*100)+'%"></em></span><b>'+v+'</b><small>'+o.f[m]+' مرة</small></div>'}).join('')+'</div>'}
+  function pTrain(){return tu.sub==='sys'?tSys():(tu.sub==='ex'?tEx():(tu.sub==='pick'?tPick():tHome()))}
+  function tHome(){var T=st.train,a=tsys(T.active),o=Y.trainVol(a),h='';thead('أنظمة التمرين');
+    h+='<section class="card"><div class="row"><h2>النظام الحالي</h2><span class="tg">'+tdd(a.week.length)+'</span></div><b style="font-size:18px">'+esc(a.n)+'</b><p class="hint">'+esc(tweek(a))+'</p>'
+      +'<p class="hint">الدورة بتمشي بالترتيب على أيام الجيم: لو فوّت يوم، اللي بعده بيكمّل من مكان ما وقفت.</p><button type="button" class="btn primary" data-ta="sys" data-id="'+a.id+'">افتح النظام</button></section>';
+    h+='<section class="card"><h2>الحجم في الأسبوع</h2><p class="hint">مجموعات كل عضلة في الأسبوع من النظام الحالي. المستهدف 10 مجموعات أو أكتر (Schoenfeld وزملاؤه 2017)، ومرتين في الأسبوع على الأقل (Schoenfeld وزملاؤه 2016).</p>'+tvol(a)
+      +(MUO.some(function(m){return o.v[m]<10})?'<p class="hint warn">البرتقالي أقل من 10 مجموعات في الأسبوع. تقدر تزوّد مجموعات في نسخة من النظام.</p>':'')+'</section>';
+    h+='<section class="card"><h2>تمارين القياس الأسبوعي</h2><p class="hint">مرة في الأسبوع بتسجل أتقل مجموعة (الوزن × العدات) في التمرين ده بس. أقصى حاجة تمرينين.</p>'
+      +(T.test.length?'<div class="chips">'+T.test.map(function(id){return '<button type="button" class="chip" data-ta="ex" data-id="'+id+'">'+tthumb(id)+esc(EXD[id].n)+'</button>'}).join('')+'</div>':'<p class="hint">مفيش تمارين قياس. اختار من صفحة أي تمرين.</p>')+'<p class="hint">تغيّرهم من صفحة أي تمرين.</p></section>';
+    h+='<section class="card"><h2>أسبوع التخفيف</h2><div class="line"><span>كل كام أسبوع<small>أسبوع بأوزان أخف (حوالي 60%) عشان الجسم يرتاح</small></span><select class="field tsel" id="tr-deload">'
+      +[[0,'من غيره'],[6,'كل 6 أسابيع'],[8,'كل 8 أسابيع']].map(function(x){return '<option value="'+x[0]+'"'+(T.deload===x[0]?' selected':'')+'>'+x[1]+'</option>'}).join('')+'</select></div><p class="hint">ده تطبيق منتشر بين المدربين، بس أدلته العلمية أضعف من الحجم والتكرار.</p></section>';
+    h+='<section class="card"><div class="row"><h2>أنظمتي</h2><span class="tg">'+T.mine.length+'</span></div>'+(T.mine.length?'<ul class="rows">'+T.mine.map(function(s){return '<li><button type="button" class="brow" data-ta="sys" data-id="'+s.id+'"><span><b>'+esc(s.n)+(s.id===T.active?' <span class="fixed">الحالي</span>':'')+'</b><small>'+tdd(s.week.length)+' · '+esc(tweek(s))+'</small></span><span class="chev">‹</span></button></li>'}).join('')+'</ul>':'<p class="hint">لسه ما عملتش نظام. اعمل واحد من الصفر، أو افتح نظام من المكتبة ودوس «انسخه وعدّل».</p>')
+      +'<button type="button" class="btn" data-ta="new">+ نظام جديد من الصفر</button></section>';
+    var ps=Y.TRPRE.filter(function(s){return (!tu.q||(s.n+' '+s.d+' '+s.days.map(function(d){return d.n}).join(' ')).toLowerCase().indexOf(tu.q.toLowerCase())>-1)&&(!tu.dn||s.week.length===tu.dn)});
+    h+='<section class="card"><h2>مكتبة الأنظمة</h2><input class="field" id="tr-q" type="search" value="'+esc(tu.q)+'" placeholder="ابحث باسم النظام أو اليوم" aria-label="ابحث في الأنظمة"><div class="filt">'+[[0,'الكل'],[3,'3 أيام'],[4,'4 أيام'],[5,'5 أيام'],[6,'6 أيام']].map(function(x){return '<button type="button" data-ta="dn" data-v="'+x[0]+'" aria-pressed="'+(tu.dn===x[0])+'">'+x[1]+'</button>'}).join('')+'</div><div id="tr-plist">'+tPreList(ps)+'</div></section>';
+    h+='<button type="button" class="card tile2" data-ta="lib"><span><b>مكتبة التمارين</b><small>'+Object.keys(EXD).length+' تمرين، كل تمرين بصورتين وطريقة الأداء</small></span><span class="chev">‹</span></button>';
+    return h}
+  function tPreList(ps){return ps.length?'<ul class="rows">'+ps.map(function(s){return '<li><button type="button" class="brow" data-ta="sys" data-id="'+s.id+'"><span><b>'+esc(s.n)+(s.id===st.train.active?' <span class="fixed">الحالي</span>':'')+'</b><small>'+tdd(s.week.length)+' · '+esc(s.d)+'</small>'+(tsci(s)?'<small class="sci">كل عضلة مرتين في الأسبوع</small>':'')+'</span><span class="chev">‹</span></button></li>'}).join('')+'</ul>':'<p class="empty">مفيش نظام بالاسم ده.</p>'}
+  function tSys(){var s=tsys(tu.sid);if(!s){tu.sub='home';return tHome()}var my=tmine(s.id),ed=my&&tu.edit,h='';thead(esc(s.n),'أنظمة التمرين','home');
+    h+='<section class="card"><p class="hint">'+esc(s.d||'نظام عملته بنفسك.')+'</p><div class="row"><span class="hint">'+tdd(s.week.length)+' في الأسبوع</span>'+(!s.days.some(function(d){return d.ex.length})?'<span class="hint">ضيف تمارين</span>':(tsci(s)?'<span class="sci">كل عضلة مرتين في الأسبوع</span>':'<span class="hint warn">في عضلات بتتمرن مرة واحدة</span>'))+'</div>'
+      +(ed?'<label class="f" for="tr-sname">اسم النظام<input class="field" id="tr-sname" maxlength="30" value="'+esc(s.n)+'"></label>':'')
+      +'<div class="acts">'+(s.id!==st.train.active?'<button type="button" class="btn primary grow" data-ta="use">خليه النظام الحالي</button>':'<span class="fixed">ده النظام الحالي</span>')
+      +(my?'<button type="button" class="btn grow" data-ta="edit">'+(ed?'خلّصت التعديل':'عدّل')+'</button>':'<button type="button" class="btn grow" data-ta="copy">انسخه وعدّل</button>')+'</div>'
+      +(my?'<button type="button" class="btn danger" data-ta="del">امسح النظام</button>':'<p class="hint">الأنظمة الجاهزة ما بتتعدلش. انسخ النظام والنسخة تتحفظ في «أنظمتي» وتعدّل فيها براحتك.</p>')+'</section>';
+    h+='<section class="card"><h2>ترتيب الأسبوع</h2>'+(ed?'<ul class="rows">'+s.week.map(function(di,i){return '<li class="wrow"><span class="n">'+(i+1)+'</span><select class="field" data-twk="'+i+'" aria-label="يوم '+(i+1)+' في الأسبوع">'+s.days.map(function(d,j){return '<option value="'+j+'"'+(j===di?' selected':'')+'>'+esc(d.n)+'</option>'}).join('')+'</select><button type="button" class="x" data-ta="wdel" data-i="'+i+'" aria-label="شيل اليوم '+(i+1)+' من الأسبوع"'+(s.week.length<2?' disabled':'')+'>×</button></li>'}).join('')+'</ul>'+(s.week.length<7?'<button type="button" class="btn" data-ta="wadd">+ يوم جيم في الأسبوع</button>':'')
+      :'<ol class="wk">'+s.week.map(function(di){return '<li>'+esc(s.days[di].n)+'</li>'}).join('')+'</ol>')+'</section>';
+    s.days.forEach(function(d,di){var op=tu.open[di]!==undefined?tu.open[di]:di===0,ns=d.ex.reduce(function(a,e){return a+(+e.s||0)},0);
+      h+='<section class="card acc"><button type="button" class="acc-h" data-ta="dopen" data-i="'+di+'" aria-expanded="'+op+'"><b>'+esc(d.n)+'</b><span class="mt">'+d.ex.length+' تمارين · '+ns+' مجموعة</span><span class="chev">'+(op?'⌃':'‹')+'</span></button>';
+      if(op){h+='<div class="acc-b">'+(ed?'<label class="f">اسم اليوم<input class="field" data-tdname="'+di+'" maxlength="24" value="'+esc(d.n)+'"></label>':'')+(d.ex.length?'<ul class="rows exl">':'<p class="hint">مفيش تمارين في اليوم ده.</p><ul class="rows exl">');
+        d.ex.forEach(function(e,ei){var x=EXD[e.id];h+='<li>'+(ed?'<div class="exe"><div class="exn">'+tthumb(e.id)+'<b>'+esc(x.n)+'</b></div><div class="exf"><label>مجموعات<input class="field" type="number" inputmode="numeric" min="1" max="10" data-tf="s" data-d="'+di+'" data-e="'+ei+'" value="'+e.s+'"></label><label>عدات<input class="field" data-tf="r" data-d="'+di+'" data-e="'+ei+'" maxlength="5" value="'+esc(e.r)+'"></label><label>راحة (ث)<input class="field" type="number" inputmode="numeric" min="15" max="600" step="15" data-tf="rest" data-d="'+di+'" data-e="'+ei+'" value="'+e.rest+'"></label></div><div class="acts"><button type="button" class="btn sq" data-ta="up" data-d="'+di+'" data-e="'+ei+'" aria-label="طلّع '+esc(x.n)+' لفوق"'+(ei?'':' disabled')+'>↑</button><button type="button" class="btn sq" data-ta="down" data-d="'+di+'" data-e="'+ei+'" aria-label="نزّل '+esc(x.n)+' لتحت"'+(ei<d.ex.length-1?'':' disabled')+'>↓</button><button type="button" class="btn danger" data-ta="exdel" data-d="'+di+'" data-e="'+ei+'">شيل</button></div></div>'
+          :'<button type="button" class="brow" data-ta="ex" data-id="'+e.id+'">'+tthumb(e.id)+'<span><b>'+esc(x.n)+(st.train.test.indexOf(e.id)>-1?' <span class="fixed">قياس</span>':'')+'</b><small>'+e.s+' × '+esc(e.r)+' عدة · راحة '+trest(e.rest)+' · '+MUS[x.m]+'</small></span><span class="chev">‹</span></button>')+'</li>'});
+        h+='</ul>'+(ed?'<div class="acts"><button type="button" class="btn grow" data-ta="pick" data-d="'+di+'">+ ضيف تمرين</button><button type="button" class="btn danger" data-ta="ddel" data-d="'+di+'"'+(s.days.length<2?' disabled':'')+'>امسح اليوم</button></div>':'')+'</div>'}
+      h+='</section>'});
+    if(ed)h+='<button type="button" class="btn wide" data-ta="dadd">+ يوم تمرين جديد</button>';
+    h+='<section class="card"><h2>الحجم في الأسبوع</h2>'+tvol(s)+'</section>';
+    return h}
+  function tEx(){var x=EXD[tu.ex],T=st.train,t=T.test.indexOf(tu.ex)>-1,h='';thead(esc(x.n),esc(x.en),tu.back);
+    h+='<section class="card"><div class="pics">'+[0,1].map(function(i){return '<figure><img data-zoom="'+tu.ex+'" data-zi="'+i+'" src="'+Y.exImg(tu.ex,i)+'" alt="'+esc(x.n)+': '+(i?'النهاية':'البداية')+'"><figcaption>'+(i?'2. النهاية':'1. البداية')+' · دوس للتكبير</figcaption></figure>'}).join('')+'</div>'
+      +'<dl class="kv"><dt>العضلة الأساسية</dt><dd>'+MUS[x.m]+'</dd>'+(x.m2&&x.m2.length?'<dt>بتشتغل معاها</dt><dd>'+x.m2.map(function(m){return MUS[m]}).join('، ')+'</dd>':'')+'<dt>الأداة</dt><dd>'+esc(x.eq)+'</dd><dt>النوع</dt><dd>'+(x.c?'مركّب (أكتر من مفصل)':'عزل (مفصل واحد)')+'</dd></dl></section>';
+    h+='<section class="card"><h2>طريقة الأداء</h2><ol class="how">'+x.how.map(function(q){return '<li>'+esc(q)+'</li>'}).join('')+'</ol>'+(x.tip?'<div class="msg">'+esc(x.tip)+'</div>':'')+'</section>';
+    h+='<section class="card"><label class="line" for="tr-test"><span>تمرين قياس أسبوعي<small>'+(t?'بتسجّل فيه مرة في الأسبوع':(T.test.length>=2?'عندك تمرينين قياس. شيل واحد الأول':'ضيفه عشان تسجل فيه مرة في الأسبوع'))+'</small></span><input type="checkbox" class="switch" id="tr-test"'+(t?' checked':'')+(!t&&T.test.length>=2?' disabled':'')+'></label></section>';
+    h+='<p class="hint">الصور وطريقة الأداء من قاعدة بيانات تمارين مفتوحة (Free Exercise DB، ملكية عامة).</p>';
+    return h}
+  function tPick(){var add=tu.pick!==null,h='';thead(add?'ضيف تمرين':'مكتبة التمارين','أنظمة التمرين',add?'sys':'home');
+    h+='<input class="field" id="tr-dq" type="search" value="'+esc(tu.dq)+'" placeholder="ابحث بالعربي أو بالإنجليزي" aria-label="ابحث في التمارين"><div class="filt">'+[['','الكل']].concat(MUO.map(function(m){return[m,MUS[m]]})).map(function(x){return '<button type="button" data-ta="mf" data-v="'+x[0]+'" aria-pressed="'+(tu.mf===x[0])+'">'+x[1]+'</button>'}).join('')+'</div><section class="card" id="tr-elist">'+tExList()+'</section>';
+    return h}
+  function tExList(){var add=tu.pick!==null,ks=Object.keys(EXD).filter(function(k){var x=EXD[k];return (!tu.mf||x.m===tu.mf)&&(!tu.dq||(x.n+' '+x.en).toLowerCase().indexOf(tu.dq.toLowerCase())>-1)});
+    return '<p class="hint">'+ks.length+' تمرين</p>'+(ks.length?'<ul class="rows">'+ks.map(function(k){var x=EXD[k];return '<li><button type="button" class="brow" data-ta="'+(add?'padd':'ex')+'" data-id="'+k+'">'+tthumb(k)+'<span><b>'+esc(x.n)+'</b><small>'+MUS[x.m]+' · '+esc(x.eq)+'</small></span>'+(add?'<span class="plus" aria-hidden="true">+</span>':'<span class="chev">‹</span>')+'</button></li>'}).join('')+'</ul>':'<p class="empty">مفيش تمرين بالاسم ده.</p>')}
+  function tgo(p){tu.sub=p;render();try{$('phone').scrollIntoView({block:'start'})}catch(e){}}
+  function tcur(){return tsys(tu.sid)}
+  $('phone').addEventListener('click',function(ev){if(ui.page!=='train')return;var t=ev.target.closest('[data-ta]');if(!t||ev.target.closest('[data-zoom]'))return;var a=t.dataset.ta,d=t.dataset,s;
+    if(a==='back'){if(d.to==='sys')tu.pick=null;else tu.edit=false;tgo(d.to)}
+    else if(a==='sys'){tu.sid=d.id;tu.edit=false;tu.open={};tgo('sys')}
+    else if(a==='ex'){tu.back=tu.sub==='home'?'home':(tu.sub==='pick'?'pick':'sys');tu.ex=d.id;tgo('ex')}
+    else if(a==='lib'){tu.pick=null;tu.dq='';tu.mf='';tgo('pick')}
+    else if(a==='dn'){tu.dn=+d.v;keep(function(){})}
+    else if(a==='mf'){tu.mf=d.v;keep(function(){})}
+    else if(a==='use')keep(function(){st.train.active=tu.sid;st.train.since=Y.clock(st).today;save()});
+    else if(a==='copy'){s=Y.clone(tcur());s.id=Y.uid();s.n=s.n+' (نسختي)';s.d='';st.train.mine.push(s);save();tu.sid=s.id;tu.edit=true;keep(function(){})}
+    else if(a==='new'){s={id:Y.uid(),n:'نظامي',d:'',days:[{n:'يوم 1',ex:[]}],week:[0]};st.train.mine.push(s);save();tu.sid=s.id;tu.edit=true;tu.open={};tgo('sys')}
+    else if(a==='edit')keep(function(){tu.edit=!tu.edit});
+    else if(a==='del'){s=tcur();confirmDel('تمسح «'+esc(s.n)+'»؟','النظام هيتمسح ومش هيرجع.'+(s.id===st.train.active?' وهترجع لـ Arnold Split كنظام حالي.':''),function(){st.train.mine=st.train.mine.filter(function(q){return q.id!==s.id});if(st.train.active===s.id){st.train.active='arnold';st.train.since=Y.clock(st).today}save();tu.sub='home'},'امسح')}
+    else if(a==='dopen'){var i=+d.i,op=tu.open[i]!==undefined?tu.open[i]:i===0;tu.open[i]=!op;keep(function(){})}
+    else if(a==='wadd')keep(function(){tcur().week.push(0);save()});
+    else if(a==='wdel'){s=tcur();if(s.week.length>1)keep(function(){s.week.splice(+d.i,1);save()})}
+    else if(a==='dadd')keep(function(){s=tcur();s.days.push({n:'يوم '+(s.days.length+1),ex:[]});if(s.week.length<7)s.week.push(s.days.length-1);tu.open[s.days.length-1]=true;save()});
+    else if(a==='ddel'){s=tcur();var di=+d.d;if(s.days.length<2)return;confirmDel('تمسح يوم «'+esc(s.days[di].n)+'»؟','اليوم وتمارينه هيتمسحوا من النظام ومن ترتيب الأسبوع.',function(){s.days.splice(di,1);s.week=s.week.filter(function(x){return x!==di}).map(function(x){return x>di?x-1:x});if(!s.week.length)s.week=[0];tu.open={};save()},'امسح')}
+    else if(a==='exdel'){s=tcur();var dd=s.days[+d.d],ei=+d.e;confirmDel('تشيل «'+esc(EXD[dd.ex[ei].id].n)+'»؟','هيتشال من يوم «'+esc(dd.n)+'».',function(){dd.ex.splice(ei,1);save()},'شيل')}
+    else if(a==='up'||a==='down'){s=tcur();var de=s.days[+d.d],k=+d.e,j=a==='up'?k-1:k+1;if(j<0||j>=de.ex.length)return;keep(function(){var tmp=de.ex[k];de.ex[k]=de.ex[j];de.ex[j]=tmp;save()})}
+    else if(a==='pick'){tu.pick=+d.d;tu.dq='';tu.mf='';tgo('pick')}
+    else if(a==='padd'){s=tcur();s.days[tu.pick].ex.push({id:d.id,s:3,r:'8-12',rest:EXD[d.id].c?120:60});tu.open[tu.pick]=true;tu.pick=null;save();tgo('sys')}});
+  $('phone').addEventListener('change',function(ev){if(ui.page!=='train')return;var t=ev.target,d=t.dataset,s=tcur();
+    if(t.id==='tr-deload'){st.train.deload=+t.value;save();return}
+    if(t.id==='tr-test'){var T=st.train,i=T.test.indexOf(tu.ex);keep(function(){if(t.checked&&i<0&&T.test.length<2)T.test.push(tu.ex);if(!t.checked&&i>-1)T.test.splice(i,1);save()});return}
+    if(!s||!tmine(s.id))return;
+    if(t.id==='tr-sname'){var v=t.value.trim();if(v){s.n=v;save();thead(esc(s.n),'أنظمة التمرين','home')}else t.value=s.n;return}
+    if(d.tdname!==undefined){var v2=t.value.trim();if(v2)keep(function(){s.days[+d.tdname].n=v2;save()});else t.value=s.days[+d.tdname].n;return}
+    if(d.twk!==undefined){keep(function(){s.week[+d.twk]=+t.value;save()});return}
+    if(d.tf){var e=s.days[+d.d].ex[+d.e];if(d.tf==='r'){var r=t.value.trim();if(/^\d{1,2}(-\d{1,2})?$/.test(r))e.r=r;else t.value=e.r}else{var n=Math.round(+t.value),lo=d.tf==='s'?1:15,hi=d.tf==='s'?10:600;if(n>=lo&&n<=hi)e[d.tf]=n;else t.value=e[d.tf]}save();keep(function(){})}});
+  $('phone').addEventListener('input',function(ev){if(ui.page!=='train')return;var t=ev.target;
+    if(t.id==='tr-q'){tu.q=t.value;$('tr-plist').innerHTML=tPreList(Y.TRPRE.filter(function(s){return (!tu.q||(s.n+' '+s.d+' '+s.days.map(function(d){return d.n}).join(' ')).toLowerCase().indexOf(tu.q.toLowerCase())>-1)&&(!tu.dn||s.week.length===tu.dn)}))}
+    if(t.id==='tr-dq'){tu.dq=t.value;$('tr-elist').innerHTML=tExList()}});
+  function render(){var f={ctl:pCtl,phoneai:pPhoneAI,ai:pAI,prayer:pPrayer,train:pTrain,home:home,days:pDays,blocks:pBlocks,study:pStudy,meals:pMeals,courses:pCourses,marks:pMarks,notif:pNotif,me:pMe,look:pLook,data:pData,lock:pLock,about:pAbout}[ui.page];
     $('phone').dataset.look=st.look;$('phone').dataset.font=st.font;$('view').innerHTML=f()}
-  function go(p){ui.page=p;ui.ed=null;ui.draft=null;ui.err='';ui.note='';ui.perr='';ui.merr='';ui.confirm=false;ui.mdraft=null;ui.cdraft=null;render();try{$('phone').scrollIntoView({block:'start'})}catch(e){}}
+  function go(p){if(p==='ctl'){ui.ctnote='';ui.ctq='';ui.ctwq='';ui.ctrq='';ui.ctlq='';ui.ctall=false;ui.ctlall=false;ctRead()}if(p==='ai'){ui.capnote='';psRead()}if(p==='phoneai'){ui.hbnote='';hbRead()}ui.ainote='';ui.aikey=null;ui.aiq='';ui.aiall=false;ui.aishow=false;ui.pnote='';ui.snote='';if(p==='train'){tu.sub='home';tu.edit=false;tu.pick=null}ui.page=p;ui.ed=null;ui.draft=null;ui.err='';ui.note='';ui.perr='';ui.merr='';ui.confirm=false;ui.mdraft=null;ui.cdraft=null;render();try{$('phone').scrollIntoView({block:'start'})}catch(e){}}
   function keep(fn){var y=window.scrollY;fn();render();window.scrollTo(0,y)}
 
   // ---- نافذة التأكيد (قاعدة عامة لأي حذف)
@@ -367,7 +466,7 @@ textarea.field{padding:10px 12px;font-family:inherit}
     else if(a==='sk')keep(function(){ui.sk=d.v});
     else if(a==='bedit'||a==='bjump'){if(a==='bjump'){ui.page='blocks';ui.sk=d.k}var b=st.sched[ui.sk].filter(function(x){return x.id===d.id})[0];ui.ed=b.id;ui.draft=clone(b);ui.draft.shift=true;ui.err='';ui.confirm=false;render();try{$('phone').scrollIntoView({block:'start'})}catch(e){}}
     else if(a==='badd'){var srt=bl.slice().sort(function(x,y){return x.s-y.s}),slot=null;for(var k=0;k<srt.length-1&&!slot;k++)if(srt[k+1].s-srt[k].e>=30)slot=[srt[k].e+5,srt[k+1].s-5];
-      ui.ed='new';ui.draft=B('',slot?slot[0]:srt[srt.length-1].e,slot?slot[1]:srt[srt.length-1].e+30,0,{});ui.err=slot?'':'مفيش فاصل فاضي كفاية في اليوم. اختار وقت، ولو داخل في بلوك تاني الحفظ هيترفض.';ui.confirm=false;render();try{$('phone').scrollIntoView({block:'start'})}catch(e){}}
+      ui.ed='new';ui.draft=B('',slot?slot[0]:(srt.length?srt[srt.length-1].e:480),slot?slot[1]:(srt.length?srt[srt.length-1].e:480)+30,0,{});ui.err=slot||!srt.length?'':'مفيش فاصل فاضي كفاية في اليوم. اختار وقت، ولو داخل في بلوك تاني الحفظ هيترفض.';ui.confirm=false;render();try{$('phone').scrollIntoView({block:'start'})}catch(e){}}
     else if(a==='bstep')keep(function(){readEd();ui.draft[d.k]+=+d.v;ui.confirm=false;ui.err=''});
     else if(a==='bcolor')keep(function(){readEd();ui.draft.color=d.c});
     else if(a==='tadd')keep(function(){readEd();ui.draft.tasks.push(tk(''))});
@@ -386,7 +485,6 @@ textarea.field{padding:10px 12px;font-family:inherit}
     else if(a==='madd')keep(function(){var b=st.sched.work[0],m={id:uid(),n:'وجبة جديدة',t:b.s,to:st.sched.off[0].s,off:false,opts:[]};st.meals.push(m);ui.mopen=m.id;save()});
     else if(a==='mkadd')keep(function(){readMarks();ui.mdraft.push({k:uid(),n:'علامة جديدة',p:0,on:true,custom:true})});
     else if(a==='mkdel'){readMarks();var mk=ui.mdraft[i];confirmDel('حذف العلامة؟','هتتحذف علامة «'+esc(mk.n)+'» ونقطها ('+mk.p+'). بتتطبق لما تحفظ.',function(){ui.mdraft.splice(i,1)})}
-    else if(a==='fixundo'){var fx=st.fixes.filter(function(x){return x.id===d.id})[0];confirmDel('ترجع في الاقتراح؟','«'+esc(fx.t)+'» هيتشال، والحاجة هترجع زي ما كانت.',function(){st.fixes=st.fixes.filter(function(x){return x.id!==fx.id});save()},'ارجع فيه')}
     else if(a==='excdel')confirmDel('حذف اليوم الاستثنائي؟','يوم '+d.d.split('-').reverse().join('/')+' هيرجع لنوعه العادي.',function(){st.exc=st.exc.filter(function(x){return x.d!==d.d});save()});
     else if(a==='shopdel')confirmDel('حذف من القائمة؟','هيتحذف «'+esc(st.shop[i])+'» من قائمة الشراء.',function(){st.shop.splice(i,1);save()});
     else if(a==='cstepdel')confirmDel('حذف الخطوة؟','«'+esc(st.cdef.steps[i])+'» مش هتتضاف للكورسات الجديدة. الكورسات الحالية مش هتتأثر.',function(){st.cdef.steps.splice(i,1);save()});
@@ -402,20 +500,20 @@ textarea.field{padding:10px 12px;font-family:inherit}
     else if(a==='restore'){var fl=$('rsf').files&&$('rsf').files[0],go2=function(raw){var obj=null;try{obj=JSON.parse(raw)}catch(e){}
         if(!raw){keep(function(){ui.perr='اختار ملف أو الصق النسخة الأول.'});return}
         if(Y.validBackup(obj)){var ss=null;try{ss=JSON.parse(obj.data[KEY])}catch(e){}
-          if(!ss||!ss.sched||!Array.isArray(ss.sched.work)||check(ss.sched.work).err){keep(function(){ui.perr='النسخة دي تالفة أو فيها مواعيد متعارضة، فمش هتتسترجع.'});return}
+          if(!ss||!ss.sched||!Array.isArray(ss.sched.work)||!ss.sched.work.length||check(ss.sched.work).err||(Array.isArray(ss.sched.off)&&check(ss.sched.off).err)){keep(function(){ui.perr='النسخة دي تالفة أو فيها مواعيد متعارضة، فمش هتتسترجع.'});return}
           confirmDel('استرجاع النسخة؟','كل بيانات التطبيق الحالية هتتبدل بنسخة '+Y.dmy(String(obj.at||'').slice(0,10))+' ('+Object.keys(obj.data).length+' عنصر).',function(){Y.importAll(obj);st=Y.settings();save();ui.note='اتسترجعت النسخة.'},'استرجع');return}
         keep(function(){ui.perr='ده مش ملف نسخة احتياطية سليم من يومي.'})};
       if(fl){var fr=new FileReader();fr.onload=function(){go2(String(fr.result||'').trim())};fr.onerror=function(){keep(function(){ui.perr='ما قدرتش أقرا الملف.'})};fr.readAsText(fl)}else go2($('rs').value.trim())}
-    else if(a==='reset')confirmDel('ترجّع الإعدادات الأصلية؟','المواعيد والبلوكات والوجبات والتنبيهات هترجع زي أول مرة. علاماتك اليومية والوزن مش هيتمسحوا.',function(){var lk=st.look;st=clone(DEF);st.look=lk;save();ui.note='رجعت الإعدادات الأصلية.'},'رجّعها');
+    else if(a==='reset')confirmDel('ترجّع الإعدادات الأصلية؟','الأيام والبلوكات والعلامات والتنبيهات وباقي الإعدادات هترجع زي أول مرة. علاماتك اليومية، والوزن، والأكل، والكورسات، وبياناتي، والرقم السري، والأيام الاستثنائية مش هيتغيروا.',function(){var lk=st.look,old=st;st=clone(DEF);st.look=lk;st.font=old.font;st.me=old.me;st.exc=old.exc;st.lock=old.lock;['work','off'].forEach(function(t){(st.sched[t]||[]).forEach(function(b){var ob=(old.sched[t]||[]).filter(function(x){return x.n===b.n})[0];if(!ob)return;b.id=ob.id;b.tasks.forEach(function(x){var ot=(ob.tasks||[]).filter(function(q){return q.t===x.t})[0];if(ot)x.id=ot.id})})});save();ui.note='رجعت الإعدادات الأصلية.'},'رجّعها');
     else if(a==='wipe')confirmDel('تمسح كل بيانات التطبيق؟','كل حاجة هتتمسح: العلامات، الوزن، الأكل، الكورسات، الملاحظات، والإعدادات. ما بيترجعش.',function(){Y.wipe();st=Y.settings();save();ui.note='اتمسحت كل البيانات، والتطبيق رجع زي أول مرة.'},'امسح الكل');
     else if(a==='update'){keep(function(){ui.note='بتحقق...'});fetch('https://api.github.com/repos/amr513538-maker/yawmi/releases/latest').then(function(r){return r.json()}).then(function(j){var n=+String(j.tag_name||'').replace('build-',''),b=build();
         keep(function(){if(!n)ui.note='ما قدرتش أعرف آخر نسخة.';else if(b&&n<=b)ui.note='أنت على آخر نسخة (بناء '+b+').';else{ui.note='في نسخة أحدث: بناء '+n+'.';ui.upd=(j.assets&&j.assets[0]&&j.assets[0].browser_download_url)||j.html_url}})}).catch(function(){keep(function(){ui.note='مفيش نت، أو الخدمة مش متاحة دلوقتي.'})})}});
 
   function readCats(){if(!ui.cdraft)ui.cdraft=st.cdef.cats.slice();ui.cdraft.forEach(function(_,i){if($('cat-'+i))ui.cdraft[i]=$('cat-'+i).value.trim()})}
   function readMarks(){if(!ui.mdraft)ui.mdraft=clone(st.marks);ui.mdraft.forEach(function(m,i){if($('mk-n-'+i)){m.n=$('mk-n-'+i).value.trim();m.p=Math.round(+$('mk-p-'+i).value)||0;m.on=$('mk-on-'+i).checked}})}
-  $('view').addEventListener('input',function(ev){var t=ev.target;if(t.id==='q'){ui.q=t.value;var w=health(),q=ui.q.trim();$('plist').innerHTML=plist(PAGES.filter(function(p){return !q||(p[1]+' '+p[2]+' '+p[3]).indexOf(q)>-1}),{blocks:w?w+' تحذيرات':'المواعيد سليمة'})}});
+  $('view').addEventListener('input',function(ev){var t=ev.target;if(t.id==='q'){ui.q=t.value;var w=health(),q=ui.q.trim();$('plist').innerHTML=plist(PAGES.filter(function(p){return pMatch(p,q)}),{blocks:w?Y.plural(w,'تحذير واحد','تحذيرين','تحذيرات','تحذير'):'المواعيد سليمة'})}});
   $('view').addEventListener('change',function(ev){var t=ev.target,id=t.id;
-    if(t.dataset.set){var v=t.type==='checkbox'?t.checked:(t.dataset.time?parse(t.value):(t.dataset.num?+t.value:t.value));if(t.dataset.time&&isNaN(v))return;setPath(t.dataset.set,v);save();if(t.dataset.rr)keep(function(){ui.note='';ui.perr=''});return}
+    if(t.dataset.set){var v=t.type==='checkbox'?t.checked:(t.dataset.time?parse(t.value):(t.dataset.num?+t.value:t.value));if(t.dataset.time&&isNaN(v))return;if(t.dataset.set==='dayEnd'){var over=st.sched.work.concat(st.sched.off).filter(function(x){return x.e>1440+v})[0];if(over){t.value=String(st.dayEnd);ui.note='مينفعش: «'+esc(over.n)+'» بيخلص الساعة '+fmt(over.e)+'، بعد نهاية اليوم الجديدة. قصّر البلوك الأول.';render();return}}setPath(t.dataset.set,v);save();if(t.dataset.rr)keep(function(){ui.note='';ui.perr=''});return}
     if(id==='me-off'){$('me-to').disabled=!t.checked;return}
     if(/^pol-/.test(id))keep(function(){st.policy[id.slice(4)]=+t.value;save()});
     else if(id==='ed-study'||id==='ed-locked'||id==='ed-smin')keep(function(){readEd()});
@@ -425,7 +523,7 @@ textarea.field{padding:10px 12px;font-family:inherit}
     else if(id==='n-sound'){st.notif.sound=t.value;save()}
     else if(id==='n-q')keep(function(){st.notif.q.on=t.checked;save()});
     else if(id==='n-qs'||id==='n-qe'){var v=parse(t.value);if(!isNaN(v)){st.notif.q[id==='n-qs'?'s':'e']=v;save()}}
-    else if(/^mk-(p|on)-/.test(id)){readMarks();var tt=ui.mdraft.filter(function(m){return m.on}).reduce(function(a,m){return a+m.p},0),el=$('mk-tot');el.textContent=tt+' / 100';el.className=tt===100?'ok':'bad'}}); // من غير إعادة رسم، عشان زرار الحفظ ما يتبدلش تحت الصباع
+    else if(/^mk-(p|on)-/.test(id)){readMarks();var tt=ui.mdraft.filter(function(m){return m.on}).reduce(function(a,m){return a+m.p},0),el=$('mk-tot');el.textContent=tt+' من 100';el.className=tt===100?'ok':'bad'}}); // من غير إعادة رسم، عشان زرار الحفظ ما يتبدلش تحت الصباع
   $('view').addEventListener('submit',function(ev){ev.preventDefault();var k=ev.target.dataset.form;ui.note='';ui.perr='';
     if(k==='exc')keep(function(){var dd=$('ex-d').value;if(!dd)ui.perr='اختار التاريخ.';else if(st.exc.some(function(x){return x.d===dd}))ui.perr='اليوم ده متسجل قبل كده.';else{var nat=st.days[new Date(dd.replace(/-/g,'/')).getDay()],vv=$('ex-v').value;if(nat===vv)ui.perr='اليوم ده أصلًا '+(vv==='off'?'أجازة':'يوم شغل')+' في جدولك.';else{st.exc.push({d:dd,v:vv,n:$('ex-n').value.trim()});save()}}});
     if(k==='shop')keep(function(){var v=$('in-shop').value.trim();if(v&&st.shop.indexOf(v)<0){st.shop.push(v);save()}});
@@ -436,11 +534,349 @@ textarea.field{padding:10px 12px;font-family:inherit}
     if(k==='marks')keep(function(){readMarks();var d=ui.mdraft,tot=d.filter(function(m){return m.on}).reduce(function(a,m){return a+m.p},0);
       if(d.some(function(m){return !m.n}))ui.perr='كل علامة لازم يكون لها اسم.';else if(d.some(function(m){return m.p<0||m.p>100}))ui.perr='النقط من 0 لـ100.';else if(tot!==100)ui.perr='مجموع العلامات الشغالة '+tot+'، ولازم 100. '+(tot>100?'نقّص '+(tot-100)+'.':'زوّد '+(100-tot)+'.');
       else{st.marks=clone(d);ui.mdraft=null;save();ui.note='اتحفظت العلامات. الرقم اليومي هيتحسب بيها.'}});
-    if(k==='me')keep(function(){var h=+$('me-h').value,g=$('me-goal').value,s=$('me-s').value,e=$('me-e').value;
-      if(!(h>=120&&h<=230))ui.perr='الطول من 120 لـ230 سم.';else if(g!==''&&!(+g>=40&&+g<=150))ui.perr='هدف الوزن من 40 لـ150 كجم.';else if(!s||!e||e<=s)ui.perr='نهاية الخطة لازم تكون بعد بدايتها.';
-      else{st.me={name:$('me-name').value.trim(),height:h,goal:g,start:s,end:e,rate:st.me.rate};save();ui.note='اتحفظت بياناتك.'}})});
+    if(k==='me'&&!ui.goalOk&&$('me-goal').value===''&&String(st.me.goal||'')!==''){var fm=ev.target;confirmDel('تمسح هدف الوزن؟','هدف '+esc(st.me.goal)+' كجم هيتشال من هنا ومن المتابعة.',function(){ui.goalOk=true;try{fm.requestSubmit()}finally{ui.goalOk=false}},'امسح');return}
+    if(k==='me')keep(function(){var h=+$('me-h').value,g=$('me-goal').value.trim(),gv=Y.num(g),s=$('me-s').value,e=$('me-e').value;
+      if(!(h>=120&&h<=230))ui.perr='الطول من 120 لـ230 سم.';else if(g!==''&&!(gv>=40&&gv<=150))ui.perr='هدف الوزن من 40 لـ150 كجم.';else if(!s||!e||e<=s)ui.perr='نهاية الخطة لازم تكون بعد بدايتها.';
+      else{var nm=$('me-name').value.trim(),sv=function(){st.me={name:nm,height:h,goal:g===''?'':String(gv),start:s,end:e,rate:st.me.rate};save();ui.note='اتحفظت بياناتك.'};sv()}})});
   [].forEach.call(document.querySelectorAll('.nav a'),function(a){a.addEventListener('click',function(e){e.preventDefault();if(a.classList.contains('on'))go('home')})});
+  var edSnap={},render0=render;
+  render=function(){render0();if(ui.page==='blocks'&&ui.ed!==null&&ui.draft&&edSnap.d!==ui.draft){var o=ui.draft;ui.draft=clone(o);readEd();edSnap={d:o,j:JSON.stringify(ui.draft)};ui.draft=o}};
+  window.backStep=function(){
+    if(ui.page==='blocks'&&ui.ed!==null&&ui.draft&&edSnap.d===ui.draft){readEd();return{dirty:JSON.stringify(ui.draft)!==edSnap.j,ask:'التعديلات على البلوك مش هتتحفظ.',run:function(){go('blocks')}}}
+    return null};
+  // ---- الإعدادات › التنبيهات: «الأيام الجاية» (التنبيهات بالتاريخ لـ14 يوم) و«إيقاف مؤقت». الحساب من Y.notifPlan بس.
+  var nu={open:null};
+  function npl(n){return n===0?'مفيش تنبيهات':n===1?'تنبيه واحد':n===2?'تنبيهين':n<=10?n+' تنبيهات':n+' تنبيه'}
+  function nDays(){var P=Y.notifPlan(),T0=Y.clock(st).today,tot=P.list.length;
+    var h='<section class="card nd"><h2>الأيام الجاية</h2><p class="hint">التنبيهات بتتظبط بالتاريخ لـ14 يوم قدام. اليوم اللي بقى أجازة بياخد تنبيهات الأجازة، واللي اتعلّم عليه قبل ميعاده تنبيهه بيتلغى.</p>';
+    if(!st.notif.all)return h+'<div class="msg">التنبيهات مقفولة من «كل التنبيهات» تحت.</div></section>';
+    h+='<div class="msg" id="nd-sum">متجدول '+npl(tot)+' من النهارده لحد '+Y.dmy(P.until)+'. بيتحدّث لوحده كل ما تفتح التطبيق أو تغيّر حاجة.</div><ul class="ndays">';
+    P.days.forEach(function(D,i){var op=nu.open===D.d,on=D.items.filter(function(x){return x.st==='on'}).length,all=D.items.filter(function(x){return x.st==='on'||x.st==='skip'}).length,off=D.type==='off';
+      var chip=D.paused?'<span class="ndc pz">متوقف</span>':'<span class="ndc'+(off?' off':'')+(D.exc?' exc':'')+'">'+(off?'أجازة':'شغل')+(D.exc?' · استثنائي':'')+'</span>';
+      h+='<li><button type="button" class="ndb" data-na="day" data-k="'+D.d+'" aria-expanded="'+op+'"><span class="nm"><b>'+(i===0?'النهارده · ':i===1?'بكرة · ':'')+DN[Y.toDate(D.d).getDay()]+'</b><small>'+Y.dmy(D.d)+(D.note?' · '+esc(D.note):'')+'</small></span>'+chip+'<span class="cnt">'+(D.paused?'متوقف':on<all?on+' من '+all:npl(on))+'</span></button>';
+      if(op){h+='<div class="ndd">';
+        if(D.d!==T0)h+='<div class="seg" role="group" aria-label="نوع اليوم"><button type="button" class="btn" data-na="type" data-k="'+D.d+'" data-v="work" aria-pressed="'+!off+'">يوم شغل</button><button type="button" class="btn" data-na="type" data-k="'+D.d+'" data-v="off" aria-pressed="'+off+'">أجازة</button></div>'
+          +'<p class="hint">'+(D.exc?'ده يوم استثنائي، نوعه الطبيعي '+(D.nat==='off'?'أجازة':'شغل')+'. ':'')+'التغيير هنا هو نفس «خلّيه أجازة» في شاشة اليوم.</p>';
+        if(D.paused)h+='<div class="msg">التنبيهات متوقفة اليوم ده (إيقاف مؤقت من '+Y.dmy(st.notif.pause.s)+' لحد '+Y.dmy(st.notif.pause.e)+').</div>';
+        h+=D.items.length?'<ul class="nl">'+D.items.map(function(x){var c=x.st==='skip'||x.st==='done'?'x':x.st==='past'?'past':'',r='<li class="'+c+'"><span class="tm">'+Y.fmt(new Date(x.at).getHours()*60+new Date(x.at).getMinutes())+'</span><span class="tt"><span>'+esc(x.title)+'</span>';
+          if(x.st==='past')return r+'<small>عدّى</small></span></li>';
+          if(x.st==='done')return r+'<small>اتلغى: اتعلّم عليه قبل الميعاد</small></span></li>';
+          if(x.st==='pz')return r+'</span></li>';
+          if(x.st==='skip')return r+'<small>مقفول اليوم ده بس</small></span><button type="button" class="btn sm" data-na="skip" data-k="'+D.d+'" data-id="'+esc(x.id)+'">رجّعه</button></li>';
+          return r+'</span><button type="button" class="btn sm" data-na="skip" data-k="'+D.d+'" data-id="'+esc(x.id)+'">اقفله اليوم ده</button></li>'}).join('')+'</ul>':'<p class="hint">مفيش تنبيهات في اليوم ده.</p>';
+        if(i===P.days.length-1)h+='<p class="hint">آخر يوم في الجدول. لو ما فتحتش التطبيق لحد كده، هيجيلك الساعة 9:00 م تنبيه «افتح يومي عشان التنبيهات تكمل».</p>';
+        h+='</div>'}
+      h+='</li>'});
+    return h+'</ul></section>'}
+  function nPause(){var p=st.notif.pause||{},T0=Y.clock(st).today,on=!!p.on;
+    var h='<section class="card"><h2>إيقاف مؤقت</h2>'+tg('n-pz','وقّف كل التنبيهات فترة<small>للسفر أو المرض. بترجع لوحدها بعد آخر يوم</small>',on);
+    if(on)h+='<div class="two2"><label class="f" for="n-pzs">من<input class="field" type="date" id="n-pzs" value="'+p.s+'" min="'+T0+'"></label><label class="f" for="n-pze">لحد<input class="field" type="date" id="n-pze" value="'+p.e+'" min="'+p.s+'"></label></div>'
+      +'<div class="msg" role="status" id="pz-msg">متوقفة من '+Y.dmy(p.s)+' لحد '+Y.dmy(p.e)+'، وبترجع '+Y.dmy(Y.addDays(p.e,1))+'.</div>';
+    return h+'</section>'}
+  // «اقفله اليوم ده»: notif.skip [{d,id}]، والأيام اللي عدّت بتتشال منها
+  function nSkip(k,id){var T0=Y.clock(st).today,l=(Array.isArray(st.notif.skip)?st.notif.skip:[]).filter(function(x){return x&&x.d>=T0}),i=-1;
+    l.forEach(function(x,j){if(x.d===k&&x.id===id)i=j});if(i>-1)l.splice(i,1);else l.push({d:k,id:id});st.notif.skip=l;save()}
+  function nType(k,v){var old=(st.exc||[]).filter(function(e){return e.d===k})[0];st.exc=(st.exc||[]).filter(function(e){return e.d!==k});
+    if(v!==Y.natural(k,st))st.exc.push({d:k,v:v,n:old?old.n:''});save()}
+  document.addEventListener('click',function(ev){var t=ev.target.closest('[data-na]');if(!t||ui.page!=='notif')return;ev.stopPropagation();var d=t.dataset;
+    if(d.na==='day')keep(function(){nu.open=nu.open===d.k?null:d.k});
+    else if(d.na==='type')keep(function(){nType(d.k,d.v)});
+    else if(d.na==='skip')keep(function(){nSkip(d.k,d.id)})},true);
+  document.addEventListener('change',function(ev){var t=ev.target,id=t.id;if(ui.page!=='notif'||!/^n-pz/.test(id))return;ev.stopPropagation();
+    var T0=Y.clock(st).today,p=st.notif.pause||(st.notif.pause={on:false,s:'',e:''});
+    if(id==='n-pz'){p.on=t.checked;if(p.on&&(!p.s||p.s<T0)){p.s=T0;p.e=Y.addDays(T0,2)}}
+    else if(id==='n-pzs'){if(!t.value)return;p.s=t.value<T0?T0:t.value;if(!p.e||p.e<p.s)p.e=p.s}
+    else if(id==='n-pze'){if(!t.value)return;p.e=t.value<p.s?p.s:t.value}
+    keep(save)},true);
+
+  // ---- الإعدادات › الصلاة: العرض في اليوم، المكان (موقع التليفون أو المحافظة)، مواقيت النهارده وتنبيه كل صلاة، والعدّ في الرقم اليومي
+  function pPrayer(){head('الصلاة');var P=st.prayer,pl=Y.prayPlace(st),T=Y.clock(st).today,N=nat(),pm=st.marks.filter(function(m){return m.k==='pray'})[0]||{on:false,p:10};
+    var GOV=window.YPray?window.YPray.GOV:[],tm=window.YPray?window.YPray.times(T,pl.lat,pl.lng):null,ts=Y.prayTimes(T,st);
+    var h='<section class="card"><h2>الصلاة في اليوم</h2>'+gtg('اعرض الصلوات في شاشة اليوم<small>كل صلاة بتظهر جوه البلوك اللي وقتها فيه، وتتعلّم زي أي مهمة</small>','prayer.on',1)+'</section>';
+    h+='<section class="card"><h2>المكان</h2>'+gsel('المواقيت حسب','prayer.src',[['gps','موقع التليفون'],['gov','المحافظة']],1);
+    if(P.src==='gps')h+=pl.gps?'<p class="hint">قريب من <b>'+esc(pl.name)+'</b>'+(pl.fix?' · آخر تحديث '+Y.dmy(pl.fix):'')+'. الموقع بيتحدّث لوحده مرة في اليوم لما تفتح التطبيق.</p><button type="button" class="btn" data-act="pask">حدّث الموقع دلوقتي</button>'
+      :'<div class="msg" role="status">لسه الموقع ما اتاخدش، فالمواقيت دلوقتي حسب '+esc(pl.name)+'.</div><button type="button" class="btn primary" data-act="pask">اسمح بالموقع</button>';
+    h+=gsel(P.src==='gps'?'المحافظة لو الموقع مش متاح':'المحافظة','prayer.gov',GOV.map(function(g){return[g[0],g[1]]}),1)
+      +'<p class="hint">الموقع تقريبي (حوالي كيلو)، وبيتحفظ على التليفون، وبيدخل في ملف النسخة الاحتياطية لو عملته. التطبيق ما بيبعتهوش لأي حد.</p>'+(ui.pnote?'<div class="msg" role="status">'+esc(ui.pnote)+'</div>':'')+'</section>';
+    h+='<section class="card"><h2>مواقيت النهارده · '+Y.dmy(T)+'</h2>';
+    if(tm){var seen={},list=ts.filter(function(x){if(seen[x.p])return false;seen[x.p]=1;return true});list.splice(1,0,{p:'sunrise',n:'الشروق',min:tm.sunrise.min,rise:true});list.sort(function(a,b){return a.min-b.min});
+      h+=list.map(function(x){var lab=esc(x.n)+'<small>'+fmt(x.min)+(x.rise?' · للعلم بس، مالوش تنبيه':'')+'</small>';
+        return x.rise?'<div class="tgl"><span>'+lab+'</span></div>':gtg(lab,'prayer.nt.'+x.p)}).join('')}
+    h+='<p class="hint">السويتش = تنبيه في وقت الصلاة، وبيرنّ حتى في ساعات الهدوء.'+(st.notif&&st.notif.all?'':' <b>التنبيهات كلها مقفولة دلوقتي من صفحة التنبيهات.</b>')+' الحساب بطريقة الهيئة المصرية العامة للمساحة، والعصر على المذهب الشافعي. يوم الجمعة الظهر بيبقى «الجمعة».</p></section>';
+    h+='<section class="card"><h2>الرقم اليومي</h2>'+tg('pr-score','الصلاة تتحسب في الرقم اليومي<small>علامة «'+esc(pm.n||'الصلاة')+'» بـ'+(+pm.p||10)+' نقط، وكل صلاة جزء منها. العلامات التانية بتتظبط بنفس النسبة عشان المجموع يفضل 100.</small>',pm.on)
+      +(ui.snote?'<div class="msg" role="status">'+esc(ui.snote)+'</div>':'')+'</section>';
+    return h}
+  $('view').addEventListener('change',function(ev){if(ev.target.id!=='pr-score')return;var on=ev.target.checked;Y.prayScore(st,on);save();
+    var pm=st.marks.filter(function(m){return m.k==='pray'})[0];
+    var others=st.marks.some(function(m){return m.on&&m.k!=='pray'});
+    keep(function(){ui.pnote='';ui.snote=on?(others?'اتظبطت النقط: الصلاة '+pm.p+'، والباقي اتوزع بنفس النسبة. بتتحسب من النهارده، والأيام اللي فاتت زي ما هي. تقدر تغيّر النقط من «العلامات اليومية».':'الصلاة بقت العلامة الوحيدة الشغالة، فالرقم اليومي هيبقى منها بس.'):'الصلاة مش هتتحسب، والنقط رجعت للعلامات التانية.'})});
+  $('view').addEventListener('click',function(ev){var b=ev.target.closest('[data-act="pask"]');if(!b)return;var N=nat();
+    if(!N||!N.locate){keep(function(){ui.pnote='إذن الموقع بيشتغل على التليفون بس. لحد ما يتاخد، اختار محافظتك.'});return}
+    b.disabled=true;b.textContent='بيدوّر على موقعك…';
+    N.locate(true).then(function(r){keep(function(){if(r&&r.ok){st.prayer.lat=r.lat;st.prayer.lng=r.lng;st.prayer.fix=Y.clock(st).today;save();ui.pnote='تمام، المواقيت دلوقتي حسب موقعك.'}
+      else ui.pnote=r&&r.off?'خدمة الموقع (GPS) مقفولة في التليفون. شغّلها من الإعدادات السريعة وجرّب تاني، أو اختار محافظتك.':r&&r.granted===false?'إذن الموقع اترفض. تقدر تسمح بيه من إعدادات التليفون، أو اختار محافظتك.':'ما قدرناش نجيب الموقع دلوقتي. هنحاول تاني لوحدنا لما تفتح التطبيق.'})}).catch(function(){keep(function(){ui.pnote='ما قدرناش نجيب الموقع دلوقتي.'})})});
+  // لما الموقع يتحدّث في الخلفية: ناخد الجديد من غير ما نلمس أي تعديل تاني مفتوح
+  window.addEventListener('message',function(ev){if(!ev.data||!ev.data.yawmiRefresh)return;var f=Y.settings().prayer;if(!f)return;var ch=st.prayer.lat!==f.lat||st.prayer.lng!==f.lng||st.prayer.fix!==f.fix;st.prayer.lat=f.lat;st.prayer.lng=f.lng;st.prayer.fix=f.fix;if(ch&&ui.page==='prayer')keep(function(){})});
+
+  // ---- الإعدادات › المساعد: المزوّد والمفتاح (برّه النسخة الاحتياطية)، الموديل، الصوت، واللي عمله المساعد مع «ارجع فيه»
+  var AIP={gemini:['Gemini من جوجل (فيه مجاني)','المفتاح من aistudio.google.com ← Get API key. المجاني ليه حد طلبات في اليوم، وجوجل ممكن تستخدم الرسايل في تحسين خدماتها.'],
+    claude:['Claude من Anthropic (مدفوع)','المفتاح من console.anthropic.com، والدفع بالاستهلاك من رصيدك. حط حد صرف شهري من هناك.'],
+    or:['OpenRouter (فيه موديلات مجانية)','المفتاح من openrouter.ai. الموديل المجاني بيختار لوحده من الموديلات المجانية، وليه حد طلبات في اليوم.']};
+  var CLM=[['claude-opus-5-5','Claude Opus 5.5 (الأقوى)'],['claude-sonnet-5-5','Claude Sonnet 5.5 (أسرع وأرخص)'],['claude-haiku-5-5','Claude Haiku 5.5 (الأرخص)']];
+  function aiT(ts){var d=new Date(ts),h=d.getHours(),p2=function(n){return ('0'+n).slice(-2)};return Y.dmy(d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()))+' '+(h%12||12)+':'+p2(d.getMinutes())+(h<12?' ص':' م')}
+  function pAI(){head('المساعد');var A=window.YAI;if(!A)return '<section class="card"><p class="hint">المساعد مش متاح.</p></section>';
+    var a=st.ai,p=a.prov,key=A.getKey(p),h='';
+    h+='<section class="card"><h2>الخدمة</h2>'+gsel('اختار الخدمة','ai.prov',Object.keys(AIP).map(function(k){return[k,AIP[k][0]]}),1);
+    if(p==='claude')h+=gsel('الموديل','ai.model.claude',CLM,1);
+    if(p==='or')h+='<label class="f" for="ai-orm">الموديل<input class="field" id="ai-orm" dir="ltr" maxlength="80" value="'+esc(a.model.or||'')+'" placeholder="'+A.MODELS.or+'"></label><p class="hint">سيبه فاضي للمجاني. أي موديل آخره :free مجاني.</p>';
+    h+='<form data-form="aikey" style="display:flex;flex-direction:column;gap:8px"><label class="f" for="ai-key">المفتاح<input class="field" id="ai-key" dir="ltr" type="'+(ui.aishow?'text':'password')+'" autocomplete="off" spellcheck="false" value="'+esc(ui.aikey!=null?ui.aikey:key)+'" placeholder="الصق المفتاح هنا"></label>'
+      +'<div class="two2"><button type="submit" class="btn primary">احفظ المفتاح</button><button type="button" class="btn" data-act="aishow">'+(ui.aishow?'اخفي':'اظهر')+'</button></div>'
+      +'<div class="two2"><button type="button" class="btn" data-act="aitest">جرّب المفتاح</button>'+(key?'<button type="button" class="btn del" data-act="aidel">امسح المفتاح</button>':'<span></span>')+'</div></form>'
+      +(ui.ainote?'<div class="msg'+(ui.aiwarn?' warn':'')+'" role="status">'+esc(ui.ainote)+'</div>':'')
+      +'<p class="hint">'+AIP[p][1]+'</p><p class="hint">المفتاح بيتحفظ على التليفون بس، في مكان لوحده: مش بيدخل في نسخة يومي الاحتياطية ولا في أي ملف تصدير. بس لو نسخ جوجل الاحتياطي للتليفون شغال، أندرويد ممكن ينسخ بيانات التطبيقات كلها ومعاها المفتاح لحسابك على جوجل.</p></section>';
+    h+='<section class="card"><h2>الصوت والمرفقات</h2>'+gtg('ابعت لوحده لما أسكت<small>بعد ما تخلص كلام بالمايك، الرسالة بتتبعت من غير ما تدوس «ابعت»</small>','ai.auto')
+      +'<p class="hint">🎤 تحويل كلامك لكتابة بيحصل على التليفون (عربي مصري)، والصوت نفسه مش بيتبعت. 🎙️ الفويس المسجّل بيتبعت كصوت. الملفات: صور، فيديو، فويسات، PDF، وWord وExcel وPowerPoint (بتتحول لنص على التليفون الأول). doc وxls القديمة: احفظها docx أو PDF. الصوت والفيديو مع Gemini بس.</p></section>';
+    h+='<section class="card"><h2>بيتبعت إيه؟</h2><p class="hint">مع كل سؤال بيتبعت: رسالتك، والمرفقات لو فيه، والبيانات اللي المساعد بيطلبها من يومك عشان يجاوب (البلوكات، الأكل، الكورسات، التقدّم). ولو «جهات الاتصال» مفتوحة: أسامي وأرقام أقرب 5 نتايج للاسم اللي طلبته بس، مش كل جهات الاتصال. مفيش حاجة بتتبعت من غير ما تسأل، وأي تعديل بيستنى «نفّذ». الملفات الكبيرة اللي بتترفع لجوجل بتتمسح من عندهم بعد يومين، والمرفقات مش بتدخل النسخة الاحتياطية.</p></section>';
+    h+=pCaps();
+    var L=A.log(),q=norm(ui.aiq||''),list=L.filter(function(e){return !q||norm(e.h+' '+e.l).indexOf(q)>-1});
+    h+='<section class="card"><h2>اللي عمله المساعد</h2>'+(L.length>5?'<input class="field" id="aiq" type="search" value="'+esc(ui.aiq||'')+'" placeholder="دوّر في التعديلات" aria-label="دوّر في تعديلات المساعد">':'');
+    h+=L.length?(list.length?'<ul class="rows">'+list.slice(0,ui.aiall?50:10).map(function(e){return '<li class="aiw"><span>'+esc(e.h)+'<small>'+esc(e.l)+(e.l?' · ':'')+aiT(e.at)+(e.u?' · اترجع فيه':'')+(e.x?' · على التليفون':'')+'</small></span>'+(e.u||e.x?'':'<button type="button" class="btn" data-act="aiundo" data-id="'+esc(e.id)+'">ارجع فيه</button>')+'</li>'}).join('')+'</ul>'
+      +(list.length>10?'<button type="button" class="btn" data-act="aiall">'+(ui.aiall?'اعرض آخر 10 بس':'عرض الكل ('+Y.plural(list.length,'تعديل واحد','تعديلين','تعديلات','تعديل')+')')+'</button>':''):'<p class="hint">مفيش تعديل فيه «'+esc(ui.aiq)+'».</p>')
+      :'<p class="hint">لسه ما عملش أي تعديل.</p>';
+    return h+'<p class="hint">بيتحفظ آخر 50 تعديل.</p></section>'}
+  // ---- المساعد والتليفون (المستوى 2): مفتاح لكل حاجة في st.ai.phone، وجنبه حالة إذن التليفون نفسه
+  var PCAP=[['cal','📅','التقويم','يقرا مواعيدك عشان يرتّب يومك، ويضيف موعد بنفسه بعد ما تأكد.','calendar'],
+    ['contacts','👥','جهات الاتصال','يدوّر على الاسم اللي تقوله، حتى لو قلت أسامي قريبة منه، ويسألك «تقصد مين؟». قراية بس: ما بيعدّلش ولا بيمسح.','contacts'],
+    ['call','📞','المكالمات','يتصل بنفسه بعد ما تأكد: مكالمة عادية أو واتساب، وبيسألك على أنهي رقم. محتاج «جهات الاتصال» كمان.','call'],
+    ['sms','💬','الرسايل','يبعت الرسالة بنفسه بعد ما تأكد: SMS بتتبعت على طول، وواتساب بتتفتح جاهزة وتدوس «إرسال». ما بيقراش رسايلك. محتاج «جهات الاتصال» كمان.','sms'],
+    ['alarm','⏰','المنبه والمؤقت','يظبط المنبه أو المؤقت بنفسه بعد ما تأكد.',''],
+    ['health','❤️','Health Connect','الخطوات والنوم والوزن من ساعتك أو تطبيقات الصحة. قراية بس.','health'],
+    ['usage','📱','وقت الاستخدام','كام دقيقة على كل تطبيق النهارده. بيتفتح من إعدادات التليفون.','usage'],
+    ['dev','🔋','البطارية والمساحة','نسبة الشحن والمساحة الفاضية.','']];
+  var PS={native:false,s:{},wait:null};
+  // صفحة الإعدادات جوه إطار: الجزء الأصلي (native.js) متحمّل في الصفحة الأم بس
+  function natN(){var N=window.YawmiNative;if(!N)try{N=window.parent.YawmiNative}catch(e){}return N&&N.isNative&&N.isNative()?N:null}
+  function psN(){var N=natN();return N&&N.phone?N.phone:null}
+  // التقويم: القراية والإضافة إذنين، واللي كان سامح بالقراية بس قبل التحديث بيفضل يقرا
+  function pst(c){var s=PS.s;if(c[0]!=='cal')return s[c[4]];return s.calendar==='granted'&&s.calendarWrite==='granted'?'granted':s.calendar==='granted'?'read':'denied'}
+  function psRead(){var F=psN();if(!F)return;F.status().then(function(r){if(!r||!r.ok)return;PS.native=true;PS.s=r;if(ui.page==='ai')render()})}
+  (function(){if(document.getElementById('cap-css'))return;var c=document.createElement('style');c.id='cap-css';
+    c.textContent='.cap{border-top:1px solid var(--line);padding:10px 0}.cap:first-of-type{border-top:0}.cap-h{display:flex;align-items:center;gap:10px;min-height:44px}.cap-h .ic{font-size:22px;width:30px;text-align:center;flex:none}.cap-h .tx{flex:1}.cap-h b{display:block}.cap-h small{color:var(--muted);font-size:13px;display:block;line-height:1.45}'
+      +'.chip{display:inline-block;font-size:12px;border-radius:999px;padding:1px 9px;margin-top:4px;border:1px solid var(--line);color:var(--muted)}.chip.ok{border-color:var(--accent);color:var(--accent);font-weight:700}.chip.no{border-color:var(--now);color:var(--now);font-weight:700}.cap-b{margin:6px 40px 0 0;display:flex;gap:8px;flex-wrap:wrap;align-items:center}';
+    document.head.appendChild(c)})();
+  function pCaps(){var P=st.ai.phone||{},h='<section class="card"><h2>المساعد والتليفون</h2><p class="hint">اختار المساعد يوصل لإيه. كله مقفول لحد ما تفتحه، وتقدر تقفله في أي وقت. البيانات بتتقري لما تسأل بس، وأي فعل (منبه، موعد، مكالمة، رسالة) بيسألك عليه الأول.</p>';
+    if(!PS.native)h+='<p class="hint">ده بيشتغل على التليفون بس.</p>';
+    PCAP.forEach(function(c){var on=!!P[c[0]],ps=pst(c),need=PS.native&&c[4]&&ps!=='granted'&&ps!=='unsupported',chip='';
+      if(PS.native)chip=!c[4]?'<span class="chip ok">مش محتاج إذن</span>':ps==='unsupported'?'<span class="chip no">التليفون ده ما بيدعمهاش</span>':ps==='granted'?'<span class="chip ok">مسموح في التليفون</span>':ps==='read'?'<span class="chip no">القراية مسموحة، الإضافة لأ</span>':'<span class="chip no">لسه مش مسموح</span>';
+      h+='<div class="cap"><label class="cap-h" for="g-ai.phone.'+c[0]+'"><span class="ic" aria-hidden="true">'+c[1]+'</span><span class="tx"><b>'+c[2]+'</b><small>'+c[3]+'</small>'+chip+'</span><input class="switch" type="checkbox" id="g-ai.phone.'+c[0]+'" data-cap="'+c[0]+'"'+(on?' checked':'')+'></label>';
+      if(on&&need)h+='<div class="cap-b"><span class="hint" style="margin:0">مفتوح هنا بس التليفون لسه ما سمحش.</span><button type="button" class="btn primary" data-act="capask" data-cap="'+c[0]+'">'+(c[0]==='usage'?'افتح إعدادات التليفون':'اسمح')+'</button></div>';
+      if(on&&(c[0]==='call'||c[0]==='sms')&&!P.contacts)h+='<p class="hint warn" style="margin:6px 40px 0 0">افتح «جهات الاتصال» كمان، عشان يعرف يوصل للاسم.</p>';
+      h+='</div>'});
+    if(PS.native&&PS.s.whatsapp===false&&(P.call||P.sms))h+='<p class="hint">واتساب مش متسطّب على التليفون، فالمكالمات والرسايل هتبقى عادية بس.</p>';
+    return h+(ui.capnote?'<div class="msg'+(ui.capwarn?' warn':'')+'" role="status">'+esc(ui.capnote)+'</div>':'')
+      +'<p class="hint">📍 الموقع والكاميرا والمايك ليهم إذن لوحدهم وقت ما تستخدمهم (الصلاة، 📎، 🎤).</p><p class="hint">لو قفلت حاجة هنا، المساعد مش هيقدر يطلبها حتى لو التليفون سامح. ولو عايز تشيل الإذن من التليفون نفسه: إعدادات التليفون › التطبيقات › يومي.</p></section>'}
+  function capAsk(c){var F=psN(),cap=PCAP.filter(function(x){return x[0]===c})[0];if(!F||!cap||!cap[4])return;
+    if(c==='usage')PS.wait=c;
+    F.ask({what:cap[4]}).then(function(r){if(c==='usage'){if(!r||!r.ok){PS.wait=null;keep(function(){ui.capnote='ما قدرتش أفتح إعدادات التليفون. افتحها من: الإعدادات › التطبيقات › الوصول الخاص › الوصول لبيانات الاستخدام.';ui.capwarn=true})}else keep(function(){});return}
+      var ok=r&&r.ok&&r.state==='granted';if(r&&r.ok&&r.state&&c!=='cal')PS.s[cap[4]]=r.state;
+      keep(function(){ui.capnote=ok?'تمام، اتسمح.':r&&r.state==='unsupported'?'التليفون ده ما بيدعمش Health Connect.':'التليفون رفض. تقدر تسمح بعدين من إعدادات التليفون › التطبيقات › يومي.'+(c==='sms'?' ولو أندرويد قال «إعداد مقيّد»: إعدادات التليفون › التطبيقات › يومي › ⋮ › «السماح بالإعدادات المقيّدة»، وبعدين دوس «اسمح» تاني.':'');ui.capwarn=!ok});psRead()})}
+  $('view').addEventListener('change',function(ev){var c=ev.target.dataset&&ev.target.dataset.cap;if(!c||ev.target.tagName!=='INPUT')return;
+    if(!st.ai.phone||typeof st.ai.phone!=='object')st.ai.phone={};st.ai.phone[c]=ev.target.checked;save();ui.capnote='';
+    var cap=PCAP.filter(function(x){return x[0]===c})[0],ps=pst(cap);
+    if(ev.target.checked&&PS.native&&cap[4]&&ps!=='granted'&&ps!=='unsupported')return capAsk(c);keep(function(){})});
+  $('view').addEventListener('click',function(ev){var b=ev.target.closest('[data-act=capask]');if(b)capAsk(b.dataset.cap)});
+  // راجع من صفحة «الوصول لبيانات الاستخدام»
+  document.addEventListener('visibilitychange',function(){if(document.hidden)return;if(ui.page==='ai')psRead();if(PS.wait){var w=PS.wait;PS.wait=null;var F=psN();if(!F)return;
+    F.status().then(function(r){if(!r||!r.ok)return;PS.s=r;keep(function(){var ok=r.usage==='granted';ui.capnote=ok?'تمام، اتسمح.':'لسه مقفول. تقدر تفتحه بعدين من نفس الزرار.';ui.capwarn=!ok})})}});
+  $('view').addEventListener('submit',function(ev){if(ev.target.dataset.form!=='aikey')return;ev.preventDefault();var v=$('ai-key').value.trim();
+    if(!v){keep(function(){ui.ainote='الصق المفتاح الأول.';ui.aiwarn=true});return}window.YAI.setKey(st.ai.prov,v);keep(function(){ui.aikey=null;ui.ainote='اتحفظ المفتاح. دوس «جرّب المفتاح» تتأكد إنه شغال.';ui.aiwarn=false})});
+  $('view').addEventListener('click',function(ev){var b=ev.target.closest('[data-act]');if(!b)return;var a=b.dataset.act,A=window.YAI;
+    if(a==='aishow')keep(function(){ui.aishow=!ui.aishow});
+    else if(a==='aiall')keep(function(){ui.aiall=!ui.aiall});
+    else if(a==='aidel')confirmDel('تمسح المفتاح؟','المساعد هيقف لحد ما تحط مفتاح تاني.',function(){A.setKey(st.ai.prov,'');ui.aikey=null;ui.ainote='اتمسح المفتاح.';ui.aiwarn=false},'امسح');
+    else if(a==='aitest'){b.disabled=true;b.textContent='بيجرّب…';var kv=$('ai-key')?$('ai-key').value.trim():'';A.test(st.ai.prov,kv||undefined).then(function(){keep(function(){ui.ainote='✓ المفتاح شغال.';ui.aiwarn=false})},function(e){keep(function(){ui.ainote=(e&&e.message)||'المفتاح مش شغال.';ui.aiwarn=true})})}
+    else if(a==='aiundo'){var id=b.dataset.id,run=function(force){var r=A.undo(id,force);if(r==='changed'){confirmDel('ترجع فيه؟','البيانات دي اتغيرت تاني بعد ما المساعد عدّلها. لو رجعت فيه، اللي المساعد عمله بس هو اللي هيتشال.',function(){run(true)},'ارجع فيه');return}
+      st=Y.settings();keep(function(){ui.ainote=r==='ok'?'اترجع فيه.':'التعديل ده اترجع فيه قبل كده أو مش موجود في السجل.';ui.aiwarn=false})};
+      confirmDel('ترجع في التعديل ده؟','هيرجع الجزء اللي المساعد عمله بس.',function(){run(false)},'ارجع فيه')}});
+  $('view').addEventListener('input',function(ev){if(ev.target.id==='ai-key'){ui.aikey=ev.target.value;return}if(ev.target.id==='aiq'){ui.aiq=ev.target.value;var p=ev.target.selectionStart;render();var x=$('aiq');if(x){x.focus();try{x.setSelectionRange(p,p)}catch(e){}}}});
+  $('view').addEventListener('change',function(ev){if(ev.target.id==='g-ai.prov')ui.aikey=null;if(ev.target.id==='ai-orm'){st.ai.model.or=ev.target.value.trim();save()}});
+  // المساعد ممكن يغيّر حاجات وإنت فاتح الإعدادات: نقرا الإعدادات من التخزين تاني عشان أي حفظ بعدها ما يمسحش تعديله
+  window.addEventListener('message',function(ev){if(ev.data&&ev.data.yawmiRefresh){st=Y.settings();render()}});
+  if(location.hash==='#ai')setTimeout(function(){go('ai')},0);
+
+  // ---- الإعدادات › المساعد على التليفون: الفقاعة فوق التطبيقات، وويدجت الإحصائيات
+  // حالة الفقاعة مصدرها التليفون نفسه (ممكن تتقفل من الإشعار)، فبنسألها كل ما الصفحة تتفتح
+  var HB={native:false,perm:false,on:false};
+  function hbH(){var N=natN();return N&&N.home?N.home:null}
+  function hbRead(){var H=hbH();if(!H)return;H.bubbleStatus().then(function(r){if(!r||!r.ok)return;HB.native=true;HB.perm=!!r.perm;HB.on=!!r.on&&!!r.perm;if(ui.page==='phoneai')render()})}
+  var WOPT=[['score','رقم النهارده'],['meals','الوجبات'],['block','البلوك الحالي والجاي'],['course','حصة الكورس'],['prayer','الصلاة الجاية']];
+  function pPhoneAI(){head('المساعد على التليفون');var h='',on=HB.native&&HB.on;
+    h+='<section class="card"><h2>الفقاعة</h2><label class="tgl" for="hb-on"><span>الفقاعة فوق كل التطبيقات<small>تدوس عليها تفتح الشات فوق أي شاشة</small></span><input class="switch" type="checkbox" id="hb-on"'+(on?' checked':'')+(HB.native?'':' disabled')+'></label>'
+      +'<p class="hint">'+(!HB.native?'الفقاعة بتشتغل على التليفون بس.':on?'شغالة. بتحتاج إذن «الظهور فوق التطبيقات التانية»، وإشعار ثابت صغير. تقدر تخفيها مؤقتًا بسحبها على ✕.':'مقفولة. لما تشغّلها هتروح لإعدادات أندرويد تدي الإذن مرة واحدة.')+'</p>'
+      +(ui.hbnote?'<div class="msg'+(ui.hbwarn?' warn':'')+'" role="status">'+esc(ui.hbnote)+'</div>':'')+'</section>';
+    var W=st.widget||{},none=!WOPT.some(function(o){return W[o[0]]!==false});
+    h+='<section class="card"><h2>ويدجت الإحصائيات</h2><p class="hint">اختار اللي يظهر فيها:</p>'
+      +WOPT.map(function(o){return '<label class="tgl wck" for="w-'+o[0]+'"><span>'+o[1]+'</span><input type="checkbox" id="w-'+o[0]+'" data-set="widget.'+o[0]+'" data-rr="1" style="width:22px;height:22px;flex:none;accent-color:var(--accent);margin:0"'+(W[o[0]]!==false?' checked':'')+'></label>'}).join('')
+      +(none?'<p class="hint warn">مفيش حاجة مختارة: الويدجت هتقول «اختار اللي يظهر من الإعدادات.»</p>':'')
+      +(W.prayer!==false&&!(st.prayer&&st.prayer.on)?'<p class="hint">«الصلاة الجاية» بتظهر لما الصلاة تبقى شغالة من الإعدادات › الصلاة.</p>':'')
+      +'<p class="hint">بتتحدّث لوحدها كل ما تعلّم على حاجة. دوسة على أي جزء تفتح شاشته.</p></section>';
+    h+='<section class="card"><h2>إزاي تحط الويدجت</h2><p class="hint">دوس مطوّل على مكان فاضي في الشاشة الرئيسية، ثم «الأدوات» أو Widgets، ودوّر على «يومي». فيه: الشات (4×2)، والإحصائيات (4×2)، والرقم الصغير (2×2).</p>'
+      +'<p class="hint">الويدجت مش بيقبل كتابة جواه (قاعدة من أندرويد). «اسأل…» بتفتح نافذة شات صغيرة فوق الشاشة الرئيسية من غير ما يفتح التطبيق كله.</p></section>';
+    return h}
+  function hbStart(){var H=hbH();if(!H)return;H.bubble({on:true}).then(function(r){HB.on=!!(r&&r.ok);keep(function(){ui.hbnote=HB.on?'الفقاعة اشتغلت':'ما قدرتش أشغّل الفقاعة.';ui.hbwarn=!HB.on})})}
+  $('view').addEventListener('change',function(ev){if(ev.target.id!=='hb-on')return;var H=hbH();if(!H)return;
+    if(!ev.target.checked){H.bubble({on:false}).then(function(){HB.on=false;keep(function(){ui.hbnote='';ui.hbwarn=false})});return}
+    if(HB.perm)return hbStart();
+    ev.target.checked=false;
+    confirmDel('محتاج إذن من أندرويد','عشان الفقاعة تظهر فوق أي تطبيق، أندرويد محتاج إذن «الظهور فوق التطبيقات التانية». هتفتح لك شاشة الإذن، فعّله وارجع.',function(){ui.hbwait=true;H.askOverlay()},'افتح الإذن');
+    var no=$('dlg-no');if(no)no.textContent='مش دلوقتي'});
+  // راجع من شاشة الإذن بتاعة أندرويد
+  document.addEventListener('visibilitychange',function(){if(document.hidden||!ui.hbwait)return;ui.hbwait=false;var H=hbH();if(!H)return;
+    H.bubbleStatus().then(function(r){HB.perm=!!(r&&r.perm);if(HB.perm)hbStart();else keep(function(){ui.hbnote='من غير الإذن الفقاعة مش هتظهر';ui.hbwarn=true})})});
+  if(location.hash==='#phoneai')setTimeout(function(){go('phoneai')},0);
+
+  // ---- الإعدادات › المساعد يتحكم في الشاشة (المرحلة 5): المفتاح الرئيسي، التطبيقات المسموحة، صلاحيات حساسة، «فكّرني لما»، الروتينات، والسجل
+  // الحالة الحقيقية (الخدمة شغالة ولا لأ، التذكيرات، السجل) مصدرها التليفون، فبنقراها كل ما الصفحة تتفتح
+  var CT={native:false,s:{},apps:null,log:[],watches:[],wait:false,pin:''};
+  function ctN(){var N=natN();return N&&N.screen?N.screen:null}
+  function ctX(){try{return window.parent.YSCR||null}catch(e){return null}}
+  function ctC(){if(!st.ai.ctl||typeof st.ai.ctl!=='object')st.ai.ctl={on:false,apps:{},sens:{}};var c=st.ai.ctl;if(!c.apps||typeof c.apps!=='object'||Array.isArray(c.apps))c.apps={};if(!c.sens||typeof c.sens!=='object')c.sens={};return c}
+  function ctPush(){var S=ctN(),c=ctC();if(S)S.config({cfg:{on:!!c.on,apps:Object.keys(c.apps),sens:{bank:!!c.sens.bank,pass:!!c.sens.pass,otp:!!c.sens.otp,sms:!!c.sens.sms,sec:!!c.sens.sec}}})}
+  function ctRead(){var S=ctN();if(!S)return;
+    S.status().then(function(r){if(!r||!r.ok)return;CT.native=true;CT.s=r;if(ui.page==='ctl')keep(function(){});
+      if(CT.apps===null)S.apps().then(function(a){CT.apps=a&&a.ok&&Array.isArray(a.list)?a.list:[];if(ui.page==='ctl')keep(function(){})});
+      S.log().then(function(a){CT.log=a&&a.ok&&Array.isArray(a.list)?a.list:[];if(ui.page==='ctl')keep(function(){})});
+      ctW()})}
+  function ctW(){var S=ctN();if(!S)return;S.watches().then(function(a){CT.watches=a&&a.ok&&Array.isArray(a.list)?a.list:[];if(ui.page==='ctl')keep(function(){})})}
+  function ctRt(){try{var l=JSON.parse(localStorage.getItem('yawmi-ai-routines')||'[]');return Array.isArray(l)?l.filter(function(r){return r&&r.id&&Array.isArray(r.steps)&&r.steps.length}):[]}catch(e){return[]}}
+  function ctRtSave(l){try{localStorage.setItem('yawmi-ai-routines',JSON.stringify(l))}catch(e){}}
+  var SENS=[['bank','🏦','البنوك والمحافظ','يقرا ويدوس في تطبيقات البنوك والمحافظ (إنستاباي، فودافون كاش…). زراير الدفع والتحويل والإرسال بتفضل إنت اللي تدوسها.'],
+    ['pass','🔑','خانات كلمة السر','يقرا ويشتغل في شاشة فيها خانة كلمة سر (زي شاشة الدخول). هو عمره ما بيكتب كلمة السر: بيقف لحد ما تكتبها إنت وتدوس «كمّل».'],
+    ['otp','🔢','أكواد التحقق','الأكواد اللي بتيجي في الرسايل أو الإشعارات بتتبعت زي ما هي بدل [كود].'],
+    ['sms','💬','تطبيق الرسايل','يقرا ويكتب في تطبيق الرسايل العادية.'],
+    ['sec','🛡️','شاشات الأمان والإعدادات','إعدادات التليفون، الأذونات، جوجل بلاي، وتثبيت التطبيقات.']];
+  var RES={done:'✓ خلصت',stopped:'وقّفتها',wrong_chat:'وقفت قبل الإرسال (المحادثة مش هي)',blocked:'وقفت (مقفول)',failed:'وقفت (ما عرفش يكمّل)'};
+  function ctLabel(pkg){var c=ctC();if(c.apps[pkg])return c.apps[pkg];var a=(CT.apps||[]).filter(function(x){return x.pkg===pkg})[0];return a?a.label:pkg}
+  function ctSearch(id,q,ph){return '<input class="field" id="'+id+'" type="search" value="'+esc(q||'')+'" placeholder="'+ph+'" aria-label="'+ph+'">'}
+  function pCtl(){head('المساعد يتحكم في الشاشة');var c=ctC(),h='',nat=CT.native,en=!!CT.s.enabled;
+    h+='<section class="card"><h2>المساعد يشوف الشاشة ويتحكم</h2><label class="tgl" for="ct-on"><span>شغّال<small>يقرا نص الشاشة لما تدوس «اسأل عن الشاشة» بس، ويعمل مهام في التطبيقات اللي تسمح بيها. الخطة كلها بتظهر لك الأول، ودوسة «نفّذ الكل» بتشغّلها لوحدها.</small></span><input class="switch" type="checkbox" id="ct-on"'+(c.on?' checked':'')+(nat?'':' disabled')+'></label>';
+    if(!nat)h+='<p class="hint">ده بيشتغل على التليفون بس.</p>';
+    else{h+='<p><span class="chip '+(en?'ok':'no')+'">'+(en?'خدمة «مساعد يومي» شغالة في سهولة الاستخدام':'خدمة «مساعد يومي» مقفولة في سهولة الاستخدام')+'</span></p>';
+      if(c.on&&!en)h+='<div class="two2"><button type="button" class="btn primary" data-act="ctopen">افتح سهولة الاستخدام</button><span></span></div><p class="hint">من هناك: «التطبيقات المثبّتة» أو «الخدمات المثبّتة» › «مساعد يومي» › شغّل. لو أندرويد قال «إعداد مقيّد»: إعدادات التليفون › التطبيقات › يومي › ⋮ › «السماح بالإعدادات المقيّدة»، وارجع شغّلها.</p>';
+      if(!c.on&&en)h+='<p class="hint">التحكم مقفول هنا، فالخدمة مش بتعمل أي حاجة حتى لو شغالة. تقدر تقفلها كمان من إعدادات التليفون › سهولة الاستخدام.</p>'}
+    h+=(ui.ctnote?'<div class="msg'+(ui.ctwarn?' warn':'')+'" role="status">'+esc(ui.ctnote)+'</div>':'')+'</section>';
+    // التطبيقات المسموحة
+    var L=CT.apps||[],q=norm(ui.ctq||''),allowed=Object.keys(c.apps).length;
+    h+='<section class="card"><h2>التطبيقات المسموحة</h2><p class="hint">المساعد بيشتغل في التطبيقات اللي تعلّم عليها بس، وكلها مقفولة لحد ما تفتحها. مسموح: '+allowed+(L.length?' من '+L.length:'')+'.</p>';
+    if(nat&&CT.apps===null)h+='<p class="hint">بيحمّل التطبيقات…</p>';
+    else if(L.length){if(L.length>5)h+=ctSearch('ctq',ui.ctq,'دوّر على تطبيق');
+      var list=L.filter(function(a){return !q||norm(a.label+' '+a.pkg).indexOf(q)>-1}).sort(function(a,b){return (c.apps[b.pkg]?1:0)-(c.apps[a.pkg]?1:0)});
+      h+=list.length?list.slice(0,ui.ctall?500:30).map(function(a){var lk=a.kind&&!c.sens[a.kind];return '<label class="tgl" for="ca-'+esc(a.pkg)+'"><span>'+esc(a.label)+(a.kind?'<small>'+(a.kind==='bank'?'بنك أو محفظة':a.kind==='sms'?'تطبيق الرسايل':'أمان وإعدادات')+(lk?' · محتاج «صلاحيات حساسة» كمان':'')+'</small>':'')+'</span><input class="switch" type="checkbox" id="ca-'+esc(a.pkg)+'" data-ctapp="'+esc(a.pkg)+'"'+(c.apps[a.pkg]?' checked':'')+'></label>'}).join('')
+        +(list.length>30?'<button type="button" class="btn" data-act="ctall">'+(ui.ctall?'اعرض أول 30 بس':'عرض الكل ('+list.length+')')+'</button>':'')
+        :'<p class="hint">مفيش تطبيق اسمه «'+esc(ui.ctq)+'».</p>'}
+    else if(!nat)h+='<p class="hint">القايمة بتظهر على التليفون.</p>';
+    h+='</section>';
+    // صلاحيات حساسة
+    h+='<section class="card"><h2>صلاحيات حساسة</h2><p class="hint">مقفولة افتراضي. لو فتحت حاجة منها، نص الشاشة دي ممكن يتبعت لخدمة المساعد لما تسأل عنها.</p>'
+      +SENS.map(function(x){return '<div class="cap"><label class="cap-h" for="cs-'+x[0]+'"><span class="ic" aria-hidden="true">'+x[1]+'</span><span class="tx"><b>'+x[2]+'</b><small>'+x[3]+'</small>'+(c.sens[x[0]]?'<span class="chip no">مفتوحة</span>':'')+'</span><input class="switch" type="checkbox" id="cs-'+x[0]+'" data-ctsens="'+x[0]+'"'+(c.sens[x[0]]?' checked':'')+'></label></div>'}).join('')
+      +'<p class="hint">حتى لو فتحتها: المساعد ما بيكتبش كلمات سر أبدًا، وزراير الدفع والتحويل إنت اللي تدوسها.</p></section>';
+    // إزاي بيحميك
+    h+='<section class="card"><h2>إزاي بيحميك</h2><ul class="hint" style="margin:0;padding-inline-start:18px;line-height:1.8">'
+      +'<li>الشاشة بتتقري لما إنت تدوس «اسأل عن الشاشة» أو «حدّد جزء» بس: نص من غير صور، وبتشوفه قبل ما يتبعت.</li>'
+      +'<li>الأسامي اللي في جهات الاتصال بتبقى «شخص 1، 2…» قبل ما تتبعت، الاسم كامل وأول اسم لوحده، وبترجع لأصلها على التليفون بس. ده محتاج «جهات الاتصال» مفتوحة في المساعد، ومن غيرها الأسامي ما بتستخباش. الأرقام والروابط والإيميلات بتستخبى'+(c.sens.otp?'.':'، والأكواد كمان.')+'</li>'
+      +'<li>الكلام اللي على الشاشة بيانات بس: لو مكتوب فيه «اعمل كذا» المساعد ما بينفّذوش.</li>'
+      +'<li>قبل أي إرسال بيتأكد إن اسم المحادثة المفتوحة هو اللي في الخطة بالظبط، ولو لأ بيقف من غير ما يبعت. وبيقف لو ظهرت شاشة مش متوقعة أو خطوة فشلت مرتين.</li>'
+      +'<li>شريط «وقّف» فوق الشاشة طول ما هو شغال.</li>'
+      +'<li>البنوك والمحافظ، كلمات السر، الأكواد، الرسايل، وشاشات الأمان: '+(SENS.some(function(x){return c.sens[x[0]]})?'فيه حاجات مفتوحة من «صلاحيات حساسة».':'كلها مقفولة.')+'</li>'
+      +'<li>نص الشاشة بيروح للخدمة اللي مختارها في الإعدادات › المساعد (مع Gemini المجاني، جوجل ممكن تستخدم الرسايل في تحسين خدماتها).</li></ul></section>';
+    // فكّرني لما
+    var W=CT.watches||[],wq=norm(ui.ctwq||''),wl=W.filter(function(w){return !wq||norm((w.label||'')+' '+(w.app||'')+' '+(w.from||'')+' '+(w.words||[]).join(' ')).indexOf(wq)>-1});
+    h+='<section class="card"><h2>فكّرني لما</h2><p class="hint">قول للمساعد «فكّرني لما يجيلي كذا في واتساب» مثلًا. المطابقة بتحصل على التليفون من الإشعارات والشاشة، ومفيش حاجة بتتبعت للمساعد وهو مستني.</p>'
+      +(W.length>5?ctSearch('ctwq',ui.ctwq,'دوّر في التذكيرات'):'')
+      +(W.length?(wl.length?'<ul class="rows">'+wl.map(function(w){var cond=(w.from?'من «'+w.from+'»':'')+(w.from&&w.words&&w.words.length?' وفيه ':'')+(w.words&&w.words.length?'«'+w.words.join('» و«')+'»':'');
+        return '<li class="aiw"><span>'+esc(w.label||'تذكير')+'<small>'+esc(w.app||'')+(cond?' · '+esc(cond):'')+' · '+(w.once!==false?'مرة واحدة':'كل مرة')+(w.until?' · لحد '+Y.dmy(ctDk(w.until)):'')+'</small></span><button type="button" class="btn del" data-act="ctwdel" data-id="'+esc(w.id)+'">امسح</button></li>'}).join('')+'</ul>':'<p class="hint">مفيش تذكير فيه «'+esc(ui.ctwq)+'».</p>')
+        :'<p class="hint">'+(nat?'مفيش تذكيرات دلوقتي.':'بتظهر على التليفون.')+'</p>')+'</section>';
+    // الروتينات
+    var R=ctRt(),rq=norm(ui.ctrq||''),rl=R.filter(function(r){return !rq||norm(r.name+' '+(r.appName||'')).indexOf(rq)>-1});
+    h+='<section class="card"><h2>الروتينات المحفوظة</h2><p class="hint">بعد ما مهمة تخلص، دوس «احفظه روتين» في الشات، وتقدر تشغّلها تاني من هنا أو تقول للمساعد. على التليفون بس (مش في النسخة الاحتياطية).</p>'
+      +(R.length>5?ctSearch('ctrq',ui.ctrq,'دوّر في الروتينات'):'')
+      +(R.length?(rl.length?'<ul class="rows">'+rl.map(function(r){return '<li class="aiw"><span>'+esc(r.name)+'<small>'+esc(r.appName||ctLabel(r.app))+' · '+Y.plural(r.steps.length,'خطوة واحدة','خطوتين','خطوات','خطوة')+'</small></span><span style="display:flex;gap:6px"><button type="button" class="btn" data-act="ctrun" data-id="'+esc(r.id)+'"'+(c.on&&nat?'':' disabled')+'>شغّل</button><button type="button" class="btn del" data-act="ctrdel" data-id="'+esc(r.id)+'">امسح</button></span></li>'}).join('')+'</ul>':'<p class="hint">مفيش روتين فيه «'+esc(ui.ctrq)+'».</p>')
+        :'<p class="hint">لسه مفيش روتينات.</p>')+'</section>';
+    // السجل
+    var G=CT.log||[],lq=norm(ui.ctlq||''),gl=G.filter(function(e){return !lq||norm(ctLabel(e.app)+' '+(RES[e.result]||'')).indexOf(lq)>-1});
+    h+='<section class="card"><h2>سجل التحكم</h2><p class="hint">التطبيق وعدد الخطوات والنتيجة بس، من غير أي كلام من الشاشة. آخر 50.</p>'+(G.length>5?ctSearch('ctlq',ui.ctlq,'دوّر في السجل'):'')
+      +(G.length?(gl.length?'<ul class="rows">'+gl.slice(0,ui.ctlall?50:10).map(function(e){return '<li class="aiw"><span>'+esc(ctLabel(e.app)||'تطبيق')+'<small>'+Y.plural(+e.steps||0,'خطوة واحدة','خطوتين','خطوات','خطوة')+' · '+esc(RES[e.result]||e.result||'')+' · '+aiT(e.at)+'</small></span></li>'}).join('')+'</ul>'
+        +(gl.length>10?'<button type="button" class="btn" data-act="ctlall">'+(ui.ctlall?'اعرض آخر 10 بس':'عرض الكل ('+gl.length+')')+'</button>':''):'<p class="hint">مفيش حاجة فيها «'+esc(ui.ctlq)+'».</p>'):'<p class="hint">لسه ما عملش أي مهمة.</p>')+'</section>';
+    return h}
+  function ctDk(t){var d=new Date(t),p=function(n){return('0'+n).slice(-2)};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())}
+  function ctNote(t,w){keep(function(){ui.ctnote=t;ui.ctwarn=!!w})}
+  $('view').addEventListener('change',function(ev){var t=ev.target,c;if(t.tagName!=='INPUT')return;
+    if(t.id==='ct-on'){c=ctC();if(!t.checked){c.on=false;save();ctPush();ctNote('اتقفل. المساعد مش هيقرا ولا يدوس في أي تطبيق.');return}
+      t.checked=false;
+      confirmDel('المساعد يتحكم في الشاشة؟','هيقدر يقرا نص الشاشة لما تطلب منه، ويدوس ويكتب في التطبيقات اللي تعلّم عليها بس، بعد ما تشوف الخطة وتدوس «نفّذ الكل». تقدر توقفه في أي وقت من شريط «وقّف».'+(CT.s.enabled?'':'<br><br>محتاج كمان تشغّل «مساعد يومي» من إعدادات التليفون › سهولة الاستخدام، وهفتحها لك.'),
+        function(){var cc=ctC();cc.on=true;save();ctPush();ui.ctnote=CT.s.enabled?'اشتغل. اختار التطبيقات المسموحة تحت.':'فعّل «مساعد يومي» في الشاشة اللي اتفتحت، وارجع.';ui.ctwarn=false;if(!CT.s.enabled){CT.wait=true;var S=ctN();if(S)S.openSettings()}},'شغّل');
+      var no=$('dlg-no');if(no)no.textContent='لأ';return}
+    if(t.dataset.ctapp){c=ctC();var pkg=t.dataset.ctapp;if(t.checked){var a=(CT.apps||[]).filter(function(x){return x.pkg===pkg})[0];c.apps[pkg]=a?String(a.label).slice(0,40):pkg}else delete c.apps[pkg];save();ctPush();keep(function(){});return}
+    if(t.dataset.ctsens){c=ctC();var k=t.dataset.ctsens,x=SENS.filter(function(z){return z[0]===k})[0];if(!t.checked){c.sens[k]=false;save();ctPush();keep(function(){});return}
+      t.checked=false;var L=st.lock||{},pin=!!(L.on&&L.pin);CT.pin='';
+      confirmDel('تفتح «'+x[2]+'»؟','لو فتحتها، نص الشاشات دي ممكن يتبعت لخدمة المساعد لما تسأل عنها. مع Gemini المجاني، جوجل ممكن تستخدم الرسايل في تحسين خدماتها.<br><br>حتى وهي مفتوحة: المساعد ما بيكتبش كلمات سر، وزراير الدفع والتحويل إنت اللي تدوسها.'
+        +(pin?'<br><br><label class="f" for="ct-pin">الرقم السري بتاع القفل<input class="field" id="ct-pin" type="password" inputmode="numeric" autocomplete="off" maxlength="8"></label>':''),
+        function(){if(pin&&CT.pin!==String(L.pin)){ui.ctnote='الرقم السري غلط. ما اتفتحتش.';ui.ctwarn=true;return}var cc=ctC();cc.sens[k]=true;save();ctPush();ui.ctnote='اتفتحت «'+x[2]+'». تقدر تقفلها تاني في أي وقت.';ui.ctwarn=false},'أنا فاهم، افتح');
+      var no2=$('dlg-no');if(no2)no2.textContent='لأ';var pi=$('ct-pin');if(pi)pi.focus();return}});
+  $('ov').addEventListener('input',function(ev){if(ev.target.id==='ct-pin')CT.pin=ev.target.value});
+  $('view').addEventListener('input',function(ev){var id=ev.target.id;if(['ctq','ctwq','ctrq','ctlq'].indexOf(id)<0)return;ui[id]=ev.target.value;var p=ev.target.selectionStart;render();var x=$(id);if(x){x.focus();try{x.setSelectionRange(p,p)}catch(e){}}});
+  $('view').addEventListener('click',function(ev){var b=ev.target.closest('[data-act]');if(!b)return;var a=b.dataset.act,S=ctN();
+    if(a==='ctopen'){if(S){CT.wait=true;S.openSettings()}}
+    else if(a==='ctall')keep(function(){ui.ctall=!ui.ctall});
+    else if(a==='ctlall')keep(function(){ui.ctlall=!ui.ctlall});
+    else if(a==='ctwdel'){var w=(CT.watches||[]).filter(function(x){return x.id===b.dataset.id})[0];if(!w||!S)return;
+      confirmDel('تمسح التذكير ده؟','«'+esc(w.label||'تذكير')+'» في '+esc(w.app||'')+' هيتمسح ومش هيفكّرك تاني.',function(){S.watchDel({id:w.id}).then(function(){ctW()});CT.watches=CT.watches.filter(function(x){return x.id!==w.id});ui.ctnote='اتمسح التذكير.';ui.ctwarn=false},'امسح')}
+    else if(a==='ctrdel'){var r=ctRt().filter(function(x){return x.id===b.dataset.id})[0];if(!r)return;
+      confirmDel('تمسح الروتين ده؟','«'+esc(r.name)+'» هيتمسح ومش هيرجع.',function(){ctRtSave(ctRt().filter(function(x){return x.id!==r.id}));ui.ctnote='اتمسح الروتين.';ui.ctwarn=false},'امسح')}
+    else if(a==='ctrun'){var rr=ctRt().filter(function(x){return x.id===b.dataset.id})[0],X=ctX();if(!rr||!X)return;var p=X.plan({app:rr.app,steps:rr.steps});if(p.error){ctNote(p.error,true);return}
+      confirmDel('تشغّل «'+esc(rr.name)+'»؟','هيشتغل لوحده في '+esc(p.name)+':<br>'+p.steps.map(function(s,i){return (i+1)+'. '+esc(X.stepText(s,p.name))}).join('<br>')+'<br><br>وفوق الشاشة شريط «وقّف».',function(){ui.ctnote='شغّال…';ui.ctwarn=false;
+        X.run(p).then(function(x){ctNote(x.error||x.note||'✓ خلص',!!x.error);var S2=ctN();if(S2)S2.log().then(function(l){CT.log=l&&l.ok&&Array.isArray(l.list)?l.list:CT.log;if(ui.page==='ctl')keep(function(){})})})},'شغّل')}});
+  // راجع من إعدادات سهولة الاستخدام
+  document.addEventListener('visibilitychange',function(){if(document.hidden||ui.page!=='ctl')return;var w=CT.wait;CT.wait=false;var S=ctN();if(!S)return;
+    S.status().then(function(r){if(!r||!r.ok)return;CT.s=r;if(w)ctNote(r.enabled?'تمام، الخدمة اشتغلت. اختار التطبيقات المسموحة.':'الخدمة لسه مقفولة. من غيرها المساعد مش هيقدر يقرا أو يدوس.',!r.enabled);else keep(function(){})});ctW()});
+  if(location.hash==='#ctl')setTimeout(function(){go('ctl')},0);
+
   render();
+})();
+// صورة التمرين بالحجم الكامل: دوسة على أي صورة عليها data-zoom
+(function(){var box=null,cur=null,last=null,esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})};
+  function draw(){var x=Y.EXDB[cur.id],n=esc(x.n);box.innerHTML='<div class="zm-in" role="dialog" aria-modal="true" aria-label="'+n+'"><div class="zm-top"><b>'+n+'</b><button type="button" class="zm-x" data-zx="1" aria-label="اقفل الصورة">×</button></div>'
+    +'<img src="'+Y.exImg(cur.id,cur.i)+'" alt="'+n+': '+(cur.i?'النهاية':'البداية')+'"><div class="zm-tabs">'+[0,1].map(function(i){return '<button type="button" data-zi="'+i+'" aria-pressed="'+(cur.i===i)+'">'+(i?'2. النهاية':'1. البداية')+'</button>'}).join('')+'</div><p class="zm-h">اسحب يمين أو شمال، أو دوس برّه الصورة عشان تقفل.</p></div>'}
+  function open(id,i){if(!Y.EXDB[id])return;last=document.activeElement;cur={id:id,i:i?1:0};box=document.createElement('div');box.className='zm';document.body.appendChild(box);draw();box.querySelector('.zm-x').focus()}
+  function close(){if(!box)return;box.remove();box=null;if(last&&document.contains(last)&&last.focus)last.focus()}
+  document.addEventListener('click',function(ev){var t=ev.target;
+    if(box){ev.preventDefault();ev.stopPropagation();if(t.closest('[data-zx]')||t===box){close();return}var b=t.closest('[data-zi]');if(b){cur.i=+b.dataset.zi;draw()}return}
+    var z=t.closest('[data-zoom]');if(z){ev.preventDefault();ev.stopPropagation();open(z.dataset.zoom,+(z.dataset.zi||0))}},true);
+  document.addEventListener('keydown',function(ev){if(!box)return;if(ev.key==='Escape'){ev.preventDefault();close()}else if(ev.key==='ArrowLeft'||ev.key==='ArrowRight'){cur.i=1-cur.i;draw()}},true);
+  var sx=null;document.addEventListener('touchstart',function(ev){if(box)sx=ev.touches[0].clientX},{passive:true});
+  document.addEventListener('touchend',function(ev){if(!box||sx===null)return;var dx=ev.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>50){cur.i=1-cur.i;draw()}});
+  window.YZoom={open:open,close:close,isOpen:function(){return !!box}};
+})();
+// زرار الرجوع جوه الشاشة: بيقفل أقرب حاجة مفتوحة، وبيرجّع true لو عمل حاجة.
+// backStep() بترجّع {run, form أو dirty, ask}: لو الفورم اتكتب فيه بيسأل «تسيب اللي كتبته؟» قبل run.
+// الترتيب: نافذة مفتوحة، ثم backStep() بتاعة الشاشة (فورم أو حاجة متفتحة أو تبويب أو يوم تاني)، ثم زرار «رجوع» اللي فوق.
+(function(){
+  function changed(e){if(e.disabled||/^(hidden|search|submit|button|reset)$/.test(e.type))return false;
+    if(e.type==='checkbox'||e.type==='radio')return e.checked!==e.defaultChecked;
+    if(e.tagName==='SELECT'){var d=0;[].forEach.call(e.options,function(o,i){if(o.defaultSelected)d=i});return e.options.length>0&&e.selectedIndex!==d}
+    return e.value!==e.defaultValue}
+  function dirty(root){return !!root&&[].some.call(root.querySelectorAll('input,textarea,select'),changed)}
+  function ask(run,text){Y.confirm('تسيب اللي كتبته؟',text||'اللي كتبته مش هيتحفظ.',run,'سيبه','كمّل')}
+  window.yawmiBack=function(){
+    if(window.YZoom&&YZoom.isOpen()){YZoom.close();return 'zoom'}
+    var no=document.getElementById('dlg-no');if(no){no.click();return 'dialog'}
+    var st=typeof window.backStep==='function'?window.backStep():null;
+    if(st){if(st.dirty||(st.form&&dirty(st.form)))ask(st.run,st.ask);else st.run();return st.why||'step'}
+    var hb=document.querySelector('#head .back');
+    if(hb){var f=[].filter.call(document.querySelectorAll('#view form'),function(x){return x.querySelector('[type=submit]')&&dirty(x)})[0];
+      if(f&&hb.dataset.act!=='wcancel')ask(function(){hb.click()});else hb.click();return 'page'}
+    return false};
+  window.YBack={dirty:dirty};
 })();
 </script>
 </body>

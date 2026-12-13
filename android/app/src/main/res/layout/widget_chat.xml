@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/w_bg" android:padding="12dp"
+    android:layoutDirection="rtl">
+    <TextView android:id="@+id/w_head" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:text="✦ مساعد يومي" android:textColor="#FF0F7A5C" android:textStyle="bold" android:textSize="13sp"
+        android:gravity="start" android:textDirection="rtl" android:paddingBottom="6dp" />
+    <TextView android:id="@+id/w_last" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+        android:background="@drawable/w_cell" android:padding="8dp" android:textColor="#FF14231F" android:textSize="14sp"
+        android:maxLines="3" android:ellipsize="end" android:gravity="start|center_vertical" android:textDirection="rtl"
+        android:text="أهلًا. اسألني عن يومك أو أي حاجة." />
+    <LinearLayout android:id="@+id/w_ask" android:layout_width="match_parent" android:layout_height="46dp"
+        android:layout_marginTop="8dp" android:background="@drawable/w_pill" android:gravity="center_vertical|start"
+        android:paddingStart="14dp" android:paddingEnd="14dp" android:orientation="horizontal">
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="✦ " android:textColor="#FF0F7A5C" android:textStyle="bold" android:textSize="15sp" />
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="اسأل…" android:textColor="#FF5B6B66" android:textSize="15sp" />
+    </LinearLayout>
+</LinearLayout>

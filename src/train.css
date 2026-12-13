@@ -1,0 +1,32 @@
+/* أنظمة التمرين (الإعدادات) */
+.th{width:52px;height:40px;object-fit:cover;border-radius:8px;flex:none;background:#ddd}
+.brow:has(.th){grid-template-columns:auto 1fr auto}
+.vol{display:flex;flex-direction:column;gap:6px}
+.vol>div{display:grid;grid-template-columns:76px 1fr 28px 46px;gap:8px;align-items:center;font-size:13px}
+.vol .bar{position:relative;overflow:visible}.vol .bar em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink);opacity:.5}
+.vol b{text-align:end}.vol small{color:var(--muted)}
+.vol .lo .bar i{background:var(--now)}.vol .lo b{color:var(--now)}
+.hint.warn,.warn{color:var(--now)}
+.sci{display:inline-block;font-size:12px;font-weight:700;color:var(--accent)}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:4px 10px 4px 4px;min-height:48px;cursor:pointer;font:inherit;font-weight:700;color:inherit}
+.chip .th{width:44px;height:34px}
+.filt{display:flex;gap:6px;flex-wrap:wrap}
+.filt button{font:inherit;font-size:13px;font-weight:700;min-height:40px;padding:0 12px;border:1px solid var(--line);background:var(--surface);border-radius:999px;cursor:pointer;color:inherit}
+.filt button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.wk{margin:0;padding-inline-start:22px;display:flex;flex-direction:column;gap:4px;font-size:15px}
+.rows>li.wrow{grid-template-columns:28px 1fr 44px}
+.wrow .n{font-weight:700;color:var(--muted);text-align:center}
+.exl>li{grid-template-columns:1fr}
+.exe{display:flex;flex-direction:column;gap:8px;padding:4px 0}
+.exn{display:flex;gap:10px;align-items:center}
+.exf{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.exf label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+.pics{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pics figure{margin:0;display:flex;flex-direction:column;gap:4px}
+.pics img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:10px;background:#ddd}
+.pics figcaption{font-size:13px;color:var(--muted);text-align:center}
+.how{margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:6px;font-size:15px;line-height:1.6}
+.plus{font-size:24px;color:var(--accent);font-weight:700;min-width:28px;text-align:center}
+.f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.line select.field{min-width:150px;flex:none}

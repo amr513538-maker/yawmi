@@ -1,0 +1,16 @@
+/* الإعدادات › التنبيهات: الأيام الجاية */
+.ndays{list-style:none;margin:0;padding:0}.ndays>li{border-top:1px solid var(--line)}.ndays>li:first-child{border-top:0}
+.ndb{width:100%;border:0;background:none;min-height:54px;cursor:pointer;display:flex;align-items:center;gap:8px;padding:6px 0;text-align:start;font:inherit;color:inherit}
+.ndb .nm{flex:1;display:flex;flex-direction:column;line-height:1.35}.ndb .nm small{color:var(--muted);font-size:12.5px}
+.ndb .ndc{font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;background:var(--bg);border:1px solid var(--line);white-space:nowrap}
+.ndb .ndc.off{background:var(--soft)}.ndb .ndc.exc{border-color:var(--now);color:var(--now)}.ndb .ndc.pz{opacity:.7}
+.ndb .cnt{font-size:12.5px;color:var(--muted);white-space:nowrap}
+.ndd{background:var(--bg);border-radius:var(--r-s);padding:8px 10px;margin:0 0 10px;display:flex;flex-direction:column;gap:6px}
+.ndd .seg{display:flex;gap:6px}.ndd .seg .btn{flex:1}
+.ndd .seg .btn[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.nl{list-style:none;margin:0;padding:0}.nl li{display:flex;align-items:center;gap:8px;min-height:44px;border-top:1px solid var(--line)}.nl li:first-child{border-top:0}
+.nl .tm{width:68px;flex:none;font-weight:700;font-size:13.5px}
+.nl .tt{flex:1;font-size:14px;line-height:1.35}.nl .tt small{display:block;color:var(--muted);font-size:12px}
+.nl li.x .tm,.nl li.x .tt>span,.nl li.past .tm,.nl li.past .tt>span{color:var(--muted)}
+.nl li.x .tm,.nl li.x .tt>span{text-decoration:line-through}
+.nl .btn.sm{min-height:36px;font-size:13px;padding:0 10px}

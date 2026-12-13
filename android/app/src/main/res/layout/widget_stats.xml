@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@drawable/w_bg" android:padding="7dp"
+    android:layoutDirection="rtl">
+    <LinearLayout android:id="@+id/w_head" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:paddingStart="4dp" android:paddingEnd="4dp" android:paddingBottom="2dp">
+        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:text="يومي" android:textColor="#FF0F7A5C" android:textStyle="bold" android:textSize="13sp" android:gravity="start" />
+        <TextView android:id="@+id/w_date" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FF5B6B66" android:textSize="12sp" />
+    </LinearLayout>
+    <LinearLayout android:id="@+id/r1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+        <LinearLayout android:id="@+id/c_score" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_margin="2dp" android:background="@drawable/w_cell" android:orientation="vertical" android:paddingStart="7dp" android:paddingEnd="7dp" android:paddingTop="4dp" android:paddingBottom="4dp">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="رقم النهارده" android:textColor="#FF5B6B66" android:textSize="11sp" android:gravity="start" />
+            <TextView android:id="@+id/v_score" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="#FF14231F" android:textStyle="bold" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" android:gravity="start" android:textDirection="rtl" />
+            <TextView android:id="@+id/s_score" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FF5B6B66" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" android:gravity="start" android:textDirection="rtl" android:visibility="gone" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/c_meals" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_margin="2dp" android:background="@drawable/w_cell" android:orientation="vertical" android:paddingStart="7dp" android:paddingEnd="7dp" android:paddingTop="4dp" android:paddingBottom="4dp">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="الوجبات" android:textColor="#FF5B6B66" android:textSize="11sp" android:gravity="start" />
+            <TextView android:id="@+id/v_meals" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="#FF14231F" android:textStyle="bold" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" android:gravity="start" android:textDirection="rtl" />
+            <TextView android:id="@+id/s_meals" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FF5B6B66" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" android:gravity="start" android:textDirection="rtl" android:visibility="gone" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/c_pray" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_margin="2dp" android:background="@drawable/w_cell" android:orientation="vertical" android:paddingStart="7dp" android:paddingEnd="7dp" android:paddingTop="4dp" android:paddingBottom="4dp">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="الصلاة الجاية" android:textColor="#FF5B6B66" android:textSize="11sp" android:gravity="start" />
+            <TextView android:id="@+id/v_pray" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="#FF14231F" android:textStyle="bold" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" android:gravity="start" android:textDirection="rtl" />
+            <TextView android:id="@+id/s_pray" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FF5B6B66" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" android:gravity="start" android:textDirection="rtl" android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/r2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal">
+        <LinearLayout android:id="@+id/c_block" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_margin="2dp" android:background="@drawable/w_cell" android:orientation="vertical" android:paddingStart="7dp" android:paddingEnd="7dp" android:paddingTop="4dp" android:paddingBottom="4dp">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="دلوقتي" android:textColor="#FF5B6B66" android:textSize="11sp" android:gravity="start" />
+            <TextView android:id="@+id/v_block" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="#FF14231F" android:textStyle="bold" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" android:gravity="start" android:textDirection="rtl" />
+            <TextView android:id="@+id/s_block" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FF5B6B66" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" android:gravity="start" android:textDirection="rtl" android:visibility="gone" />
+        </LinearLayout>
+        <LinearLayout android:id="@+id/c_course" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+            android:layout_margin="2dp" android:background="@drawable/w_cell" android:orientation="vertical" android:paddingStart="7dp" android:paddingEnd="7dp" android:paddingTop="4dp" android:paddingBottom="4dp">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="الكورس" android:textColor="#FF5B6B66" android:textSize="11sp" android:gravity="start" />
+            <TextView android:id="@+id/v_course" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="—" android:textColor="#FF14231F" android:textStyle="bold" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" android:gravity="start" android:textDirection="rtl" />
+            <TextView android:id="@+id/s_course" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#FF5B6B66" android:textSize="10sp" android:maxLines="1" android:ellipsize="end" android:gravity="start" android:textDirection="rtl" android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+    <TextView android:id="@+id/w_empty" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center" android:text="اختار اللي يظهر من الإعدادات." android:textColor="#FF5B6B66" android:textSize="13sp" android:visibility="gone" />
+</LinearLayout>

@@ -1,0 +1,9 @@
+/* الأكل: هدف البروتين كمدى */
+.bar2.pz{overflow:visible;height:14px}
+.bar2.pz .zone{position:absolute;inset-block:-3px;border-inline:2px solid var(--ink);border-radius:4px;background:repeating-linear-gradient(135deg,transparent 0 5px,color-mix(in srgb,var(--ink) 14%,transparent) 5px 7px);pointer-events:none}
+.tk{position:relative;height:18px;font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+.tk span{position:absolute;top:0;transform:translateX(50%)}
+.pst{font-weight:700}.pst.ok{color:var(--accent)}.pst.ok::before{content:"✓ "}.pst.lo,.pst.hi{color:var(--now)}
+.pwhy{border-top:1px solid var(--line);padding-top:6px}
+.pwhy summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;color:var(--accent)}
+.pwhy ul{margin:0 0 6px;padding-inline-start:18px;display:flex;flex-direction:column;gap:6px;font-size:14px}

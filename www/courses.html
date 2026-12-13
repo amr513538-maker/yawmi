@@ -236,7 +236,10 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
     <a href="#prefs"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>الإعدادات</a>
   </nav>
 </main>
+<script src="foodlib.js"></script>
+<script src="prayer.js"></script>
 <script src="core.js"></script>
+<script src="ai.js"></script>
 <script>
 (function(){
   var COL=['#0f7a5c','#2563eb','#c2410c','#7c3aed','#be123c','#0e7490'];
@@ -264,32 +267,36 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
   var IV=[0,1,2,4,7,14];
   function ensure(c){if(!c.set){c.set=[];for(var i=1;i<=c.done;i++)c.set.push(i)}c.done=c.set.length;c.vid=c.vid||{};c.words=c.words||[];c.chk=c.chk||{d:'',on:[]};
     c.steps=c.steps||S.cdef.steps.concat(c.lang&&S.cdef.steps.indexOf('مراجعة المفردات')<0?['مراجعة المفردات']:[]);return c}
-  db.courses.forEach(ensure);db.timer=db.timer||null;db.paths=db.paths||[];db.offs=db.offs||{};db.pmeta=db.pmeta||{};
+  db.courses.forEach(ensure);db.timer=db.timer||null;if(db.timer&&!db.courses.some(function(q){return q.id===db.timer.id}))db.timer=null;db.paths=db.paths||[];db.offs=db.offs||{};db.pmeta=db.pmeta||{};
   function isOff(k){return !Y.studySlot(Y.typeOf(k,S),S)||!!db.offs[k]}
   var ui={view:'home',backPath:'',pname:'',perr:'',newPath:'',w0:'',favf:'all',favq:'',favc:'all',favs:'all',favo:'course',mode:'courses',tab:'active',q:'',sort:'def',open:null,start:null,note:'',w:null,cid:null,sec:null,filter:'all',ledit:null,stepsOpen:false,rev:null,fin:null};
 
   // ---- قواعد الجدول: اليوم الواحد لكورس واحد، والأجازة مقفولة
+  function wnorm(x){return String(x).toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim()}
+  function wordsList(c){var raw=(ui.wqc===c.id?ui.wq||'':'').trim(),q=wnorm(raw),a=c.words.slice().reverse().filter(function(w){return !q||wnorm(String(w.w)+' '+String(w.m)).indexOf(q)>-1}),n=a.length,sh=q||ui.wall===c.id?a:a.slice(0,10);
+    return (sh.length?'<ul class="list">'+sh.map(function(w){var i=c.words.indexOf(w);return '<li><span><bdi>'+esc(w.w)+'</bdi> = '+esc(w.m)+'<small>مستوى '+w.box+' من 5 · المراجعة '+(w.due<=T?'النهارده':nice(w.due))+'</small></span><span style="display:flex"><button type="button" class="x'+(w.flag?' on':'')+'" data-act="wordflag" data-i="'+i+'" aria-pressed="'+!!w.flag+'" aria-label="نجمة للكلمة">'+(w.flag?'★':'☆')+'</button><button type="button" class="x" data-act="worddel" data-i="'+i+'" aria-label="احذف الكلمة">×</button></span></li>'}).join('')+'</ul>':(q?'<p class="hint">مفيش كلمة فيها «'+esc(raw)+'».</p>':''))+(!q&&n>10?'<button type="button" class="btn wide" data-act="wall">'+(ui.wall===c.id?'اعرض آخر 10 بس':'عرض الكل ('+n+')')+'</button>':'')}
+  var NOSLOT='<div class="msg warn">مفيش بلوك مذاكرة في الأيام دي، فمش هقدر أحسب هتخلص إمتى. شغّل «بلوك مذاكرة» في بلوك من الإعدادات.</div>';
   function owner(d,self){return db.courses.filter(function(c){return c.status==='active'&&c.id!==self&&c.days.indexOf(d)>-1})[0]}
   function freeDays(self){return ORD.filter(function(d){return OFF.indexOf(d)<0&&!owner(d,self)})}
-  function endDate(days,per,left){var k=db.log.some(function(l){return l.d===T})?T:addDays(T,-1),g=0;while(left>0&&g++<4000){k=addDays(k,1);if(days.indexOf(dow(k))>-1&&!isOff(k))left-=per}return k}
-  function fit(days,per,left,target){var o={end:endDate(days,per,left)};if(!target)return o;if(target<=T){o.bad=true;return o}
-    o.diff=Math.round((toDate(target)-toDate(o.end))/DAY);if(o.diff<0)for(var q=per+1;q<=5;q++)if(endDate(days,q,left)<=target){o.per=q;break}return o}
-  function fitHtml(days,per,left,target,act){var f=fit(days,per,left,target),warn=f.bad||f.diff<0;
+  function endDate(days,per,left,cid){var k=cid&&db.log.some(function(l){return l.d===T&&l.id===cid})?T:addDays(T,-1),g=0,any=false;for(var z=1;z<=28&&!any;z++){var kz=addDays(T,z-1);if(days.indexOf(dow(kz))>-1&&!isOff(kz))any=true}if(!any)return null;while(left>0&&g++<4000){k=addDays(k,1);if(days.indexOf(dow(k))>-1&&!isOff(k))left-=per}return left>0?null:k}
+  function fit(days,per,left,target,cid){var o={end:endDate(days,per,left,cid)};if(!o.end)return{none:true};if(!target)return o;if(target<=T){o.bad=true;return o}
+    o.diff=Math.round((toDate(target)-toDate(o.end))/DAY);if(o.diff<0)for(var q=per+1;q<=5;q++){var eq=endDate(days,q,left,cid);if(eq&&eq<=target){o.per=q;break}}return o}
+  function fitHtml(days,per,left,target,act,cid){var f=fit(days,per,left,target,cid),warn=f.bad||f.diff<0;if(f.none)return NOSLOT;
     return '<div class="msg'+(warn?' warn':'')+'">'+(days.length*per)+' فيديو في الأسبوع، يعني تخلص '+nice(f.end)+'.'
       +(f.bad?' تاريخ الهدف لازم يكون بعد النهارده.':(target?(f.diff>0?' ده قبل هدفك بـ'+f.diff+' يوم.':(f.diff===0?' ده نفس يوم هدفك.':' ده بعد هدفك بـ'+(-f.diff)+' يوم. '+(f.per?'عشان تلحق خلّيها '+f.per+' فيديو في الحصة.':'حتى بـ5 فيديوهات في الحصة مش هتلحق. زوّد يوم أو أخّر الهدف.'))):''))+'</div>'
       +(target!==f.end?'<button type="button" class="btn" data-act="'+act+'" data-d="'+f.end+'">خلّي الهدف '+nice(f.end)+' (المتوقع)</button>':'')}
   function plan(c){var left=c.total-c.done;if(!c.total||left<=0||!c.days.length)return null;
-    var r={end:endDate(c.days,c.per||1,left)};
-    if(c.target){var ft=fit(c.days,c.per||1,left,c.target);r.diff=Math.round((toDate(c.target)-toDate(r.end))/DAY);r.per=ft.per||0}
+    var r={end:endDate(c.days,c.per||1,left,c.id)};if(!r.end)return null;
+    if(c.target){var ft=fit(c.days,c.per||1,left,c.target,c.id);r.diff=Math.round((toDate(c.target)-toDate(r.end))/DAY);r.per=ft.per||0}
     return r}
   function firstLeft(c){for(var i=1;i<=c.total;i++)if(c.set.indexOf(i)<0)return i;return 0}
   function nextVid(c){if(!c.total||c.done>=c.total)return null;var n=firstLeft(c),acc=0;
     for(var i=0;i<c.secs.length;i++){if(n<=acc+c.secs[i].count)return{n:n,sec:c.secs[i].name,i:n-acc};acc+=c.secs[i].count}return{n:n,sec:'',i:n}}
   function nextDay(c){for(var i=0;i<21;i++){var k=addDays(T,i);if(c.days.indexOf(dow(k))>-1&&!isOff(k))return{i:i,tx:i===0?'النهارده':(i===1?'بكرة':'يوم '+WD[dow(k)]+(i>6?' '+nice(k):''))}}return null}
   function perWarn(c,per){if(!c.hours||!c.total)return '';var m=Math.round(per*c.hours*60/c.total);return m>SLOTMIN?per+' فيديو يعني حوالي '+m+' دقيقة، أطول من وقت المذاكرة ('+SLOTMIN+' دقيقة).':''}
-  function size(c){var a=[];if(c.secs.length>1)a.push(c.secs.length+' أقسام');if(c.total)a.push(c.total+' فيديو');if(c.hours)a.push(c.hours+' ساعة');return a.join(' · ')}
+  function size(c){var a=[];if(c.secs.length>1)a.push(Y.plural(c.secs.length,'قسم واحد','قسمين','أقسام','قسم'));if(c.total)a.push(c.total+' فيديو');if(c.hours)a.push(c.hours+' ساعة');return a.join(' · ')}
   function daysTx(c){return c.days.slice().sort(function(a,b){return ORD.indexOf(a)-ORD.indexOf(b)}).map(function(d){return DN[d]}).join('، ')}
-  function streak(){var has=function(k){return db.log.some(function(l){return l.d===k})},n=0,k=T;if(!has(k))k=addDays(k,-1);while(has(k)){n++;k=addDays(k,-1)}return n}
+  function streak(){var has=function(k){return db.log.some(function(l){return l.d===k})},first=db.log.reduce(function(a,l){return !a||l.d<a?l.d:a},''),n=0,k=T;if(!first)return 0;if(!has(k))k=addDays(k,-1);while(k>=first&&(has(k)||isOff(k))){if(has(k))n++;k=addDays(k,-1)}return n}
   function hrs(ms){var m=Math.round(ms/60000);return m<60?m+' د':(Math.floor(m/60)+':'+pad(m%60)+' س')}
   function dayPicker(sel,self,act){var own={};
     var h='<div class="days">'+ORD.map(function(d){var off=OFF.indexOf(d)>-1,o=owner(d,self);if(o&&!off)(own[o.name]=own[o.name]||[]).push(DN[d]);
@@ -317,9 +324,10 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
     if(c.status==='active'&&c.days.length)kv.push(['الأيام',daysTx(c)+' · '+slotTx]);
     if(c.status==='active'&&(c.per||1)>1)kv.push(['في الحصة',c.per+' فيديو']);
     var f=c.status==='active'?plan(c):null;
-    if(f){kv.push(['المتوقع يخلص',nice(f.end)]);if(c.target)kv.push(['الهدف',nice(c.target)+(f.diff<0?' · متأخر '+(-f.diff)+' يوم':' · قبله بـ'+f.diff+' يوم')])}
+    if(!f&&c.status==='active'&&c.days.length&&c.total>c.done)kv.push(['المتوقع يخلص','مش محسوب: مفيش بلوك مذاكرة في أيامه']);
+    if(f){kv.push(['المتوقع يخلص',nice(f.end)]);if(c.target)kv.push(['الهدف',nice(c.target)+(f.diff<0?' · متأخر '+Y.plural(-f.diff,'يوم واحد','يومين','أيام','يوم'):' · قبله بـ'+Y.plural(f.diff,'يوم واحد','يومين','أيام','يوم'))])}
     if(c.status==='done'&&c.learned)kv.push(['اتعلمت',esc(c.learned)]);
-    if(c.status==='wait'&&c.total){var fd=freeDays(c.id);kv.push(['لو بدأته',fd.length?'على أيامك الفاضية ('+fd.length+' في الأسبوع) يخلص '+nice(endDate(fd,1,c.total)):'مفيش أيام فاضية دلوقتي'])}
+    if(c.status==='wait'&&c.total){var fd=freeDays(c.id);kv.push(['لو بدأته',fd.length?'على أيامك الفاضية ('+fd.length+' في الأسبوع)'+(function(e){return e?' يخلص '+nice(e):'، بس مفيش بلوك مذاكرة فيها'})(endDate(fd,1,c.total)):'مفيش أيام فاضية دلوقتي'])}
     h+='<dl class="kv">'+kv.map(function(x){return '<dt>'+x[0]+'</dt><dd>'+x[1]+'</dd>'}).join('')+'</dl>';
     if(f&&f.diff<0)h+='<div class="msg warn">'+(f.per?'عشان تلحق هدفك خلّيها '+f.per+' فيديو في الحصة.':'حتى بـ5 فيديوهات في الحصة مش هتلحق الهدف. زوّد يوم أو أخّر الهدف.')+'</div>';
     if((c.status==='active'||c.status==='paused')&&!c.total)h+='<button type="button" class="btn primary" data-act="wedit" data-id="'+c.id+'">كمّل بيانات الكورس</button>';
@@ -329,14 +337,14 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
       h+='<label class="f" for="s-per">كام فيديو في الحصة<select class="field" id="s-per">'+[1,2,3,4,5].map(function(m){return '<option value="'+m+'"'+(s.per===m?' selected':'')+'>'+m+'</option>'}).join('')+'</select></label>'
         +'<label class="f" for="s-target">تاريخ الهدف (اختياري)<input class="field" id="s-target" type="date" value="'+esc(s.target)+'"></label>';
       if(pw)h+='<div class="msg warn">'+pw+'</div>';
-      if(s.days.length&&c.total&&c.total>c.done)h+=fitHtml(s.days,s.per,c.total-c.done,s.target,'stgt');
+      if(s.days.length&&c.total&&c.total>c.done)h+=fitHtml(s.days,s.per,c.total-c.done,s.target,'stgt',c.id);
       if(s.err)h+='<div class="msg warn" role="alert">'+s.err+'</div>';
       h+='<div class="acts"><button type="button" class="btn primary grow" data-act="sgo"'+(fr.length?'':' disabled')+'>ابدأ من النهارده</button><button type="button" class="btn" data-act="scancel">إلغاء</button></div></div>';
     }else{h+='<div class="acts">';
       if(c.status==='wait'){var n=db.courses.filter(function(x){return x.status==='wait'}).length;
         h+='<button type="button" class="btn primary grow" data-act="sopen" data-id="'+c.id+'">ابدأ الكورس</button><button type="button" class="btn sq" data-act="up" data-id="'+c.id+'" aria-label="ارفع الأولوية"'+(c.order<=1?' disabled':'')+'>↑</button><button type="button" class="btn sq" data-act="down" data-id="'+c.id+'" aria-label="نزّل الأولوية"'+(c.order>=n?' disabled':'')+'>↓</button>'}
       else h+='<button type="button" class="btn primary grow" data-act="copen" data-id="'+c.id+'">'+(c.status==='done'?'افتح السجل':'افتح الكورس')+'</button>';
-      if(c.status==='active'||c.status==='paused')h+='<button type="button" class="btn" data-act="pause" data-id="'+c.id+'">'+(c.status==='paused'?'كمّل':'إيقاف مؤقت')+'</button>';
+      if(c.status==='active'||c.status==='paused')h+='<button type="button" class="btn" data-act="pause" data-id="'+c.id+'">'+(c.status==='paused'?'كمّل':'وقّف الكورس')+'</button>';
       h+='</div><div class="acts">'+(c.status==='wait'?'<button type="button" class="btn grow" data-act="copen" data-id="'+c.id+'">افتح الكورس</button>':'')+(c.link?'<a class="btn grow" href="'+esc(c.link)+'" target="_blank" rel="noopener">رابط الكورس</a>':'')+'<button type="button" class="btn grow" data-act="wedit" data-id="'+c.id+'">تعديل</button><button type="button" class="btn danger" data-act="del" data-id="'+c.id+'">حذف</button></div>'}
     return h+'</div></article>'}
 
@@ -356,12 +364,12 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
   function pathsHtml(){var h='',ps=allPaths();
     ps.forEach(function(p){var st=pathStat(p),nx=st.cs.filter(function(c){return c.status!=='done'})[0];
       h+='<button type="button" class="card pcard" data-act="popen" data-p="'+esc(p)+'"><span class="row" style="width:100%"><span class="nm">'+esc(p)+'</span><span class="pct">'+st.pc+'%</span></span><span class="bar" style="width:100%"><i style="width:'+st.pc+'%"></i></span>'
-        +'<span class="mt">'+st.cs.length+' كورسات · '+st.dn+' من '+st.tot+' فيديو'+(nx?' · الجاي: '+esc(nx.name):(st.cs.length?' · المسار خلص':''))+'</span>'+((db.pmeta[p]||{}).target?'<span class="mt">الهدف '+nice(db.pmeta[p].target)+'</span>':'')+'</button>'});
+        +'<span class="mt">'+Y.plural(st.cs.length,'كورس واحد','كورسين','كورسات','كورس')+' · '+st.dn+' من '+st.tot+' فيديو'+(nx?' · الجاي: '+esc(nx.name):(st.cs.length?' · المسار خلص':''))+'</span>'+((db.pmeta[p]||{}).target?'<span class="mt">الهدف '+nice(db.pmeta[p].target)+'</span>':'')+'</button>'});
     if(!ps.length)h+='<p class="empty">لسه مفيش مسارات. اعمل مسار وحط فيه الكورسات اللي بتوصلك لهدف واحد.</p>';
     h+='<form class="add" data-form="pnew"><input class="field" id="in-pnew" maxlength="30" placeholder="اسم مسار جديد" aria-label="اسم مسار جديد"><button type="submit" class="btn primary">+ مسار</button></form>';
     if(ui.perr)h+='<div class="msg warn" role="alert">'+ui.perr+'</div>';
     var none=db.courses.filter(function(c){return !c.path}).length;
-    return h+(none?'<p class="hint">'+none+' كورسات من غير مسار. افتح أي مسار وضيفها له.</p>':'')}
+    return h+(none?'<p class="hint">'+Y.plural(none,'كورس واحد','كورسين','كورسات','كورس')+' من غير مسار. افتح أي مسار وضيفها له.</p>':'')}
   function pathPage(){var p=ui.pname,st=pathStat(p),cs=st.cs;
     $('head').innerHTML='<div><p>مسار تعلّم</p><h1>'+esc(p)+'</h1></div><button type="button" class="back" data-act="phome">رجوع ›</button>';
     var h='';if(ui.note)h+='<div class="msg" role="status">'+ui.note+'</div>';
@@ -451,14 +459,14 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
     h+='<section class="card"><div class="row"><h2>خريطة الأسبوع</h2><span class="hint">'+slotTx+'</span></div><div class="wk">'+ORD.map(function(x){var o=owner(x),off=OFF.indexOf(x)>-1;
       return o?'<button type="button" class="'+(x===d?'is':'')+'" style="--c:'+o.color+'" data-act="copen" data-id="'+o.id+'" aria-label="'+DN[x]+': '+esc(o.name)+'"><b>'+DN[x]+'</b><i></i><span>'+esc(o.name)+'</span></button>'
         :'<div class="'+(x===d?'is ':'')+(off?'':'free')+'"><b>'+DN[x]+'</b><span>'+(off?'أجازة':'فاضي')+'</span></div>'}).join('')+'</div>'
-      +(isOff(T)?'<div class="msg">النهارده متسجل أجازة: مفيش حصة، وتواريخ الانتهاء اتحسبت من غيره.</div>':'')
+      +(OFF.length===7?'<div class="msg warn">مفيش بلوك مذاكرة في أي يوم، فالكورسات مش متجدولة. شغّل «بلوك مذاكرة» في بلوك من الإعدادات.</div>':(isOff(T)?'<div class="msg">النهارده متسجل أجازة: مفيش حصة، وتواريخ الانتهاء اتحسبت من غيره.</div>':''))
       +'<p class="hint">الأجازة بتتحدد من شاشة اليوم أو الإعدادات، والكورسات بتتظبط عليها لوحدها.</p>'
       +(act.length?'<div class="lg">'+act.filter(function(c){return c.days.length}).map(function(c){return '<span style="--c:'+c.color+'"><i></i>'+esc(c.name)+'</span>'}).join('')+'</div>':'')
-      +'<p class="hint">'+(freeDays().length?freeDays().length+' أيام فاضية تقدر تبدأ عليها كورس.':'كل أيام المذاكرة محجوزة.')+'</p></section>';
+      +'<p class="hint">'+(freeDays().length?Y.plural(freeDays().length,'يوم واحد','يومين','أيام','يوم')+' فاضية تقدر تبدأ عليها كورس.':'كل أيام المذاكرة محجوزة.')+'</p></section>';
     // أرقام المذاكرة
     var sat=addDays(T,-((d+1)%7)),m0=T.slice(0,8)+'01',wl=db.log.filter(function(l){return l.d>=sat}),ml=db.log.filter(function(l){return l.d>=m0});
     var goal=act.reduce(function(a,c){return a+c.days.length},0),sum=function(a,k){return a.reduce(function(x,l){return x+(l[k]||0)},0)};
-    h+='<section class="card"><div class="four"><div><small>أيام متتالية</small><b>'+streak()+'</b></div><div><small>هدف الأسبوع</small><b>'+wl.length+' / '+goal+' حصة</b></div><div><small>مذاكرة الأسبوع</small><b>'+hrs(sum(wl,'ms'))+'</b></div><div><small>فيديوهات الشهر</small><b>'+sum(ml,'n')+'</b></div></div></section>';
+    h+='<section class="card"><div class="four"><div><small>أيام متتالية</small><b>'+streak()+'</b></div><div><small>هدف الأسبوع</small><b>'+wl.length+' من '+Y.plural(goal,'حصة واحدة','حصتين','حصص','حصة')+'</b></div><div><small>مذاكرة الأسبوع</small><b>'+hrs(sum(wl,'ms'))+'</b></div><div><small>فيديوهات الشهر</small><b>'+sum(ml,'n')+'</b></div></div></section>';
     h+='<div class="seg2" role="group" aria-label="طريقة العرض"><button type="button" data-act="mode" data-m="courses" aria-pressed="'+(ui.mode==='courses')+'">الكورسات</button><button type="button" data-act="mode" data-m="paths" aria-pressed="'+(ui.mode==='paths')+'">المسارات</button><button type="button" data-act="mode" data-m="fav" aria-pressed="'+(ui.mode==='fav')+'">المفضلة</button></div>';
     if(ui.mode==='paths')h+=pathsHtml();
     else if(ui.mode==='fav')h+=favHtml();
@@ -485,7 +493,7 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
     var f=c.status==='active'?plan(c):null,p=Math.round(100*c.done/c.total),L=2*Math.PI*19;
     // الملخص
     h+='<section class="card" style="--c:'+c.color+'"><div class="sumr"><span class="ring big"><svg viewBox="0 0 46 46"><circle class="bg" cx="23" cy="23" r="19"/>'+(p?'<circle class="fg" cx="23" cy="23" r="19" stroke-dasharray="'+(L*p/100).toFixed(1)+' '+L.toFixed(1)+'"/>':'')+'</svg>'+p+'%</span>'
-      +'<dl class="kv"><dt>الفيديوهات</dt><dd>'+c.done+' من '+c.total+'</dd><dt>وقت المذاكرة</dt><dd>'+hrs(spent(c))+'</dd>'+(f?'<dt>المتوقع يخلص</dt><dd>'+nice(f.end)+'</dd>':'')+(c.status==='active'&&c.days.length?'<dt>الأيام</dt><dd>'+daysTx(c)+'</dd>':'')+'</dl></div>'
+      +'<dl class="kv"><dt>الفيديوهات</dt><dd>'+c.done+' من '+c.total+'</dd><dt>وقت المذاكرة</dt><dd>'+hrs(spent(c))+'</dd>'+(f?'<dt>المتوقع يخلص</dt><dd>'+nice(f.end)+'</dd>':(c.status==='active'&&c.days.length&&c.total>c.done?'<dt>المتوقع يخلص</dt><dd>مفيش بلوك مذاكرة</dd>':''))+(c.status==='active'&&c.days.length?'<dt>الأيام</dt><dd>'+daysTx(c)+'</dd>':'')+'</dl></div>'
       +(c.status==='done'&&c.learned?'<p class="hint">اتعلمت: '+esc(c.learned)+'</p>':'')+(c.status==='done'&&c.cert?'<p class="hint">معاه شهادة.</p>':'')
       +'<div class="acts">'+(c.link?'<a class="btn grow" href="'+esc(c.link)+'" target="_blank" rel="noopener">رابط الكورس</a>':'')+'<button type="button" class="btn grow" data-act="wedit" data-id="'+c.id+'">تعديل البيانات</button><button type="button" class="btn'+(c.fav?' danger':'')+'" data-act="cfav" aria-pressed="'+!!c.fav+'">'+(c.fav?'★ مفضل':'☆ مفضل')+'</button></div></section>';
     // الحصة
@@ -508,7 +516,7 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
       for(var n=from;n<=to;n++){var vv=c.vid[n]||{};if(c.set.indexOf(n)>-1)dn++;if(ui.filter==='all'||(ui.filter==='flag'&&vv.flag)||(ui.filter==='note'&&vv.note))nums.push(n)}
       if(ui.filter!=='all'&&!nums.length)return;any=true;
       var op=ui.filter!=='all'||ui.sec===si;
-      h+='<article class="card cc" style="--c:'+c.color+'"><button type="button" class="sech" data-act="csec" data-i="'+si+'" aria-expanded="'+op+'"><b>'+(si+1)+'. '+esc(sc.name)+'</b><span class="mt'+(dn===sc.count?' ok':'')+'">'+dn+' / '+sc.count+'</span><span class="chev">‹</span></button>';
+      h+='<article class="card cc" style="--c:'+c.color+'"><button type="button" class="sech" data-act="csec" data-i="'+si+'" aria-expanded="'+op+'"><b>'+(si+1)+'. '+esc(sc.name)+'</b><span class="mt'+(dn===sc.count?' ok':'')+'">'+dn+' من '+sc.count+'</span><span class="chev">‹</span></button>';
       if(op){h+='<div class="secb">';
         if(ui.filter==='all')h+='<button type="button" class="btn" data-act="secall" data-i="'+si+'">'+(dn===sc.count?'الغي علامات القسم':'علّم القسم كله')+'</button>';
         h+='<ul class="lns">'+nums.map(function(n){var vv=c.vid[n]||{};
@@ -522,11 +530,11 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
     if(c.lang){var due=c.words.filter(function(w){return w.due<=T}).length;
       h+='<section class="card"><div class="row"><h2>الكلمات</h2><span class="pct">'+c.words.length+'</span></div><p class="hint">اللي تعرفها تبعد: يوم، يومين، 4، أسبوع، أسبوعين. واللي تنساها ترجع بكرة.</p>'
         +'<form class="add2" data-form="word"><input class="field" id="in-w" maxlength="40" placeholder="invoice" aria-label="الكلمة" dir="ltr"><input class="field" id="in-m" maxlength="40" placeholder="فاتورة" aria-label="المعنى"><button type="submit" class="btn primary">+</button></form>'
-        +'<button type="button" class="btn wide'+(due?' primary':'')+'" data-act="ropen"'+(due?'':' disabled')+'>'+(due?'راجع '+due+' كلمة':'مفيش كلمات مستحقة النهارده')+'</button>'
-        +(c.words.length?'<ul class="list">'+c.words.slice().reverse().slice(0,10).map(function(w){var i=c.words.indexOf(w);return '<li><span><bdi>'+esc(w.w)+'</bdi> = '+esc(w.m)+'<small>مستوى '+w.box+' من 5 · المراجعة '+(w.due<=T?'النهارده':nice(w.due))+'</small></span><span style="display:flex"><button type="button" class="x'+(w.flag?' on':'')+'" data-act="wordflag" data-i="'+i+'" aria-pressed="'+!!w.flag+'" aria-label="نجمة للكلمة">'+(w.flag?'★':'☆')+'</button><button type="button" class="x" data-act="worddel" data-i="'+i+'" aria-label="احذف الكلمة">×</button></span></li>'}).join('')+'</ul>':'')+'</section>'}
+        +'<button type="button" class="btn wide'+(due?' primary':'')+'" data-act="ropen"'+(due?'':' disabled')+'>'+(due?'راجع '+Y.plural(due,'كلمة واحدة','كلمتين','كلمات','كلمة'):'مفيش كلمات مستحقة النهارده')+'</button>'
+        +(c.words.length>5||(ui.wqc===c.id&&ui.wq)?'<input class="field" id="wq" type="search" value="'+esc(ui.wqc===c.id?ui.wq:'')+'" placeholder="دوّر في الكلمات أو معناها" aria-label="دوّر في الكلمات">':'')+'<div id="wlist">'+wordsList(c)+'</div>'+'</section>'}
     // آخر الحصص
     var lg=db.log.filter(function(l){return l.id===c.id});
-    h+='<section class="card"><h2>آخر الحصص</h2>'+(lg.length?'<ul class="list">'+lg.slice().reverse().slice(0,5).map(function(l){return '<li><span>'+l.n+' فيديو · '+hrs(l.ms)+'<small>'+nice(l.d)+(l.nums?' · فيديو '+l.nums.join('، '):'')+'</small></span><button type="button" class="x" data-act="logdel" data-i="'+db.log.indexOf(l)+'" aria-label="احذف الحصة">×</button></li>'}).join('')+'</ul><p class="hint">حذف حصة بيرجّع فيديوهاتها "لسه".</p>':'<p class="hint">لسه مفيش حصص مسجلة.</p>')+'</section>';
+    h+='<section class="card"><h2>آخر الحصص</h2>'+(lg.length?'<ul class="list">'+lg.slice().reverse().slice(0,5).map(function(l){return '<li><span>'+l.n+' فيديو · '+hrs(l.ms)+'<small>'+nice(l.d)+(l.nums&&l.nums.length?' · فيديو '+l.nums.join('، '):'')+'</small></span><button type="button" class="x" data-act="logdel" data-i="'+db.log.indexOf(l)+'" aria-label="احذف الحصة">×</button></li>'}).join('')+'</ul><p class="hint">حذف حصة بيرجّع فيديوهاتها "لسه".</p>':'<p class="hint">لسه مفيش حصص مسجلة.</p>')+'</section>';
     if(c.status==='done')h+='<button type="button" class="btn wide" data-act="creopen">رجّعه للكورسات المتوقفة</button>';
     else h+='<button type="button" class="btn primary wide" data-act="fopen">خلصت الكورس</button>';
     $('view').innerHTML=h}
@@ -560,12 +568,13 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
     else if(a==='worddel'){confirmDel('حذف الكلمة؟','هتتحذف «'+esc(c.words[i].w)+'» من كلمات الكورس.',function(){c.words.splice(i,1);save()});return true}
     else if(a==='ctimer'){var tm=db.timer;if(!tm||tm.id!==c.id)db.timer={id:c.id,acc:0,start:Date.now()};else if(tm.start){tm.acc+=Date.now()-tm.start;tm.start=0}else tm.start=Date.now();save()}
     else if(a==='sfinish'){var per=c.per||1,got=[];for(var x=1;x<=c.total&&got.length<per;x++)if(c.set.indexOf(x)<0)got.push(x);if(!got.length)return true;
-      got.forEach(function(g){c.set.push(g)});c.done=c.set.length;db.log.push({d:T,ms:db.timer&&db.timer.id===c.id?elapsed():0,n:got.length,nums:got,id:c.id,t:Date.now()});
+      got.forEach(function(g){c.set.push(g)});c.done=c.set.length;var ms0=db.timer&&db.timer.id===c.id?elapsed():0,ex=db.log.filter(function(l){return l.d===T&&l.id===c.id})[0];if(ex){ex.ms=(+ex.ms||0)+ms0;ex.n=(+ex.n||0)+got.length;ex.nums=(Array.isArray(ex.nums)?ex.nums:[]).concat(got);ex.t=Date.now()}else db.log.push({d:T,ms:ms0,n:got.length,nums:got,id:c.id,t:Date.now()});
       c.chk={d:T,on:c.steps.map(function(_,k){return k})};if(db.timer&&db.timer.id===c.id)db.timer=null;save();
       ui.note=c.done>=c.total?'خلصت آخر فيديو في الكورس. دوس "خلصت الكورس" تحت عشان يتسجل.':'اتسجلت الحصة: '+got.length+' فيديو.';top=true}
+    else if(a==='wall'){ui.wall=ui.wall===c.id?null:c.id}
     else if(a==='ropen'){var due=[];c.words.forEach(function(w,k){if(w.due<=T)due.push(k)});ui.rev={q:due,i:0,show:false,ok:0,no:0};top=true}
     else if(a==='rshow'){ui.rev.show=true}
-    else if(a==='ryes'||a==='rno'){var r=ui.rev,w=c.words[r.q[r.i]];if(a==='ryes'){w.box=Math.min(5,w.box+1);w.due=addDays(T,IV[w.box]);r.ok++}else{w.box=1;w.due=addDays(T,1);r.no++}r.i++;r.show=false;save()}
+    else if(a==='ryes'||a==='rno'){var r=ui.rev,w=c.words[r.q[r.i]];if(a==='ryes'){w.due=addDays(T,IV[Math.min(5,Math.max(1,w.box))]);w.box=Math.min(5,w.box+1);r.ok++}else{w.box=1;w.due=addDays(T,1);r.no++}r.i++;r.show=false;save()}
     else if(a==='rend'){ui.rev=null;top=true}
     else if(a==='fopen'){ui.fin={learned:c.learned||'',cert:!!c.cert};top=true}
     else if(a==='fcancel'){ui.fin=null}
@@ -609,7 +618,7 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
     }else if(w.step===2){
       h+='<h2>أقسام الكورس</h2><p class="hint">اكتب كل قسم وعدد فيديوهاته. لو الكورس من غير أقسام، سيبه قسم واحد.</p>';
       w.secs.forEach(function(x,i){h+='<div class="sec"><span>'+(i+1)+'</span><input class="field" id="w-sn-'+i+'" maxlength="40" value="'+esc(x.name)+'" placeholder="اسم القسم" aria-label="اسم القسم '+(i+1)+'"><input class="field" id="w-sc-'+i+'" type="number" inputmode="numeric" min="1" max="500" value="'+esc(x.count)+'" placeholder="فيديو" aria-label="عدد فيديوهات القسم '+(i+1)+'"><button type="button" class="btn sq danger" data-act="wsdel" data-i="'+i+'" aria-label="احذف القسم '+(i+1)+'"'+(w.secs.length<2?' disabled':'')+'>×</button></div>'});
-      h+='<button type="button" class="btn" data-act="wsadd">+ قسم</button><div class="row"><span class="hint">الإجمالي</span><span class="tot" id="w-tot">'+wTotal()+' فيديو في '+w.secs.length+' أقسام</span></div>'
+      h+='<button type="button" class="btn" data-act="wsadd">+ قسم</button><div class="row"><span class="hint">الإجمالي</span><span class="tot" id="w-tot">'+wTotal()+' فيديو في '+Y.plural(w.secs.length,'قسم واحد','قسمين','أقسام','قسم')+'</span></div>'
         +'<label class="f" for="w-hours">المدة الكلية بالساعات (اختياري)<input class="field" id="w-hours" type="number" inputmode="decimal" min="0" max="2000" step="0.5" value="'+esc(w.hours)+'"></label>';
     }else{
       var fixed=w.id&&byId(w.id).status!=='wait',fr=freeDays(w.id);
@@ -621,10 +630,10 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
         h+='<label class="f" for="w-per">كام فيديو في الحصة<select class="field" id="w-per">'+[1,2,3,4,5].map(function(m){return '<option value="'+m+'"'+(w.per===m?' selected':'')+'>'+m+'</option>'}).join('')+'</select></label>'
           +'<label class="f" for="w-target">تاريخ الهدف (اختياري)<input class="field" id="w-target" type="date" value="'+esc(w.target)+'"></label>';
         if(pw)h+='<div class="msg warn">'+pw+'</div>';
-        if(w.days.length&&left>0)h+=fitHtml(w.days,w.per,left,w.target,'wtgt')}
+        if(w.days.length&&left>0)h+=fitHtml(w.days,w.per,left,w.target,'wtgt',w.id)}
     }
     if(w.err)h+='<div class="msg warn" role="alert">'+w.err+'</div>';
-    h+='<div class="acts">'+(w.step>1?'<button type="button" class="btn" data-act="wprev">السابق</button>':'')+'<button type="button" class="btn primary grow" data-act="wnext">'+(w.step<3?'التالي':'حفظ الكورس')+'</button></div></section>';
+    h+='<div class="acts">'+(w.step>1?'<button type="button" class="btn" data-act="wprev">السابق</button>':'')+'<button type="button" class="btn primary grow" data-act="wnext">'+(w.step<3&&!(w.step===2&&w.id&&byId(w.id).status==='done')?'التالي':'حفظ الكورس')+'</button></div></section>';
     $('view').innerHTML=h}
   // خريطة أرقام الفيديوهات القديمة للجديدة بعد تعديل الأقسام، عشان العلامات والملاحظات تفضل على فيديوهاتها
   function wMap(){var w=ui.w,c=byId(w.id),os=[],ns=[],a=0;if(!c||!c.secs.length)return null;
@@ -644,11 +653,11 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
     if(mp){var nv={};c.set=c.set.map(mp).filter(function(n){return n!==null});Object.keys(c.vid).forEach(function(k){var t=mp(+k);if(t!==null)nv[t]=c.vid[k]});c.vid=nv;
       db.log.forEach(function(l){if(l.id===c.id&&l.nums)l.nums=l.nums.map(mp).filter(function(n){return n!==null})})}
     c.secs=w.secs.map(function(x,i){return{name:x.name||('القسم '+(i+1)),count:+x.count}});c.set=c.set||[];c.total=wTotal();c.hours=+w.hours||0;ensure(c);c.set=c.set.filter(function(n){return n<=c.total});c.done=c.set.length;delete c.sample;
-    if(w.mode==='now'){if(c.status==='wait'){c.status='active';c.start=T;delete c.order}c.days=w.days.filter(function(d){return !owner(d,c.id)});c.per=w.per;c.target=w.target}
+    var drop=[];if(w.mode==='now'&&c.status!=='done'){if(c.status==='wait'){c.status='active';c.start=T;delete c.order}drop=w.days.filter(function(d){return owner(d,c.id)});c.days=w.days.filter(function(d){return !owner(d,c.id)});c.per=w.per;c.target=w.target}
     else if(!w.id)c.order=db.courses.filter(function(x){return x.status==='wait'}).length+1;
     if(c.path&&db.paths.indexOf(c.path)<0)db.paths.push(c.path);if(!w.id&&c.path)c.po=pathNext(c.path);
     if(!w.id)db.courses.push(c);reorder();save();
-    ui.view=ui.cid===c.id?'course':'home';if(ui.backPath){ui.view='path';ui.pname=ui.backPath;ui.backPath=''}ui.sec='auto';ui.mode='courses';ui.tab=c.status;ui.q='';ui.open=c.id;ui.note='اتحفظ «'+esc(c.name)+'» في '+({active:'الكورسات الشغالة',wait:'قائمة الانتظار',paused:'المتوقفة',done:'اللي خلصت'})[c.status]+'.';ui.w=null}
+    ui.view=ui.cid===c.id?'course':'home';if(ui.backPath){ui.view='path';ui.pname=ui.backPath;ui.backPath=''}ui.sec='auto';ui.mode='courses';ui.tab=c.status;ui.q='';ui.open=c.id;ui.note='اتحفظ «'+esc(c.name)+'» في '+({active:'الكورسات الشغالة',wait:'قائمة الانتظار',paused:'المتوقفة',done:'اللي خلصت'})[c.status]+'.'+(drop.length?' أيام '+drop.map(function(d){return DN[d]}).join('، ')+' اتحجزت لكورس تاني، فاتشالت منه. عدّل أيامه.':'');ui.w=null}
   function wSnap(){var w=ui.w;return JSON.stringify([w.name,w.platform,w.teacher,w.link,w.cat,w.path,w.color,w.lang,w.secs,w.hours,w.mode,w.days,w.per,w.target])}
   function wOpen(c){ui.view='wiz';ui.start=null;ui.note='';
     ui.w=c?{id:c.id,step:1,name:c.name,platform:c.platform||'',teacher:c.teacher||'',link:c.link||'',cat:c.cat||'',path:c.path||'',color:c.color,lang:!!c.lang,
@@ -663,7 +672,8 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
   $('view').addEventListener('input',function(ev){var t=ev.target;
     if(t.id==='q'){ui.q=t.value;$('list').innerHTML=listHtml()}
     if(t.id==='fq'){ui.favq=t.value;$('favlist').innerHTML=favList()}
-    if(ui.view==='wiz'&&ui.w.step===2&&/^w-sc-/.test(t.id)){readWiz();$('w-tot').textContent=wTotal()+' فيديو في '+ui.w.secs.length+' أقسام'}});
+    if(t.id==='wq'){ui.wq=t.value;ui.wqc=ui.cid;var cw=byId(ui.cid);if(cw)$('wlist').innerHTML=wordsList(cw)}
+    if(ui.view==='wiz'&&ui.w.step===2&&/^w-sc-/.test(t.id)){readWiz();$('w-tot').textContent=wTotal()+' فيديو في '+Y.plural(ui.w.secs.length,'قسم واحد','قسمين','أقسام','قسم')}});
   $('view').addEventListener('change',function(ev){var t=ev.target;
     if(t.id==='sort'){ui.sort=t.value;$('list').innerHTML=listHtml()}
     if(t.id==='fc'||t.id==='fs'||t.id==='fo'){ui[{fc:'favc',fs:'favs',fo:'favo'}[t.id]]=t.value;render()}
@@ -698,9 +708,9 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
     else if(a==='wprev'){readWiz();w.err='';w.step--;top=true}
     else if(a==='wnext'){readWiz();w.err=wCheck();
       if(!w.err&&w.step===1&&!w.dupOk&&db.courses.some(function(x){return x.id!==w.id&&x.name.trim()===w.name})){w.err='في كورس تاني بنفس الاسم. لو ده مقصود دوس "التالي" تاني.';w.dupOk=true}
-      else if(!w.err){if(w.step<3){w.step++;if(w.step===3&&w.id&&byId(w.id).status!=='wait')w.mode='now'}
+      else if(!w.err){var fin2=w.step===2&&w.id&&byId(w.id).status==='done';if(w.step<3&&!fin2){w.step++;if(w.step===3&&w.id&&byId(w.id).status!=='wait')w.mode='now'}
         else{var ls=w.id?wLoss():{marks:0,notes:0};
-          if(ls.marks||ls.notes){confirmDel('التعديل هيمسح بيانات','الأقسام أو الأعداد اللي غيرتها هتشيل '+ls.marks+' علامة "خلص" و'+ls.notes+' فيديو عليه نجمة أو ملاحظة. الباقي هيفضل على فيديوهاته.',function(){wSave();try{$('phone').scrollIntoView({block:'start'})}catch(e){}},'احفظ برضه');return}
+          if(ls.marks||ls.notes){confirmDel('التعديل هيمسح بيانات','الأقسام أو الأعداد اللي غيرتها هتشيل '+Y.plural(ls.marks,'علامة واحدة','علامتين','علامات','علامة')+' "خلص" و'+ls.notes+' فيديو عليه نجمة أو ملاحظة. الباقي هيفضل على فيديوهاته.',function(){wSave();try{$('phone').scrollIntoView({block:'start'})}catch(e){}},'احفظ برضه');return}
           wSave()}top=true}}
     else if(a==='mode'){ui.mode=t.dataset.m}
     else if(a==='offtoggle'){if(db.offs[T])delete db.offs[T];else db.offs[T]=true;save()}
@@ -712,6 +722,7 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
     else if(a==='tab'){ui.tab=t.dataset.tab;ui.start=null;ui.open=null}
     else if(a==='exp'){ui.open=ui.open===c.id?null:c.id;ui.start=null}
     else if(a==='soon'){ui.note=t.dataset.m;top=true}
+    else if(a==='pause'&&c.status==='active'&&db.timer&&db.timer.id===c.id&&elapsed()>0&&!t.dataset.ok){confirmDel('توقف الكورس؟','المؤقت شغال على «'+esc(c.name)+'»، ووقته ('+hms(elapsed())+') هيضيع لو ما سجلتش الحصة الأول.',function(){t.dataset.ok='1';t.click()},'وقّف');return}
     else if(a==='pause'){
       if(db.timer&&db.timer.id===c.id)db.timer=null;
       if(c.status==='active'){c.status='paused';ui.note='«'+esc(c.name)+'» اتوقف، وأيامه بقت فاضية في خريطة الأسبوع.'}
@@ -726,14 +737,41 @@ textarea.field{min-height:96px;padding:10px 12px;resize:vertical;font-family:inh
       if(!s.days.length)s.err='اختار يوم واحد على الأقل';else if(s.target&&s.target<=T)s.err='تاريخ الهدف لازم يكون بعد النهارده';
       else{x.status='active';x.days=s.days.filter(function(q){return !owner(q,x.id)});x.per=s.per;x.target=s.target;x.start=T;delete x.order;reorder();save();ui.start=null;ui.tab='active';ui.open=x.id;ui.note='«'+esc(x.name)+'» بقى شغال من النهارده.';top=true}}
     else if(a==='up'||a==='down'){var o=c.order+(a==='up'?-1:1),sw=db.courses.filter(function(q){return q.status==='wait'&&q.order===o})[0];if(sw){sw.order=c.order;c.order=o;save()}}
-    else if(a==='del'){ui.start=null;confirmDel('حذف الكورس؟','هيتحذف «'+esc(c.name)+'» نهائي بكل بياناته. الحذف ما بيترجعش.',function(){db.courses=db.courses.filter(function(q){return q.id!==c.id});db.log=db.log.filter(function(l){return l.id!==c.id});reorder();save()});return}
-    else if(a==='clear'){var ns=db.courses.filter(function(q){return q.sample}).length;confirmDel('حذف كورسات المثال؟','هيتحذف '+ns+' كورسات مكتوب عليها "مثال". كورساتك مش هتتأثر.',function(){db.courses=db.courses.filter(function(q){return !q.sample});reorder();save()});return}
+    else if(a==='del'){ui.start=null;confirmDel('حذف الكورس؟','هيتحذف «'+esc(c.name)+'» نهائي بكل بياناته. الحذف ما بيترجعش.',function(){db.courses=db.courses.filter(function(q){return q.id!==c.id});if(db.timer&&db.timer.id===c.id)db.timer=null;db.log=db.log.filter(function(l){return l.id!==c.id});reorder();save()});return}
+    else if(a==='clear'){var ns=db.courses.filter(function(q){return q.sample}).length;confirmDel('حذف كورسات المثال؟','هيتحذف '+Y.plural(ns,'كورس واحد','كورسين','كورسات','كورس')+' مكتوب عليها "مثال". كورساتك مش هتتأثر.',function(){db.courses=db.courses.filter(function(q){return !q.sample});reorder();save()});return}
     else return;
     render();if(top)try{$('phone').scrollIntoView({block:'start'})}catch(e){}});
 
 
   [].forEach.call(document.querySelectorAll('.nav a'),function(a){a.addEventListener('click',function(e){e.preventDefault()})});
+  window.addEventListener('message',function(ev){if(ev.data&&ev.data.yawmiRefresh){db=Y.lib();render()}});
+  window.backStep=function(){
+    if(ui.view==='wiz'&&ui.w&&ui.w.step>1)return{run:function(){document.querySelector('[data-act=wprev]').click()}};
+    if(ui.view==='home'&&ui.open)return{run:function(){ui.open=null;render()}};
+    if(ui.view==='home'&&ui.mode!=='courses')return{run:function(){ui.mode='courses';render();window.scrollTo(0,0)}};
+    return null};
   render();
+})();
+// زرار الرجوع جوه الشاشة: بيقفل أقرب حاجة مفتوحة، وبيرجّع true لو عمل حاجة.
+// backStep() بترجّع {run, form أو dirty, ask}: لو الفورم اتكتب فيه بيسأل «تسيب اللي كتبته؟» قبل run.
+// الترتيب: نافذة مفتوحة، ثم backStep() بتاعة الشاشة (فورم أو حاجة متفتحة أو تبويب أو يوم تاني)، ثم زرار «رجوع» اللي فوق.
+(function(){
+  function changed(e){if(e.disabled||/^(hidden|search|submit|button|reset)$/.test(e.type))return false;
+    if(e.type==='checkbox'||e.type==='radio')return e.checked!==e.defaultChecked;
+    if(e.tagName==='SELECT'){var d=0;[].forEach.call(e.options,function(o,i){if(o.defaultSelected)d=i});return e.options.length>0&&e.selectedIndex!==d}
+    return e.value!==e.defaultValue}
+  function dirty(root){return !!root&&[].some.call(root.querySelectorAll('input,textarea,select'),changed)}
+  function ask(run,text){Y.confirm('تسيب اللي كتبته؟',text||'اللي كتبته مش هيتحفظ.',run,'سيبه','كمّل')}
+  window.yawmiBack=function(){
+    if(window.YZoom&&YZoom.isOpen()){YZoom.close();return 'zoom'}
+    var no=document.getElementById('dlg-no');if(no){no.click();return 'dialog'}
+    var st=typeof window.backStep==='function'?window.backStep():null;
+    if(st){if(st.dirty||(st.form&&dirty(st.form)))ask(st.run,st.ask);else st.run();return st.why||'step'}
+    var hb=document.querySelector('#head .back');
+    if(hb){var f=[].filter.call(document.querySelectorAll('#view form'),function(x){return x.querySelector('[type=submit]')&&dirty(x)})[0];
+      if(f&&hb.dataset.act!=='wcancel')ask(function(){hb.click()});else hb.click();return 'page'}
+    return false};
+  window.YBack={dirty:dirty};
 })();
 </script>
 </body>

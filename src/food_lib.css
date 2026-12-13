@@ -1,0 +1,25 @@
+/* الأكل: مكتبة الأكل */
+.hs{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+.hs::-webkit-scrollbar{display:none}
+.hs button{flex:none;border:1px solid var(--line);background:var(--bg);border-radius:999px;min-height:40px;padding:0 14px;cursor:pointer;font:inherit;font-size:13px;font-weight:600;color:inherit;white-space:nowrap}
+.hs button[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--surface)}
+.lhd{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.srt{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
+.srt .field{width:auto;min-width:150px}
+.rows.lib>li{grid-template-columns:1fr 44px}
+.rows.lib>li.ed{grid-template-columns:1fr}
+.fav{width:44px;height:44px;border:0;background:none;font-size:22px;cursor:pointer;color:var(--muted)}
+.fav[aria-pressed="true"]{color:var(--now)}
+.tg3{font-size:11px;font-weight:700;border:1px dashed var(--muted);color:var(--muted);border-radius:999px;padding:0 6px;white-space:nowrap}
+.tg3.own{border-style:solid;border-color:var(--accent);color:var(--accent)}
+.rows.lib>li.lbd{display:flex;flex-direction:column;gap:10px;background:var(--soft);border-radius:var(--r-s);padding:12px;border-top:0;margin-bottom:6px}
+.lbd .f,.lbd .field{width:100%}
+.nt{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;background:var(--surface);border-radius:8px}
+.nt th,.nt td{padding:6px 8px;text-align:start;border-bottom:1px solid var(--line)}
+.nt thead th{font-size:12px;color:var(--muted);font-weight:600}
+.nt tbody tr:last-child th,.nt tbody tr:last-child td{border-bottom:0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.stp{display:grid;grid-template-columns:56px 1fr 56px;align-items:center;gap:6px;text-align:center}
+.stp b{font-size:20px;line-height:44px}
+.stp .btn{min-height:44px;padding:0;font-size:20px}
+.sum{margin:0;font-size:15px}

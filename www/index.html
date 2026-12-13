@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>يومي</title>
 <link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="ai.css">
 <style>
 /* layout: تطبيق بشاشة واحدة بعرض 412: الشاشة الحالية في إطار داخلي يملأ الطول، وشريط التنقل ثابت تحت. ثلاثة أشكال ثابتة */
 :root{color-scheme:light}
@@ -33,6 +34,7 @@ iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg
 .lock button{min-height:48px;padding:0 28px;border:0;border-radius:var(--r-s);background:var(--accent);color:var(--on);font:inherit;font-weight:700;cursor:pointer}
 .lock .err{color:var(--now);font-weight:700;min-height:22px}
 .phone{position:relative}
+.btoast{position:absolute;inset-inline:16px;bottom:86px;z-index:60;background:var(--ink);color:var(--bg);border-radius:var(--r-s);padding:12px 14px;text-align:center;font-weight:700;font-size:14px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -47,6 +49,7 @@ iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg
     <a href="#prefs" data-go="prefs"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>الإعدادات</a>
   </nav>
 </main>
+<script src="prayer.js"></script>
 <script src="core.js"></script>
 <script src="build.js"></script>
 <script src="native.js"></script>
@@ -58,11 +61,21 @@ iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg
   look(Y.settings().look);
   var nt=null;
   function syncN(){if(N)N.sync().catch(function(){})}
+  // التنبيهات بالتاريخ بتتجدول من جديد مع أي تغيير في الإعدادات أو الأكل أو الكورسات أو علامة في يوم (عشان اللي اتعلّم عليه يتلغى)
   var SYNC=[Y.K.set,Y.K.food,Y.K.lib,'all'];
   window.addEventListener('message',function(ev){var d=ev.data;if(ev.source!==frame.contentWindow||!d)return;
     if(d.yawmiLook)look(String(d.yawmiLook));
-    if(d.yawmiChanged&&SYNC.indexOf(d.yawmiChanged)>-1){clearTimeout(nt);nt=setTimeout(syncN,1500);if(d.yawmiChanged==='all')look(Y.settings().look)}
+    if(d.yawmiChanged&&(SYNC.indexOf(d.yawmiChanged)>-1||String(d.yawmiChanged).indexOf(Y.K.day)===0)){clearTimeout(nt);nt=setTimeout(syncN,1500);if(d.yawmiChanged==='all')look(Y.settings().look)}
     if(d.yawmiTimer&&N)N.timer(d.yawmiTimer).catch(function(){})});
+  // مؤقت اتنسي شغال في يوم فات بيتقفل، وصورة خطة النهارده بتتحفظ
+  function tidy(){try{if(Y.closeStale()&&N)N.timer({on:false}).catch(function(){})}catch(e){}try{Y.snap()}catch(e){}}
+  tidy();
+  // موقع الصلاة بيتحدّث لوحده مرة في اليوم لو الإذن متاح (من غير ما يسأل)
+  var locBusy=false;
+  function prayLoc(){try{var P=Y.settings().prayer;if(locBusy||!N||!N.locate||!P||!P.on||P.src!=='gps'||P.fix===Y.clock().today)return;locBusy=true;
+    N.locate(false).then(function(r){locBusy=false;if(!r||!r.ok)return;var st=Y.settings(),same=st.prayer.lat===r.lat&&st.prayer.lng===r.lng;st.prayer.lat=r.lat;st.prayer.lng=r.lng;st.prayer.fix=Y.clock(st).today;Y.store(Y.K.set,st);if(same)return;syncN();
+      try{frame.contentWindow.postMessage({yawmiRefresh:1},'*')}catch(e){}}).catch(function(){locBusy=false})}catch(e){locBusy=false}}
+  setTimeout(prayLoc,800);
   setTimeout(function(){syncN();if(N)N.backup(false).catch(function(){})},1200);
   function show(v,force){
     if(!FILES[v])v='today';
@@ -77,15 +90,40 @@ iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg
   function lockNow(){var L=Y.settings().lock;if(!L||!L.on||!L.pin||document.getElementById('lock'))return;
     var o=document.createElement('div');o.className='lock';o.id='lock';
     o.innerHTML='<h1>يومي</h1><p>اكتب الرقم السري</p><form><input id="lock-in" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="الرقم السري"><p class="err" id="lock-err" role="alert"></p><button type="submit">افتح</button></form>';
-    phone.appendChild(o);var inp=o.querySelector('input');
-    o.querySelector('form').addEventListener('submit',function(e){e.preventDefault();if(inp.value===Y.settings().lock.pin)o.remove();else{o.querySelector('#lock-err').textContent='الرقم غلط';inp.value='';inp.focus()}});
+    phone.appendChild(o);var inp=o.querySelector('input'),bg=[document.getElementById('frame'),document.querySelector('.nav')];bg.forEach(function(x){if(x){x.inert=true;x.setAttribute('aria-hidden','true')}});
+    o.querySelector('form').addEventListener('submit',function(e){e.preventDefault();if(inp.value===Y.settings().lock.pin){o.remove();bg.forEach(function(x){if(x){x.inert=false;x.removeAttribute('aria-hidden')}})}else{o.querySelector('#lock-err').textContent='الرقم غلط';inp.value='';inp.focus()}});
     setTimeout(function(){inp.focus()},50)}
   lockNow();
+  // زرار الرجوع في التليفون: الشاشة تقفل اللي مفتوح فيها، وإلا نرجع لـ«اليوم»، وفي «اليوم» دوستين ورا بعض تخرج
+  var bt=0,bel=null;
+  window.yawmiBack=function(){
+    if(!document.getElementById('lock')){var r=false;try{r=frame.contentWindow.yawmiBack()}catch(e){}if(r)return r;
+      if(cur!=='today'){try{location.hash='today'}catch(x){}show('today');return 'today'}}
+    if(bt&&Date.now()-bt<2000){bt=0;if(bel)bel.remove();if(N)N.exit();return 'exit'}
+    bt=Date.now();if(bel)bel.remove();bel=document.createElement('div');bel.className='btoast';bel.id='btoast';bel.setAttribute('role','status');bel.textContent='دوس رجوع تاني عشان تخرج';phone.appendChild(bel);
+    var me=bel;setTimeout(function(){if(me===bel){me.remove();bel=null;bt=0}},2000);return 'toast'};
   document.addEventListener('visibilitychange',function(){var L=Y.settings().lock;
     if(document.hidden)hiddenAt=Date.now();
-    else{if(hiddenAt&&Date.now()-hiddenAt>=((L&&L.after)||0)*60000)lockNow();hiddenAt=0;
+    else{if(hiddenAt&&Date.now()-hiddenAt>=((L&&L.after)||0)*60000)lockNow();hiddenAt=0;tidy();syncN();prayLoc();
       try{frame.contentWindow.postMessage({yawmiRefresh:1},'*')}catch(e){}}});
 })();
+</script>
+<script src="ai.js"></script>
+<script src="ai_phone.js"></script>
+<script src="ai_screen.js"></script>
+<script src="office.js"></script>
+<script src="ai_ui.js"></script>
+<script src="home.js"></script>
+<script>
+// اتفتح من ويدجت أو من «افتح المحادثة كاملة»: يروح للشاشة المطلوبة
+(function(){var N=window.YawmiNative,H=N&&N.home,frame=document.getElementById('frame'),phone=document.getElementById('phone');if(!H)return;
+  function go(d){var to=d&&d.to;if(!to)return;
+    // القفل بالرقم السري ظاهر: نستنى لحد ما يتفتح
+    var L=document.getElementById('lock');if(L&&window.MutationObserver){var mo=new MutationObserver(function(){if(!document.getElementById('lock')){mo.disconnect();go(d)}});mo.observe(phone,{childList:true});return}
+    if(to==='chat'){if(window.YAIUI)window.YAIUI.open();return}
+    if(to==='ai-set'||to==='prefs-phone'){try{location.hash='prefs'}catch(e){}frame.src='settings.html#'+(to==='ai-set'?'ai':'phoneai');return}
+    if(['today','food','courses','progress','prefs'].indexOf(to)>-1){if(window.YAIUI&&window.YAIUI.state.open)window.YAIUI.close();location.hash=to}}
+  H.launch().then(go);H.onLaunch(go)})();
 </script>
 </body>
 </html>
