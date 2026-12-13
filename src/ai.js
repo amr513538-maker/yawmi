@@ -194,7 +194,9 @@
       me.P.results(me.s,out);return me.P.call(me.s,me.key,me.model).then(function(r){return me.loop(r,n+1)})})};
   function hist(s){return s.contents||s.messages}
   // لو الطلب فشل، رسالة المستخدم بتتشال من المحادثة عشان ما تتبعتش تاني مع كل طلب
-  Chat.prototype.send=function(parts){var me=this;me.key=getKey(me.prov);if(!me.key)return Promise.reject(new Error('NOKEY'));if(me.wait)me.cancel();
+  // رقم دور المستخدم: أفعال التليفون بتتأكد إن المستخدم رد بعد البحث عن الاسم (مش في نفس الدور)
+  var TURN=0;
+  Chat.prototype.send=function(parts){var me=this;me.key=getKey(me.prov);if(!me.key)return Promise.reject(new Error('NOKEY'));TURN++;if(me.wait)me.cancel();
     var H=hist(me.s),L=H.length,last=H[L-1],lastLen=last?(last.parts||last.content||[]).length:0;
     me.P.user(me.s,parts);return me.P.call(me.s,me.key,me.model).then(function(r){return me.loop(r,0)},function(e){
       H.length=L;if(last&&H[L-1]===last){var k=last.parts?'parts':'content';if(Array.isArray(last[k]))last[k].length=lastLen}throw e})};
@@ -204,6 +206,8 @@
     var chain=Promise.resolve();
     W.pend.forEach(function(p){chain=chain.then(function(){if(edit&&edit[p.id])p.P=edit[p.id];var X=tool(p.name);
       if(!ok[p.id]){p.st='no';return{rejected:true,note:'المستخدم رفض التعديل ده'}}
+      // الخاصية اتقفلت من الإعدادات والكارت مستني
+      if(!X&&EXT.some(function(t){return t.name===p.name})){p.st='fail';p.err='الخاصية دي اتقفلت من الإعدادات';return{error:p.err}}
       if(X&&X.act)return Promise.resolve().then(function(){return X.act(p.args||{},p.P)}).then(function(r){if(r&&r.error){p.st='fail';p.err=r.error;return{error:r.error}}var nt=r&&typeof r.note==='string'?r.note:'';var e=record(p.P.h,nt||p.P.l,null,true);p.st='done';p.ext=true;p.note=nt;p.log=e.id;done.push(p);return{ok:true,note:nt||'اتعمل على التليفون'}},function(){p.st='fail';return{error:'ما اتنفّذش'}});
       try{var v=apply(p.name,p.args,p.P);var e=record(p.P.h,p.P.l,v);p.st='done';p.log=e.id;done.push(p);return{ok:true}}catch(x){p.st='fail';return{error:'ما اتنفّذش'}}
     }).then(function(r){W.out[p.i]=slot(p,r)})});
@@ -223,5 +227,5 @@
     if(p==='claude')return post('https://api.anthropic.com/v1/messages',{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},{model:model,max_tokens:64,messages:[{role:'user',content:'قول: تمام'}]},p).then(function(){return true});
     return post('https://openrouter.ai/api/v1/chat/completions',{'content-type':'application/json','authorization':'Bearer '+key},{model:model,messages:[{role:'user',content:'قول: تمام'}],max_tokens:16},p).then(function(){return true})}
 
-  G.YAI={Chat:Chat,abort:abort,TOOLS:TOOLS,tools:tools,addTools:addTools,MODELS:MODELS,KEY:KEY,LOG:LOG,getKey:getKey,setKey:setKey,conf:conf,modelOf:modelOf,readTool:readTool,propose:propose,apply:apply,record:record,log:log,undo:undo,test:test,system:system};
+  G.YAI={turn:function(){return TURN},Chat:Chat,abort:abort,TOOLS:TOOLS,tools:tools,addTools:addTools,MODELS:MODELS,KEY:KEY,LOG:LOG,getKey:getKey,setKey:setKey,conf:conf,modelOf:modelOf,readTool:readTool,propose:propose,apply:apply,record:record,log:log,undo:undo,test:test,system:system};
 })(window);

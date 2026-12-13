@@ -1566,11 +1566,12 @@ async def t_p4b(b):
 PHONE_MOCK="""()=>{YAI.setKey('gemini','K');window.CALLS=[];var ok=(m,r)=>o=>{CALLS.push([m,o]);return Promise.resolve(Object.assign({native:true,ok:true},typeof r==='function'?r(o):r||{}))};
   window.SMS='sent';
   YawmiNative.phone={events:ok('events',{events:[{title:'اجتماع الفريق',start:new Date(2026,11,13,9,0).getTime(),end:new Date(2026,11,13,10,0).getTime(),allDay:false,place:'المكتب'}]}),
-    alarm:ok('alarm'),timer:ok('timer'),addEvent:ok('addEvent',{id:7}),callNow:ok('callNow'),waCall:ok('waCall'),sendSms:ok('sendSms',()=>({status:SMS})),waText:ok('waText'),
+    alarm:ok('alarm'),timer:ok('timer'),addEvent:ok('addEvent',{id:7,calendar:'Personal'}),callNow:ok('callNow'),waCall:ok('waCall'),sendSms:ok('sendSms',()=>({status:SMS})),waText:ok('waText'),
     device:ok('device',{battery:55,charging:false,freeMB:20480,totalMB:65536}),
-    contacts:ok('contacts',{list:[{id:1,name:'حمدي عبد الله',nums:[{number:'+20 100 000 0001',type:'mobile',wa:true},{number:'02 0000 0002',type:'work',wa:false}]},
-      {id:2,name:'محمد حمدان',nums:[{number:'01110000003',type:'mobile',wa:false}]},{id:3,name:'محمود حامد',nums:[{number:'01220000004',type:'mobile',wa:true}]},
-      {id:4,name:'ماما ❤️',nums:[{number:'01000000005',type:'mobile',wa:true}]},{id:5,name:'Ahmed Ali',nums:[{number:'01550000006',type:'mobile',wa:false}]},{id:6,name:'سامي',nums:[{number:'01000000007',type:'home',wa:false}]}]}),
+    contacts:ok('contacts',{list:[{id:1,name:'حمدي عبد الله',nums:[{number:'+20 100 000 0001',type:'mobile',wa:true,waNum:'201000000001'},{number:'02 0000 0002',type:'work',wa:false}]},
+      {id:2,name:'محمد حمدان',nums:[{number:'01110000003',type:'mobile',wa:false}]},{id:3,name:'محمود حامد',nums:[{number:'01220000004',type:'mobile',wa:true,waNum:'201220000004'}]},
+      {id:4,name:'ماما ❤️',nums:[{number:'01000000005',type:'mobile',wa:true,waNum:'201000000005'}]},{id:5,name:'Ahmed Ali',nums:[{number:'01550000006',type:'mobile',wa:false}]},{id:6,name:'سامي',nums:[{number:'01000000007',type:'home',wa:false}]},{id:7,name:'م/ أحمد سعيد',nums:[{number:'01000000008',type:'mobile',wa:false}]},
+      {id:8,name:'د. سامح',nums:[{number:'01000000009',type:'mobile',wa:false}]},{id:9,name:'أبو كريم',nums:[{number:'01000000010',type:'mobile',wa:false}]}]}),
     usage:o=>{CALLS.push(['usage',o]);return Promise.resolve({native:true,ok:false,error:'NO_PERMISSION'})},health:ok('health',{steps:4200,sleepMin:420})}}"""
 async def t_l2(b):
     # المستوى 2 (نسخة 2): المساعد والتليفون (تليفون وهمي، وجهات اتصال «مثال»)
@@ -1586,7 +1587,11 @@ async def t_l2(b):
     await pg.evaluate("()=>{var s=Y.settings();Object.assign(s.ai.phone,{cal:true,alarm:true,usage:true,contacts:true,dev:true});Y.store(Y.K.set,s)}")
     FC="(n)=>YAI.tools().filter(t=>t.name==='find_contact')[0].read({names:n}).then(r=>r.matches?r.matches.map(m=>m.name):r)"
     r=await pg.evaluate(FC,['حمدى']); ok('l2: الاسم بإملاء تاني (ى/ي)',r and r[0]=='حمدي عبد الله',r)
-    r=await pg.evaluate(FC,['محمد']); ok('l2: أسامي قريبة (محمد/محمود)','محمد حمدان' in r and 'محمود حامد' in r and 'سامي' not in r,r)
+    r=await pg.evaluate(FC,['محمد']); ok('l2: أسامي قريبة (محمد/محمود)',r[:2]==['محمد حمدان','محمود حامد'] and 'سامي' not in r,r)
+    r=await pg.evaluate(FC,['دينا']); ok('l2: اللقب «د.» ما بيجيبش أي اسم',r==[],r)
+    r=await pg.evaluate(FC,['ابو علي']); ok('l2: «أبو» لوحدها ما بتجيبش «أبو كريم»','أبو كريم' not in r,r)
+    r=await pg.evaluate(FC,['حمدی']); ok('l2: الياء الفارسية',r and r[0]=='حمدي عبد الله',r)
+    r=await pg.evaluate(FC,['سامح']); ok('l2: الاسم بعد اللقب',r and r[0]=='د. سامح',r)
     r=await pg.evaluate(FC,['حمدان','حامد']); ok('l2: كذا اسم مرة واحدة','محمد حمدان' in r and 'محمود حامد' in r,r)
     r=await pg.evaluate(FC,['امى','ماما']); ok('l2: «ماما» بالإيموجي',r and r[0]=='ماما ❤️',r)
     r=await pg.evaluate(FC,['ahmad']); ok('l2: اسم إنجليزي قريب',r==['Ahmed Ali'],r)
@@ -1595,16 +1600,21 @@ async def t_l2(b):
     r=await pg.evaluate("()=>YAI.tools().filter(t=>t.name==='find_contact')[0].read({names:['حمدي']})")
     ok('l2: البحث بيرجّع الأرقام وواتساب','تقصد مين' in r['note'] and r['matches'][0]['numbers']==[{'number':'+20 100 000 0001','type':'موبايل','whatsapp':True},{'number':'02 0000 0002','type':'شغل','whatsapp':False}],r)
     PR="(a)=>{var p=YAI.propose(a.n,a.a);return p.error?{e:p.error}:{h:p.h,rows:p.rows,go:p.go,note:p.note||''}}"
-    r=await pg.evaluate(PR,{'n':'make_call','a':{'contact_id':'9','number':'0100','via':'phone'}}); ok('l2: شخص مش من البحث مرفوض','find_contact' in r.get('e',''),r)
+    r=await pg.evaluate(PR,{'n':'make_call','a':{'contact_id':'99','number':'0100','via':'phone'}}); ok('l2: شخص مش من البحث مرفوض','find_contact' in r.get('e',''),r)
     r=await pg.evaluate(PR,{'n':'make_call','a':{'contact_id':'1','number':'01099999999','via':'phone'}}); ok('l2: رقم مش بتاعه مرفوض','مش من أرقام' in r.get('e',''),r)
     r=await pg.evaluate(PR,{'n':'make_call','a':{'contact_id':'1','number':'02 0000 0002','via':'whatsapp'}}); ok('l2: واتساب على رقم مالوش واتساب مرفوض','مالوش واتساب' in r.get('e',''),r)
     r=await pg.evaluate(PR,{'n':'make_call','a':{'contact_id':'1','number':'01000000001','via':'whatsapp'}})
-    ok('l2: ملخص المكالمة',r.get('go')=='اتصل دلوقتي' and r['rows']==[['مين','حمدي عبد الله'],['الرقم','+20 100 000 0001 (موبايل)'],['إزاي','مكالمة واتساب']],r)
+    ok('l2: مفيش كارت قبل ما المستخدم يرد على «تقصد مين؟»','لسه المستخدم ما أكدش' in r.get('e',''),r)
     r=await pg.evaluate(PR,{'n':'send_message','a':{'contact_id':'4','number':'01000000005','via':'sms','text':'  '}}); ok('l2: رسالة فاضية مرفوضة','فاضي' in r.get('e',''),r)
+    # البحث والمكالمة في نفس الدور: الموديل ما سألش المستخدم، فمفيش كارت
+    script[:]=[[{'functionCall':{'name':'find_contact','args':{'names':['سامي']}}}],[{'functionCall':{'name':'make_call','args':{'contact_id':'6','number':'01000000007','via':'phone'}}}],[{'text':'تقصد سامي؟'}]]
+    await pg.click('#ai-fab'); await pg.fill('#ai-q','كلّم سامي'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(500)
+    ok('l2: البحث والمكالمة في نفس الدور مرفوضين',await pg.locator('[data-do]').count()==0 and 'ما أكدش' in json.dumps(seen[-1]['contents'][-1],ensure_ascii=False))
+    seen.clear(); await pg.click('[data-new]') if await pg.locator('[data-new]').count() else None
     # المحادثة كاملة: يدوّر، يسأل «تقصد مين؟»، المستخدم يأكد، الكارت، «اتصل دلوقتي»
     script[:]=[[{'functionCall':{'name':'find_contact','args':{'names':['حمدى']}}}],[{'text':'تقصد حمدي عبد الله؟ عادي ولا واتساب؟'}],
                [{'functionCall':{'name':'make_call','args':{'contact_id':'1','number':'+20 100 000 0001','via':'whatsapp'}}}],[{'text':'بدأت.'}]]
-    await pg.click('#ai-fab'); await pg.fill('#ai-q','كلّم حمدى'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(500)
+    await pg.fill('#ai-q','كلّم حمدى'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(500)
     fd=[f['name'] for f in seen[0]['tools'][0]['functionDeclarations']]; ok('l2: الأدوات المفتوحة بس بتتبعت','find_contact' in fd and 'make_call' in fd and 'send_message' in fd and 'get_health' not in fd,fd)
     sysi=seen[0]['systemInstruction']['parts'][0]['text']; ok('l2: المساعد بيسأل لحد ما يعرف التفاصيل','تقصد X؟' in sysi and 'عادي ولا واتساب' in sysi)
     fr=json.dumps(seen[1]['contents'][-1],ensure_ascii=False); ok('l2: نتيجة البحث للموديل (من غير كل جهات الاتصال)','حمدي عبد الله' in fr and 'ماما' not in fr,fr[:300])
@@ -1635,7 +1645,7 @@ async def t_l2(b):
     await pg.fill('#ai-q','واتساب لماما'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(400)
     t=await pg.locator('.ai-act').last.inner_text(); ok('l2: واتساب بيقول هتدوس «إرسال» قبل التأكيد','دوس «إرسال» هناك' in t and (await pg.locator('[data-do]').inner_text()).strip()=='افتح واتساب',t)
     await pg.click('[data-do]'); await pg.wait_for_timeout(500)
-    C=await pg.evaluate("()=>CALLS.filter(c=>c[0]==='waText')"); ok('l2: واتساب اتفتح بالنص',C==[['waText',{'to':'01000000005','body':'وصلت'}]],C)
+    C=await pg.evaluate("()=>CALLS.filter(c=>c[0]==='waText')"); ok('l2: واتساب اتفتح برقم الواتساب نفسه',C==[['waText',{'to':'01000000005','wa':'201000000005','body':'وصلت'}]],C)
     # المنبه والتقويم ووقت الاستخدام
     script[:]=[[{'functionCall':{'name':'get_calendar','args':{'date':'2026-12-13'}}},{'functionCall':{'name':'get_phone_usage','args':{}}}],
                [{'text':'بكرة عندك اجتماع 9.'},{'functionCall':{'name':'set_alarm','args':{'time':'08:00','label':'الاجتماع'}}}],[{'text':'تمام.'}]]
@@ -1647,7 +1657,16 @@ async def t_l2(b):
     C=await pg.evaluate("()=>CALLS.filter(c=>c[0]==='alarm')"); ok('l2: المنبه اتظبط بالوقت',C and C[0][1]=={'hour':8,'minute':0,'label':'الاجتماع'},C)
     ok('l2: «✓ اتظبط منبه»','✓ اتظبط منبه 8:00 ص.' in await pg.locator('.ai-act').last.inner_text())
     r=await pg.evaluate("()=>YAI.tools().filter(t=>t.name==='add_calendar_event')[0].act({title:'دكتور',date:'2026-12-14',time:'16:30',minutes:30})")
-    C=await pg.evaluate("()=>CALLS.filter(c=>c[0]==='addEvent')"); ok('l2: الموعد بيتضاف على طول',r=={'note':'✓ اتضاف للتقويم.'} and C[0][1]['title']=='دكتور' and C[0][1]['end']-C[0][1]['start']==1800000,[r,C])
+    C=await pg.evaluate("()=>CALLS.filter(c=>c[0]==='addEvent')"); ok('l2: الموعد بيتضاف على طول',r=={'note':'✓ اتضاف للتقويم «Personal».'} and C[0][1]['title']=='دكتور' and C[0][1]['end']-C[0][1]['start']==1800000,[r,C])
+    r=await pg.evaluate("()=>YAI.propose('add_calendar_event',{title:'x',date:'2026-12-12',time:'10:00'}).error"); ok('l2: ميعاد فات مرفوض','فات' in (r or ''),r)
+    # الخاصية اتقفلت والكارت مستني
+    script[:]=[[{'functionCall':{'name':'set_alarm','args':{'time':'09:00'}}}],[{'text':'ما اتظبطش.'}]]
+    await pg.fill('#ai-q','منبه 9'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(400)
+    await pg.evaluate("()=>{var s=Y.settings();s.ai.phone.alarm=false;Y.store(Y.K.set,s)}"); n1=len([c for c in await pg.evaluate("()=>CALLS") if c[0]=='alarm'])
+    await pg.click('[data-do]'); await pg.wait_for_timeout(400)
+    t=await pg.locator('.ai-act').last.inner_text(); n2=len([c for c in await pg.evaluate("()=>CALLS") if c[0]=='alarm'])
+    ok('l2: لو الخاصية اتقفلت الكارت ما بيتنفّذش','اتقفلت من الإعدادات' in t and n1==n2 and 'ارجع فيه' not in t,t)
+    await pg.evaluate("()=>{var s=Y.settings();s.ai.phone.alarm=true;Y.store(Y.K.set,s)}")
     d=await pg.evaluate("()=>YAI.tools().filter(t=>t.name==='get_device')[0].read({})"); ok('l2: البطارية والمساحة',d=={'battery_percent':55,'charging':False,'free_gb':20,'total_gb':64},d)
     # الكارت بعد ما الصفحة تتفتح تاني
     await pg.reload(); await pg.wait_for_timeout(600); await pg.click('#ai-fab'); await pg.wait_for_timeout(300)
@@ -1670,16 +1689,19 @@ async def t_l2(b):
     ok('l2: تنبيه لما الرسايل مفتوحة من غير جهات الاتصال','افتح «جهات الاتصال» كمان' in await f.locator('#view').inner_text())
     # على التليفون: حالة الإذن، وطلبه
     fr=[x for x in pg.frames if 'settings' in x.url][0]
-    await fr.evaluate("""()=>{window.ASKS=[];window.YawmiNative={isNative:()=>true,phone:{status:()=>Promise.resolve({native:true,ok:true,calendar:'granted',contacts:'denied',call:'denied',sms:'denied',health:'unsupported',usage:'denied',whatsapp:false}),
-      ask:o=>{ASKS.push(o.what);return Promise.resolve({native:true,ok:true,state:o.what==='sms'?'granted':'denied'})}}};document.dispatchEvent(new Event('visibilitychange'))}""")
+    await fr.evaluate("""()=>{window.ASKS=[];window.YawmiNative={isNative:()=>true,phone:{status:()=>Promise.resolve({native:true,ok:true,calendar:'granted',calendarWrite:'denied',contacts:'granted',call:'denied',sms:'denied',health:'unsupported',usage:'denied',whatsapp:false}),
+      ask:o=>{ASKS.push(o.what);return Promise.resolve({native:true,ok:true,state:o.what==='sms'&&ASKS.filter(x=>x==='sms').length===1?'granted':'denied'})}}};document.dispatchEvent(new Event('visibilitychange'))}""")
     await pg.wait_for_timeout(300); v=await f.locator('#view').inner_text()
     ok('l2: حالة الإذن جنب كل حاجة','مسموح في التليفون' in v and 'لسه مش مسموح' in v and 'مش محتاج إذن' in v and 'ما بيدعمهاش' in v,v[:600])
-    ok('l2: زرار «اسمح» للمفتوح بس',await f.locator('[data-act=capask]').count()==1 and await f.locator('[data-act=capask][data-cap=sms]').count()==1)
+    ok('l2: التقويم: القراية مسموحة والإضافة لأ','القراية مسموحة، الإضافة لأ' in v)
+    ok('l2: زرار «اسمح» للمفتوح بس',await f.locator('[data-act=capask]').count()==2 and await f.locator('[data-act=capask][data-cap=sms]').count()==1 and await f.locator('[data-act=capask][data-cap=cal]').count()==1)
     ok('l2: واتساب مش متسطّب','واتساب مش متسطّب' in v)
-    await f.locator('[data-act=capask]').click(); await pg.wait_for_timeout(300)
+    await f.locator('[data-act=capask][data-cap=sms]').click(); await pg.wait_for_timeout(300)
     A=await fr.evaluate("()=>ASKS"); ok('l2: «اسمح» بيطلب إذن أندرويد',A==['sms'],A); ok('l2: «تمام، اتسمح»','تمام، اتسمح.' in await f.locator('#view').inner_text())
     await f.locator('#view input[data-cap=call]').check(); await pg.wait_for_timeout(300)
     A=await fr.evaluate("()=>ASKS"); ok('l2: فتح المفتاح بيطلب الإذن على طول',A==['sms','call'],A); ok('l2: رفض الإذن بيقول يسمح بعدين','التليفون رفض' in await f.locator('#view').inner_text())
+    await f.locator('#view input[data-cap=sms]').uncheck(); await f.locator('#view input[data-cap=sms]').check(); await pg.wait_for_timeout(300)
+    ok('l2: رسالة الإعدادات المقيّدة لما الرسايل تترفض','الإعدادات المقيّدة' in await f.locator('#view').inner_text())
     await f.locator('#view input[data-cap=usage]').check(); await pg.wait_for_timeout(300)
     A=await fr.evaluate("()=>ASKS"); ok('l2: وقت الاستخدام بيفتح إعدادات التليفون','usage' in A and await f.locator('[data-act=capask][data-cap=usage]').inner_text()=='افتح إعدادات التليفون',A)
     await ctx.close()

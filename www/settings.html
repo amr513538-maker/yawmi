@@ -636,7 +636,7 @@ textarea.field{padding:10px 12px;font-family:inherit}
       +'<p class="hint">'+AIP[p][1]+'</p><p class="hint">المفتاح بيتحفظ على التليفون بس، في مكان لوحده: مش بيدخل في نسخة يومي الاحتياطية ولا في أي ملف تصدير. بس لو نسخ جوجل الاحتياطي للتليفون شغال، أندرويد ممكن ينسخ بيانات التطبيقات كلها ومعاها المفتاح لحسابك على جوجل.</p></section>';
     h+='<section class="card"><h2>الصوت والمرفقات</h2>'+gtg('ابعت لوحده لما أسكت<small>بعد ما تخلص كلام بالمايك، الرسالة بتتبعت من غير ما تدوس «ابعت»</small>','ai.auto')
       +'<p class="hint">🎤 تحويل كلامك لكتابة بيحصل على التليفون (عربي مصري)، والصوت نفسه مش بيتبعت. 🎙️ الفويس المسجّل بيتبعت كصوت. الملفات: صور، فيديو، فويسات، PDF، وWord وExcel وPowerPoint (بتتحول لنص على التليفون الأول). doc وxls القديمة: احفظها docx أو PDF. الصوت والفيديو مع Gemini بس.</p></section>';
-    h+='<section class="card"><h2>بيتبعت إيه؟</h2><p class="hint">مع كل سؤال بيتبعت: رسالتك، والمرفقات لو فيه، والبيانات اللي المساعد بيطلبها من يومك عشان يجاوب (البلوكات، الأكل، الكورسات، التقدّم). مفيش حاجة بتتبعت من غير ما تسأل، وأي تعديل بيستنى «نفّذ». الملفات الكبيرة اللي بتترفع لجوجل بتتمسح من عندهم بعد يومين، والمرفقات مش بتدخل النسخة الاحتياطية.</p></section>';
+    h+='<section class="card"><h2>بيتبعت إيه؟</h2><p class="hint">مع كل سؤال بيتبعت: رسالتك، والمرفقات لو فيه، والبيانات اللي المساعد بيطلبها من يومك عشان يجاوب (البلوكات، الأكل، الكورسات، التقدّم). ولو «جهات الاتصال» مفتوحة: أسامي وأرقام أقرب 5 نتايج للاسم اللي طلبته بس، مش كل جهات الاتصال. مفيش حاجة بتتبعت من غير ما تسأل، وأي تعديل بيستنى «نفّذ». الملفات الكبيرة اللي بتترفع لجوجل بتتمسح من عندهم بعد يومين، والمرفقات مش بتدخل النسخة الاحتياطية.</p></section>';
     h+=pCaps();
     var L=A.log(),q=norm(ui.aiq||''),list=L.filter(function(e){return !q||norm(e.h+' '+e.l).indexOf(q)>-1});
     h+='<section class="card"><h2>اللي عمله المساعد</h2>'+(L.length>5?'<input class="field" id="aiq" type="search" value="'+esc(ui.aiq||'')+'" placeholder="دوّر في التعديلات" aria-label="دوّر في تعديلات المساعد">':'');
@@ -655,6 +655,8 @@ textarea.field{padding:10px 12px;font-family:inherit}
     ['dev','🔋','البطارية والمساحة','نسبة الشحن والمساحة الفاضية.','']];
   var PS={native:false,s:{},wait:null};
   function psN(){var N=window.YawmiNative;return N&&N.phone&&N.isNative&&N.isNative()?N.phone:null}
+  // التقويم: القراية والإضافة إذنين، واللي كان سامح بالقراية بس قبل التحديث بيفضل يقرا
+  function pst(c){var s=PS.s;if(c[0]!=='cal')return s[c[4]];return s.calendar==='granted'&&s.calendarWrite==='granted'?'granted':s.calendar==='granted'?'read':'denied'}
   function psRead(){var F=psN();if(!F)return;F.status().then(function(r){if(!r||!r.ok)return;PS.native=true;PS.s=r;if(ui.page==='ai')render()})}
   (function(){if(document.getElementById('cap-css'))return;var c=document.createElement('style');c.id='cap-css';
     c.textContent='.cap{border-top:1px solid var(--line);padding:10px 0}.cap:first-of-type{border-top:0}.cap-h{display:flex;align-items:center;gap:10px;min-height:44px}.cap-h .ic{font-size:22px;width:30px;text-align:center;flex:none}.cap-h .tx{flex:1}.cap-h b{display:block}.cap-h small{color:var(--muted);font-size:13px;display:block;line-height:1.45}'
@@ -662,8 +664,8 @@ textarea.field{padding:10px 12px;font-family:inherit}
     document.head.appendChild(c)})();
   function pCaps(){var P=st.ai.phone||{},h='<section class="card"><h2>المساعد والتليفون</h2><p class="hint">اختار المساعد يوصل لإيه. كله مقفول لحد ما تفتحه، وتقدر تقفله في أي وقت. البيانات بتتقري لما تسأل بس، وأي فعل (منبه، موعد، مكالمة، رسالة) بيسألك عليه الأول.</p>';
     if(!PS.native)h+='<p class="hint">ده بيشتغل على التليفون بس.</p>';
-    PCAP.forEach(function(c){var on=!!P[c[0]],ps=PS.s[c[4]],need=PS.native&&c[4]&&ps!=='granted'&&ps!=='unsupported',chip='';
-      if(PS.native)chip=!c[4]?'<span class="chip ok">مش محتاج إذن</span>':ps==='unsupported'?'<span class="chip no">التليفون ده ما بيدعمهاش</span>':ps==='granted'?'<span class="chip ok">مسموح في التليفون</span>':'<span class="chip no">لسه مش مسموح</span>';
+    PCAP.forEach(function(c){var on=!!P[c[0]],ps=pst(c),need=PS.native&&c[4]&&ps!=='granted'&&ps!=='unsupported',chip='';
+      if(PS.native)chip=!c[4]?'<span class="chip ok">مش محتاج إذن</span>':ps==='unsupported'?'<span class="chip no">التليفون ده ما بيدعمهاش</span>':ps==='granted'?'<span class="chip ok">مسموح في التليفون</span>':ps==='read'?'<span class="chip no">القراية مسموحة، الإضافة لأ</span>':'<span class="chip no">لسه مش مسموح</span>';
       h+='<div class="cap"><label class="cap-h" for="g-ai.phone.'+c[0]+'"><span class="ic" aria-hidden="true">'+c[1]+'</span><span class="tx"><b>'+c[2]+'</b><small>'+c[3]+'</small>'+chip+'</span><input class="switch" type="checkbox" id="g-ai.phone.'+c[0]+'" data-cap="'+c[0]+'"'+(on?' checked':'')+'></label>';
       if(on&&need)h+='<div class="cap-b"><span class="hint" style="margin:0">مفتوح هنا بس التليفون لسه ما سمحش.</span><button type="button" class="btn primary" data-act="capask" data-cap="'+c[0]+'">'+(c[0]==='usage'?'افتح إعدادات التليفون':'اسمح')+'</button></div>';
       if(on&&(c[0]==='call'||c[0]==='sms')&&!P.contacts)h+='<p class="hint warn" style="margin:6px 40px 0 0">افتح «جهات الاتصال» كمان، عشان يعرف يوصل للاسم.</p>';
@@ -674,11 +676,11 @@ textarea.field{padding:10px 12px;font-family:inherit}
   function capAsk(c){var F=psN(),cap=PCAP.filter(function(x){return x[0]===c})[0];if(!F||!cap||!cap[4])return;
     if(c==='usage')PS.wait=c;
     F.ask({what:cap[4]}).then(function(r){if(c==='usage'){if(!r||!r.ok){PS.wait=null;keep(function(){ui.capnote='ما قدرتش أفتح إعدادات التليفون. افتحها من: الإعدادات › التطبيقات › الوصول الخاص › الوصول لبيانات الاستخدام.';ui.capwarn=true})}else keep(function(){});return}
-      var ok=r&&r.ok&&r.state==='granted';if(r&&r.ok&&r.state)PS.s[cap[4]]=r.state;
-      keep(function(){ui.capnote=ok?'تمام، اتسمح.':r&&r.state==='unsupported'?'التليفون ده ما بيدعمش Health Connect.':'التليفون رفض. تقدر تسمح بعدين من إعدادات التليفون › التطبيقات › يومي.';ui.capwarn=!ok});psRead()})}
+      var ok=r&&r.ok&&r.state==='granted';if(r&&r.ok&&r.state&&c!=='cal')PS.s[cap[4]]=r.state;
+      keep(function(){ui.capnote=ok?'تمام، اتسمح.':r&&r.state==='unsupported'?'التليفون ده ما بيدعمش Health Connect.':'التليفون رفض. تقدر تسمح بعدين من إعدادات التليفون › التطبيقات › يومي.'+(c==='sms'?' ولو أندرويد قال «إعداد مقيّد»: إعدادات التليفون › التطبيقات › يومي › ⋮ › «السماح بالإعدادات المقيّدة»، وبعدين دوس «اسمح» تاني.':'');ui.capwarn=!ok});psRead()})}
   $('view').addEventListener('change',function(ev){var c=ev.target.dataset&&ev.target.dataset.cap;if(!c||ev.target.tagName!=='INPUT')return;
     if(!st.ai.phone||typeof st.ai.phone!=='object')st.ai.phone={};st.ai.phone[c]=ev.target.checked;save();ui.capnote='';
-    var cap=PCAP.filter(function(x){return x[0]===c})[0],ps=PS.s[cap[4]];
+    var cap=PCAP.filter(function(x){return x[0]===c})[0],ps=pst(cap);
     if(ev.target.checked&&PS.native&&cap[4]&&ps!=='granted'&&ps!=='unsupported')return capAsk(c);keep(function(){})});
   $('view').addEventListener('click',function(ev){var b=ev.target.closest('[data-act=capask]');if(b)capAsk(b.dataset.cap)});
   // راجع من صفحة «الوصول لبيانات الاستخدام»
