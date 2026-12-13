@@ -582,10 +582,13 @@ public class YawmiAccess extends AccessibilityService {
             }
             showBar("✦ المساعد شغّال · خطوة " + (i + 1) + " من " + n, new String[][] { { "وقّف", "stop" } });
             String res = null;
-            for (int t = 0; t < 2; t++) {
+            // المحادثة ممكن تاخد شوية لحد ما اسمها يظهر فوق: نستنى لحد 6 ثواني قبل ما نقول «مش هي»
+            for (int t = 0; t < 7; t++) {
                 res = step(r, s);
-                if (res == null || res.startsWith("!")) break;
-                sleep(r, 1200);
+                if (res == null) break;
+                boolean wrong = res.equals("!WRONG_CHAT");
+                if (wrong ? t >= 6 : (res.startsWith("!") || t >= 1)) break;
+                sleep(r, wrong ? 1000 : 1200);
                 if (r.cancel) break;
             }
             if (r.cancel) {
@@ -791,9 +794,38 @@ public class YawmiAccess extends AccessibilityService {
     }
 
     /** اسم المحادثة في أعلى الشاشة (ربع الشاشة اللي فوق) */
+    // أرقام بس (والأرقام العربية بتتحول لإنجليزي)
+    static String digits(String s) {
+        if (s == null) return "";
+        StringBuilder o = new StringBuilder();
+        for (char c : s.toCharArray()) {
+            if (c >= '0' && c <= '9') o.append(c);
+            else if (c >= '\u0660' && c <= '\u0669') o.append((char) ('0' + (c - '\u0660')));
+            else if (c >= '\u06F0' && c <= '\u06F9') o.append((char) ('0' + (c - '\u06F0')));
+        }
+        return o.toString();
+    }
+
+    /** العنوان بيطابق الاسم لو: نفس الاسم، أو الاسم ككلمات كاملة جواه («محمد مصطفى» في «محمد مصطفى أحمد»، مش «علي» في «علياء»)، أو نفس الرقم */
+    static boolean titleMatch(String title, String expect) {
+        String t = norm(title);
+        if (t.isEmpty()) return false;
+        for (String alt : expect.split("\\|")) {
+            String q = norm(alt);
+            if (q.isEmpty()) continue;
+            if (t.equals(q) || (" " + t + " ").contains(" " + q + " ")) return true;
+            String dq = digits(alt), dt = digits(title);
+            if (dq.length() >= 7 && dt.length() >= 7) {
+                String a = dq.substring(Math.max(0, dq.length() - 9)), b = dt.substring(Math.max(0, dt.length() - 9));
+                if (a.equals(b)) return true;
+            }
+        }
+        return false;
+    }
+
     private boolean titleHas(AccessibilityNodeInfo root, String expect) {
         String q = norm(expect);
-        if (q.isEmpty()) return true;
+        if (q.isEmpty() && digits(expect).isEmpty()) return true;
         int h = getResources().getDisplayMetrics().heightPixels;
         List<AccessibilityNodeInfo> all = new ArrayList<>();
         flat(root, all, 0);
@@ -802,9 +834,9 @@ public class YawmiAccess extends AccessibilityService {
             Rect b = new Rect();
             n.getBoundsInScreen(b);
             if (b.top > h / 4) continue;
-            String t = norm(n.getText() == null ? null : n.getText().toString());
-            // الاسم لازم يطابق بالظبط (مش جزء منه: «علي» مش «علياء»)، وفي شريط العنوان
-            if (!t.equals(q)) continue;
+            String raw = n.getText() != null ? n.getText().toString() : n.getContentDescription() != null ? n.getContentDescription().toString() : null;
+            // الاسم لازم يطابق ككلمات كاملة أو بالرقم، وفي شريط العنوان
+            if (!titleMatch(raw, expect)) continue;
             if (b.top < h / 8 || inToolbar(n)) return true;
         }
         return false;

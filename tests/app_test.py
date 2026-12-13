@@ -1605,25 +1605,28 @@ async def t_l2(b):
     r=await pg.evaluate("()=>YAI.tools().filter(t=>t.name==='find_contact')[0].read({names:['زززززز']})")
     ok('l2: مفيش اسم قريب',r['matches']==[] and 'اسم تاني' in r['note'],r)
     r=await pg.evaluate("()=>YAI.tools().filter(t=>t.name==='find_contact')[0].read({names:['حمدي']})")
-    ok('l2: البحث بيرجّع الأرقام وواتساب','تقصد مين' in r['note'] and r['matches'][0]['numbers']==[{'number':'+20 100 000 0001','type':'موبايل','whatsapp':True},{'number':'02 0000 0002','type':'شغل','whatsapp':False}],r)
+    ok('l2: البحث بيرجّع الأرقام وواتساب','الاسم واضح' in r['note'] and r['matches'][0]['numbers']==[{'number':'+20 100 000 0001','type':'موبايل','whatsapp':True},{'number':'02 0000 0002','type':'شغل','whatsapp':False}],r)
     PR="(a)=>{var p=YAI.propose(a.n,a.a);return p.error?{e:p.error}:{h:p.h,rows:p.rows,go:p.go,note:p.note||''}}"
     r=await pg.evaluate(PR,{'n':'make_call','a':{'contact_id':'99','number':'0100','via':'phone'}}); ok('l2: شخص مش من البحث مرفوض','find_contact' in r.get('e',''),r)
     r=await pg.evaluate(PR,{'n':'make_call','a':{'contact_id':'1','number':'01099999999','via':'phone'}}); ok('l2: رقم مش بتاعه مرفوض','مش من أرقام' in r.get('e',''),r)
     r=await pg.evaluate(PR,{'n':'make_call','a':{'contact_id':'1','number':'02 0000 0002','via':'whatsapp'}}); ok('l2: واتساب على رقم مالوش واتساب مرفوض','مالوش واتساب' in r.get('e',''),r)
     r=await pg.evaluate(PR,{'n':'make_call','a':{'contact_id':'1','number':'01000000001','via':'whatsapp'}})
-    ok('l2: مفيش كارت قبل ما المستخدم يرد على «تقصد مين؟»','لسه المستخدم ما أكدش' in r.get('e',''),r)
+    ok('l2: اسم واحد واضح: الكارت على طول من غير «تقصد مين؟»',r.get('go')=='اتصل دلوقتي' and 'حمدي عبد الله' in r.get('h',''),r)
+    m=await pg.evaluate("()=>YAI.tools().filter(t=>t.name==='find_contact')[0].read({names:['حمدان','حامد']}).then(r=>[r.note,r.matches.map(x=>[x.contact_id,x.numbers[0].number])])")
+    r=await pg.evaluate(PR,{'n':'make_call','a':{'contact_id':m[1][0][0],'number':m[1][0][1],'via':'phone'}})
+    ok('l2: أكتر من اسم: مفيش كارت قبل ما المستخدم يختار','تقصد مين' in m[0] and 'لسه ما اختارش' in r.get('e',''),[m,r])
     r=await pg.evaluate(PR,{'n':'send_message','a':{'contact_id':'4','number':'01000000005','via':'sms','text':'  '}}); ok('l2: رسالة فاضية مرفوضة','فاضي' in r.get('e',''),r)
     # البحث والمكالمة في نفس الدور: الموديل ما سألش المستخدم، فمفيش كارت
     script[:]=[[{'functionCall':{'name':'find_contact','args':{'names':['سامي']}}}],[{'functionCall':{'name':'make_call','args':{'contact_id':'6','number':'01000000007','via':'phone'}}}],[{'text':'تقصد سامي؟'}]]
     await pg.click('#ai-fab'); await pg.fill('#ai-q','كلّم سامي'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(500)
-    ok('l2: البحث والمكالمة في نفس الدور مرفوضين',await pg.locator('[data-do]').count()==0 and 'ما أكدش' in json.dumps(seen[-1]['contents'][-1],ensure_ascii=False))
+    ok('l2: البحث والمكالمة في نفس الدور مرفوضين',await pg.locator('[data-do]').count()==0 and 'ما اختارش' in json.dumps(seen[-1]['contents'][-1],ensure_ascii=False))
     seen.clear(); await pg.click('[data-new]') if await pg.locator('[data-new]').count() else None
     # المحادثة كاملة: يدوّر، يسأل «تقصد مين؟»، المستخدم يأكد، الكارت، «اتصل دلوقتي»
     script[:]=[[{'functionCall':{'name':'find_contact','args':{'names':['حمدى']}}}],[{'text':'تقصد حمدي عبد الله؟ عادي ولا واتساب؟'}],
                [{'functionCall':{'name':'make_call','args':{'contact_id':'1','number':'+20 100 000 0001','via':'whatsapp'}}}],[{'text':'بدأت.'}]]
     await pg.fill('#ai-q','كلّم حمدى'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(500)
     fd=[f['name'] for f in seen[0]['tools'][0]['functionDeclarations']]; ok('l2: الأدوات المفتوحة بس بتتبعت','find_contact' in fd and 'make_call' in fd and 'send_message' in fd and 'get_health' not in fd,fd)
-    sysi=seen[0]['systemInstruction']['parts'][0]['text']; ok('l2: المساعد بيسأل لحد ما يعرف التفاصيل','تقصد X؟' in sysi and 'عادي ولا واتساب' in sysi)
+    sysi=seen[0]['systemInstruction']['parts'][0]['text']; ok('l2: المساعد سريع وبيسأل بس لو فيه أكتر من اختيار','تقصد X؟' in sysi and 'خليك سريع' in sysi and 'سؤال واحد' in sysi)
     fr=json.dumps(seen[1]['contents'][-1],ensure_ascii=False); ok('l2: نتيجة البحث للموديل (من غير كل جهات الاتصال)','حمدي عبد الله' in fr and 'ماما' not in fr,fr[:300])
     t=await pg.locator('#ai-chat').inner_text(); ok('l2: سؤال «تقصد مين؟» من غير كارت','تقصد حمدي' in t and await pg.locator('[data-do]').count()==0)
     await pg.fill('#ai-q','آه هو، واتساب'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(500)
@@ -1781,7 +1784,7 @@ async def t_l3(b):
     ok('l3: الروتينات وأسامي الشاشة برّه النسخة الاحتياطية',await pg.evaluate("()=>{var d=Y.exportAll().data;return !('yawmi-ai-routines' in d)&&!('yawmi-ai-masks' in d)}"))
     # النتايج التانية
     RA="([st,re])=>{RUN={status:st,reason:re};return YAI.tools().filter(t=>t.name==='phone_task')[0].act({app:'com.whatsapp',steps:[{op:'send',expect:'سامي'}]})}"
-    r=await pg.evaluate(RA,['wrong_chat',None]); ok('l3: المحادثة مش هي','ما اتبعتش حاجة' in r.get('error',''),r)
+    r=await pg.evaluate(RA,['wrong_chat',None]); ok('l3: المحادثة مش هي','ما بعتش حاجة' in r.get('error','') and '«سامي»' in r.get('error','') and r.get('code')=='WRONG_CHAT',r)
     r=await pg.evaluate(RA,['stopped',None]); ok('l3: وقّف','وقّفت' in r.get('error','') and 'من 2' in r['error'],r)
     r=await pg.evaluate(RA,['blocked','BANK']); ok('l3: مقفول: بنوك','صلاحيات حساسة' in r.get('error',''),r)
     r=await pg.evaluate(RA,['failed','مش لاقي «بحث»']); ok('l3: فشل بالسبب','مش لاقي «بحث»' in r.get('error',''),r)
@@ -1812,7 +1815,11 @@ async def t_l3(b):
     w0=await pg.evaluate("()=>CALLS.filter(c=>c[0]==='waText').length")
     x=await pg.evaluate("()=>YAI.tools().filter(t=>t.name==='send_message')[0].act({contact_id:'1',number:'+20 100 000 0001',via:'whatsapp',text:'أنا جاي'}).then(r=>[r,SC.slice(%d),CALLS.filter(c=>c[0]==='waText').length-%d])"%(n0,w0))
     st=x[1][-1][1]['steps'] if x[1] else []
-    ok('l3: واتساب: فتح المحادثة وإرسال بعد التأكد',x[0].get('note')=='✓ اتبعتت لـ حمدي عبد الله على واتساب.' and st==[{'op':'open_url','pkg':'com.whatsapp','url':'https://api.whatsapp.com/send?phone=201000000001&text=%D8%A3%D9%86%D8%A7%20%D8%AC%D8%A7%D9%8A'},{'op':'send','expect':'حمدي عبد الله'}] and x[2]==0,x)
+    ok('l3: واتساب: فتح المحادثة وإرسال بعد التأكد',x[0].get('note')=='✓ اتبعتت لـ حمدي عبد الله على واتساب.' and st==[{'op':'open_url','pkg':'com.whatsapp','url':'https://api.whatsapp.com/send?phone=201000000001&text=%D8%A3%D9%86%D8%A7%20%D8%AC%D8%A7%D9%8A'},{'op':'send','expect':'حمدي عبد الله|201000000001'}] and x[2]==0,x)
+    await pg.evaluate("()=>{RUN={status:'wrong_chat'}}"); w0=await pg.evaluate("()=>CALLS.filter(c=>c[0]==='waText').length")
+    x=await pg.evaluate("()=>YAI.tools().filter(t=>t.name==='send_message')[0].act({contact_id:'1',number:'+20 100 000 0001',via:'whatsapp',text:'أنا جاي'})")
+    ok('l3: واتساب: لو الاسم ما اتأكدش بتتفتح المحادثة والرسالة مكتوبة',await pg.evaluate("()=>CALLS.filter(c=>c[0]==='waText').length")==w0+1 and 'دوس «إرسال»' in x.get('note',''),x)
+    await pg.evaluate("()=>{RUN={status:'done'}}")
     await pg.evaluate("()=>{var s=Y.settings();delete s.ai.ctl.apps['com.whatsapp'];Y.store(Y.K.set,s)}")
     r=await pg.evaluate("()=>YAI.propose('send_message',{contact_id:'1',number:'+20 100 000 0001',via:'whatsapp',text:'أنا جاي'})")
     ok('l3: من غير واتساب مسموح: زي الأول',r.get('go')=='افتح واتساب',r)
