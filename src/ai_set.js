@@ -34,7 +34,9 @@
     ['usage','📱','وقت الاستخدام','كام دقيقة على كل تطبيق النهارده. بيتفتح من إعدادات التليفون.','usage'],
     ['dev','🔋','البطارية والمساحة','نسبة الشحن والمساحة الفاضية.','']];
   var PS={native:false,s:{},wait:null};
-  function psN(){var N=window.YawmiNative;return N&&N.phone&&N.isNative&&N.isNative()?N.phone:null}
+  // صفحة الإعدادات جوه إطار: الجزء الأصلي (native.js) متحمّل في الصفحة الأم بس
+  function natN(){var N=window.YawmiNative;if(!N)try{N=window.parent.YawmiNative}catch(e){}return N&&N.isNative&&N.isNative()?N:null}
+  function psN(){var N=natN();return N&&N.phone?N.phone:null}
   // التقويم: القراية والإضافة إذنين، واللي كان سامح بالقراية بس قبل التحديث بيفضل يقرا
   function pst(c){var s=PS.s;if(c[0]!=='cal')return s[c[4]];return s.calendar==='granted'&&s.calendarWrite==='granted'?'granted':s.calendar==='granted'?'read':'denied'}
   function psRead(){var F=psN();if(!F)return;F.status().then(function(r){if(!r||!r.ok)return;PS.native=true;PS.s=r;if(ui.page==='ai')render()})}

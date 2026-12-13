@@ -51,6 +51,8 @@
   function who(a,wa){var c=byId(a.contact_id),to=phoneNo(a.number);if(!c)return{error:'دوّر على الاسم بـ find_contact الأول، واسأل المستخدم «تقصد مين؟»'};
     if(!to)return{error:'محتاج رقم من أرقام '+c.name};var x=numOf(c,to);if(!x)return{error:'الرقم ده مش من أرقام '+c.name+'. اسأل المستخدم أنهي رقم.'};
     if(wa&&!x.wa)return{error:'الرقم ده مالوش واتساب في جهات الاتصال. اسأل المستخدم: مكالمة عادية؟'};return{c:c,x:x}}
+  // المرحلة 5: الإرسال على واتساب لوحده (ai_screen.js)
+  function auto(){return !!(G.YSCR&&G.YSCR.waPkg())}
   function rowNum(x){return [['الرقم',x.number+' ('+TYPE(x.type)+')']]}
 
   A.addTools([
@@ -88,13 +90,14 @@
         return{h:(w?'🟢':'📞')+' '+via+' مع '+r.c.name,l:'',rows:[['مين',r.c.name]].concat(rowNum(r.x)).concat([['إزاي',via]]),go:'اتصل دلوقتي'}},
       act:function(a){return fresh().then(function(e){if(e)return e;var w=a.via==='whatsapp',r=who(a,w);if(r.error)return r;
         return call(w?'waCall':'callNow',w?{contactId:+r.c.id,to:r.x.number}:{to:r.x.number}).then(function(x){if(x.error)return x;return{note:'✓ بدأت '+(w?'مكالمة الواتساب':'المكالمة')+' مع '+r.c.name+'.'}})})}},
-    {name:'send_message',w:1,on:function(){var p=P();return !!(p.sms&&p.contacts)},d:'رسالة لشخص من جهات الاتصال: SMS بتتبعت على طول، وواتساب بتتفتح المحادثة والرسالة مكتوبة والمستخدم يدوس «إرسال» (أندرويد ما بيسمحش بغير كده). قبلها لازم: المستخدم أكد الشخص، والرقم، وSMS ولا واتساب (اسأله دايمًا)، والنص بالظبط. '+DONE,
+    {name:'send_message',w:1,on:function(){var p=P();return !!(p.sms&&p.contacts)},d:'رسالة لشخص من جهات الاتصال: SMS بتتبعت على طول، وواتساب بتتفتح المحادثة والرسالة مكتوبة (ولو «التحكم في الشاشة» مفتوح وواتساب مسموح، بيدوس «إرسال» لوحده بعد ما يتأكد إن المحادثة صح). قبلها لازم: المستخدم أكد الشخص، والرقم، وSMS ولا واتساب (اسأله دايمًا)، والنص بالظبط. '+DONE,
       p:S({contact_id:str('من find_contact'),number:str('الرقم اللي المستخدم اختاره'),via:{type:'string',enum:['sms','whatsapp']},text:str('نص الرسالة بالظبط زي ما هيتبعت')},['contact_id','number','via','text']),
       pr:function(a){var w=a.via==='whatsapp',r=who(a,w),t=clip(a.text,1000);if(r.error)return r;if(!t)return{error:'نص الرسالة فاضي'};if(w&&!r.x.waNum)return{error:'مش لاقي رقم الواتساب بتاع '+r.c.name+'. اسأل المستخدم: SMS؟'};var q=asked(r.c);if(q)return q;
         var g=/^[\x00-\x7f]*$/.test(t),np=t.length<=(g?160:70)?1:Math.ceil(t.length/(g?153:67));
         return{h:(w?'🟢 واتساب':'💬 رسالة SMS')+' لـ '+r.c.name,l:'',rows:[['لمين',r.c.name]].concat(rowNum(r.x)).concat([['إزاي',w?'واتساب':'SMS'],['النص','«'+t+'»']]),
-          note:w?'واتساب: هتتفتح المحادثة والرسالة مكتوبة، ودوس «إرسال» هناك (أندرويد ما بيسمحش بغير كده).':np>1?'رسالة طويلة: هتتبعت على '+np+' رسايل SMS.':'',go:w?'افتح واتساب':'ابعت'}},
+          note:w&&auto()?'هيفتح محادثة '+r.c.name+' في واتساب ويدوس «إرسال» لوحده. قبل الإرسال بيتأكد إن المحادثة هي «'+r.c.name+'»، وفوق الشاشة شريط «وقّف».':w?'واتساب: هتتفتح المحادثة والرسالة مكتوبة، ودوس «إرسال» هناك (أندرويد ما بيسمحش بغير كده).':np>1?'رسالة طويلة: هتتبعت على '+np+' رسايل SMS.':'',go:w&&!auto()?'افتح واتساب':'ابعت'}},
       act:function(a){return fresh().then(function(e){if(e)return e;var w=a.via==='whatsapp',r=who(a,w),t=clip(a.text,1000);if(r.error)return r;
+        var job=w&&auto()?G.YSCR.waSend(r.c.name,r.x.waNum,t):null;if(job)return job.then(function(x){return x.error?x:{note:'✓ اتبعتت لـ '+r.c.name+' على واتساب.'}});
         if(w)return call('waText',{to:r.x.number,wa:r.x.waNum,body:t}).then(function(x){if(x.error)return x;return{note:'✓ اتفتحت محادثة '+r.c.name+' في واتساب والرسالة مكتوبة. دوس «إرسال».'}});
         return call('sendSms',{to:r.x.number,body:t}).then(function(x){if(x.error)return x;if(x.status==='failed')return{error:'الرسالة ما اتبعتتش (الشبكة رفضتها).'};
           return{note:x.status==='sent'?'✓ اتبعتت لـ '+r.c.name+'.':'اتبعتت، ولسه ما جاش تأكيد من الشبكة.'}})})}}]);

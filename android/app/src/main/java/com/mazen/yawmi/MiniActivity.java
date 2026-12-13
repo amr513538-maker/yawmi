@@ -21,6 +21,7 @@ public class MiniActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(PhonePlugin.class);
         registerPlugin(HomePlugin.class);
+        registerPlugin(ScreenPlugin.class);
         config = miniConfig();
         super.onCreate(savedInstanceState);
         getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));

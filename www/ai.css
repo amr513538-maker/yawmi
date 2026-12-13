@@ -43,3 +43,6 @@
 
 /* ملخص قبل التأكيد (مكالمة، رسالة، منبه، موعد) */
 .ai-sum{margin:6px 0 2px;display:flex;flex-direction:column;gap:3px;font-size:14px}.ai-sum div{display:flex;gap:8px}.ai-sum dt{color:var(--muted);min-width:52px;flex:none}.ai-sum dd{margin:0;font-weight:700;overflow-wrap:anywhere}
+/* المرحلة 5: معاينة نص الشاشة قبل ما يتبعت */
+.ai-scr{margin:8px 12px 0;border:1px solid var(--line);border-radius:12px;padding:10px;background:var(--surface);display:flex;flex-direction:column;gap:6px}.ai-scr small{color:var(--muted);font-size:12.5px;line-height:1.5}
+.ai-scrt{max-height:150px;overflow:auto;font-size:13px;line-height:1.55;background:var(--bg,transparent);border-radius:8px;padding:6px 8px;border:1px dashed var(--line);overflow-wrap:anywhere}

@@ -6,7 +6,10 @@
   // نافذة الشات الصغيرة (mini.html): من غير زرار، وبتقفل النافذة نفسها
   var MINI=window.YAI_MINI||null,H=N&&N.home,CK='yawmi-ai-chat';
   var MAX=15*1024*1024,BIGMAX=200*1024*1024,LONG=40;
-  var S={open:false,rev:0,msgs:[],busy:false,att:[],menu:false,lis:false,rec:null,chat:null,errs:[],draft:''},seq=0;
+  var S={open:false,rev:0,msgs:[],busy:false,att:[],menu:false,lis:false,rec:null,chat:null,errs:[],draft:'',scr:null,grab:false},seq=0;
+  // المرحلة 5: «اسأل عن الشاشة» و«حدّد جزء» في النافذة الصغيرة بس (ai_screen.js)
+  function X(){return window.YSCR||null}
+  function canScr(){var x=X();return !!(MINI&&x&&x.on()&&x.native())}
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function fmtText(t){return esc(t).replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')}
   var PN={gemini:'Gemini',claude:'Claude',or:'OpenRouter'};
@@ -27,7 +30,7 @@
     if(!o&&S.rev>0){S.rev=0;S.msgs=[];S.chat=null;return}
     var msgs=S.msgs.slice(-60).map(function(m){if(m.t!=='p')return{t:m.t,x:m.x,att:m.att,key:m.key};
       var cur=m.st==='wait'&&S.chat&&m.chat===S.chat&&S.chat.wait&&m.pend===S.chat.wait.pend;
-      return cur?{t:'p',id:m.id,w:1}:{t:'p',id:m.id,st:m.st==='wait'||m.st==='run'?'end':m.st,pend:m.pend.map(function(p){return{id:p.id,P:{h:p.P.h,l:p.P.l,items:p.P.items,rows:p.P.rows,note:p.P.note,go:p.P.go},st:m.st==='wait'&&p.st==='wait'?'no':m.st==='run'&&p.st==='wait'?'run':p.st,log:p.log,u:p.u,ext:p.ext,note:p.note,err:p.err}})}});
+      return cur?{t:'p',id:m.id,w:1}:{t:'p',id:m.id,st:m.st==='wait'||m.st==='run'?'end':m.st,pend:m.pend.map(function(p){return{id:p.id,P:{h:p.P.h,l:p.P.l,items:p.P.items,rows:p.P.rows,note:p.P.note,go:p.P.go,rt:p.P.rt},saved:p.saved,st:m.st==='wait'&&p.st==='wait'?'no':m.st==='run'&&p.st==='wait'?'run':p.st,log:p.log,u:p.u,ext:p.ext,note:p.note,err:p.err}})}});
     var d={rev:Date.now(),seq:seq,msgs:msgs,chat:S.chat?S.chat.dump():null},j=JSON.stringify(d);if(j.length>1500000){d.chat=null;j=JSON.stringify(d)}
     localStorage.setItem(CK,j);S.rev=d.rev;if(window.YHome)window.YHome.soon()}catch(e){}}
   function newer(){try{var o=JSON.parse(localStorage.getItem(CK)||'null');return !!o&&o.rev>S.rev}catch(e){return false}}
@@ -47,6 +50,7 @@
     h+='<ul class="ai-pl">'+m.pend.map(function(p,i){var P=p.P;return '<li>'+(wait?'<label class="ai-ck"><input type="checkbox" data-pick="'+i+'"'+(p.pick!==false?' checked':'')+'> ':'<span>')+esc(P.h)+(P.l?'<small>'+esc(P.l)+'</small>':'')+(wait?'</label>':'</span>')
       +(P.items?'<ul class="ai-det">'+P.items.map(function(x,j){return '<li><span class="nm" dir="auto">'+esc(x.name)+'<small>'+x.p+' جم بروتين · '+x.kc+' سعرة للـ'+esc(x.unit)+(x.fid?' · من مكتبتك':'')+'</small></span>'+(wait?'<span class="ai-stp"><button type="button" data-q="'+i+':'+j+':-0.5" aria-label="نقّص '+esc(x.name)+'"'+(x.qty<=0.5?' disabled':'')+'>−</button><b aria-live="polite">'+x.qty+'</b><button type="button" data-q="'+i+':'+j+':0.5" aria-label="زوّد '+esc(x.name)+'">+</button></span>':'<b>'+x.qty+'</b>')+'</li>'}).join('')+'</ul>':'')
       +(P.rows&&P.rows.length?'<dl class="ai-sum">'+P.rows.map(function(r){return '<div><dt>'+esc(r[0])+'</dt><dd dir="auto">'+esc(r[1])+'</dd></div>'}).join('')+'</dl>':'')+(wait&&P.note?'<small>'+esc(P.note)+'</small>':'')+(p.st==='done'&&p.ext?'<small>'+esc(p.note||'اتعمل على التليفون.')+'</small>':'')+(p.st==='run'&&m.st!=='run'?'<small>النافذة اتقفلت وهو بينفّذ. شوف «اللي عمله المساعد» في الإعدادات.</small>':'')+(p.st==='fail'?'<small>ما اتنفّذش'+(p.err?': '+esc(p.err):'')+'</small>':'')+(!wait&&m.st!=='run'&&p.st==='no'?'<small>ما اتنفّذش</small>':'')
+      +(p.st==='done'&&p.ext&&P.rt&&X()?(p.saved?'<small>اتحفظ روتين. تلاقيه في الإعدادات › المساعد يتحكم في الشاشة.</small>':'<button type="button" class="ai-btn sm" data-rt="'+m.id+':'+i+'">احفظه روتين</button>'):'')
       +(p.st==='done'&&p.log&&!p.ext&&!p.u?'<button type="button" class="ai-btn sm" data-undo="'+esc(p.log)+'">ارجع فيه</button>':'')+(p.u?'<small>اترجع فيه</small>':'')+'</li>'}).join('')+'</ul>';
     if(wait)h+='<div class="ai-row"><button type="button" class="ai-btn p" data-do="'+m.id+'"'+(S.busy?' disabled':'')+'>'+esc(m.pend.length===1&&m.pend[0].P.go||'نفّذ')+'</button><button type="button" class="ai-btn" data-no="'+m.id+'"'+(S.busy?' disabled':'')+'>لأ</button></div>';
     return h+'</div>'}
@@ -66,6 +70,8 @@
     box.innerHTML='<div class="ai-sheet" data-a="bg"><section class="ai-sh" role="dialog" aria-modal="true" aria-labelledby="ai-t"><header class="ai-shh"><span><b id="ai-t">'+(MINI?'مساعد يومي':'المساعد')+'</b><small>'+(MINI?(MINI.from==='home'?'من الشاشة الرئيسية':'فوق التطبيق اللي انت فيه'):PN[c.prov])+(hasKey()?'':' · لسه مفيش مفتاح')+' · أي تعديل بيستنى «نفّذ»</small></span>'
       +(S.msgs.length?'<button type="button" class="ai-btn" data-a="new">محادثة جديدة</button>':'')+'<button type="button" class="ai-btn" data-a="close" aria-label="اقفل المساعد">اقفل ✕</button></header>'
       +'<div class="ai-chat" id="ai-chat" aria-live="polite">'+chatHtml()+'</div>'
+      +(canScr()&&!S.scr?'<div class="ai-chips"><button type="button" data-a="scr"'+(S.busy||S.grab?' disabled':'')+'>🔎 اسأل عن الشاشة</button><button type="button" data-a="reg"'+(S.busy||S.grab?' disabled':'')+'>✂️ حدّد جزء</button></div>':'')
+      +(S.scr?scrHtml():'')
       +(MINI?'':'<div class="ai-chips">'+CH.map(function(x,i){return '<button type="button" data-chip="'+i+'"'+(S.busy?' disabled':'')+'>'+esc(x[0])+'</button>'}).join('')+'</div>')
       +(S.menu?'<div class="ai-menu"><button type="button" data-att="cam"><span aria-hidden="true">📷</span>كاميرا</button><button type="button" data-att="gal"><span aria-hidden="true">🖼️</span>صور وفيديو</button><button type="button" data-att="file"><span aria-hidden="true">📄</span>ملف (PDF، أوفيس، صوت)</button><button type="button" data-att="voice"><span aria-hidden="true">🎙️</span>سجّل فويس</button></div>':'')
       +(S.att.length?'<div class="ai-att">'+S.att.map(function(x,i){return '<span>'+esc(x.label)+' <button type="button" data-attdel="'+i+'" aria-label="شيل '+esc(x.label)+'">×</button></span>'}).join('')+'</div>':'')
@@ -78,6 +84,11 @@
       +'</section></div>';
     var ch=document.getElementById('ai-chat');ch.scrollTop=ch.scrollHeight;var q2=document.getElementById('ai-q');if(q2)q2.value=S.draft;
     if(fk){var nf=box.querySelector(fk);if(nf&&nf.disabled)nf=nf.parentNode.querySelector('button:not([disabled])');if(nf)nf.focus()}}
+  // معاينة نص الشاشة قبل ما يتبعت: بعد إخفاء الأسامي والأرقام
+  function scrHtml(){var c=S.scr;return '<div class="ai-scr" role="group" aria-label="نص الشاشة"><b>ده اللي هيتبعت من شاشة '+esc(c.app)+':</b><div class="ai-scrt" dir="auto" tabindex="0">'+c.lines.slice(0,80).map(esc).join('<br>')+(c.lines.length>80?'<br>…':'')+'</div>'
+    +'<small>نص بس، من غير صورة. الأسامي اللي في جهات الاتصال بقت «شخص 1، 2…»، والأرقام والروابط والإيميلات اتخبت.'+(c.password?' خانة كلمة السر ما اتقريتش.':'')+'</small><div class="ai-row"><button type="button" class="ai-btn p" data-a="scrok">ضيفه للرسالة</button><button type="button" class="ai-btn" data-a="scrno">لأ</button></div></div>'}
+  function grab(region){var x=X();if(!x||S.grab)return;S.grab=true;S.errs=[];render();
+    x.grab(region).then(function(r){S.grab=false;if(r.cancel)return render();if(r.error){err(r.error);return render()}S.scr=r;render()},function(){S.grab=false;err('ما قدرتش أقرا الشاشة.');render()})}
   function tm(s){return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
   function open(){S.open=true;S.errs=[];render();setTimeout(function(){var q=document.getElementById('ai-q');if(q)q.focus()},50)}
   function close(){if(S.lis)micStop();if(S.rec)recStop(false);render();if(MINI){if(H)H.closeMini();return}S.open=false;S.menu=false;render();fab.focus()}
@@ -85,7 +96,7 @@
   // ---- الإرسال
   function chat(){if(!S.chat||S.chat.prov!==A.conf().prov||S.chat.model!==A.modelOf(A.conf().prov))S.chat=new A.Chat();return S.chat}
   function fail(e){S.busy=false;var nokey=e&&e.message==='NOKEY';S.msgs.push({t:'e',x:nokey?'لسه ما حطّيتش مفتاح للمساعد. حطه من الإعدادات › المساعد.':(e&&e.message)||'حصل خطأ.',key:nokey});render()}
-  function got(r,ch){S.busy=false;if(r.text)S.msgs.push({t:'a',x:r.text});if(r.pending&&r.pending.length)S.msgs.push({t:'p',id:++seq,pend:r.pending,st:'wait',chat:ch});
+  function got(r,ch){S.busy=false;if(r.text)S.msgs.push({t:'a',x:X()?X().unmask(r.text):r.text});if(r.pending&&r.pending.length)S.msgs.push({t:'p',id:++seq,pend:r.pending,st:'wait',chat:ch});
     else if(!r.text&&!r.stale)S.msgs.push({t:'e',x:'مفيش رد من الخدمة. جرّب تاني.'});render()}
   function send(text){text=String(text||'').trim();if(S.busy||(!text&&!S.att.length))return;
     if(S.att.some(function(x){return !x.part})){S.errs=['استنى لحد ما المرفقات تجهز.'];return render()}
@@ -106,7 +117,7 @@
       if(r==='changed'){Y.confirm('ترجع فيه برضه؟','البيانات دي اتغيرت تاني بعد ما المساعد عدّلها. لو رجعت فيه، اللي المساعد عمله بس هو اللي هيتشال.',function(){run(true)},'ارجع فيه','لأ');return}
       if(r==='ok'){S.msgs.forEach(function(m){if(m.t==='p')m.pend.forEach(function(p){if(p.log===id)p.u=true})});refresh()}
       else S.msgs.push({t:'e',x:'التعديل ده اترجع فيه قبل كده أو مش موجود في السجل.'});render()}}
-  function fresh(){S.chat=null;S.msgs=[];S.att=[];S.errs=[];S.rev=0;try{localStorage.removeItem(CK)}catch(e){}render()}
+  function fresh(){S.chat=null;S.msgs=[];S.att=[];S.errs=[];S.rev=0;S.scr=null;if(X())X().reset();try{localStorage.removeItem(CK)}catch(e){}render()}
 
   // ---- المرفقات
   function b64(buf){var b=new Uint8Array(buf),s='',i;for(i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)}
@@ -170,6 +181,11 @@
     if(d.a==='set'){if(MINI){if(H)H.openMain({to:'ai-set'});return}close();try{location.hash='prefs'}catch(x){}frame.src='settings.html#ai';return}
     if(d.a==='full'){persist();if(H)H.openMain({to:'chat'});return}
     if(d.a==='menu'){S.menu=!S.menu;return render()}
+    if(d.a==='scr'||d.a==='reg')return grab(d.a==='reg');
+    if(d.a==='scrno'){S.scr=null;return render()}
+    if(d.a==='scrok'){var c=S.scr;S.scr=null;if(c&&S.att.length<10)S.att.push({label:c.label,part:c.part});render();var q4=document.getElementById('ai-q');if(q4)q4.focus();return}
+    if(d.rt){var ix=d.rt.split(':'),m2=S.msgs.filter(function(x){return x.t==='p'&&x.id===+ix[0]})[0],p2=m2&&m2.pend[+ix[1]];if(!p2||!p2.P.rt||p2.saved)return;
+      if(X().addRoutine(p2.P.rt))p2.saved=true;else S.errs=['ما قدرتش أحفظ الروتين (الحد 50).'];return render()}
     if(d.a==='mic'){return S.lis?micStop():micStart()}
     if(d.a==='recno')return recStop(false);if(d.a==='recok')return recStop(true);
     if(d.att){S.menu=false;if(d.att==='voice')return recStart();document.getElementById('ai-'+d.att).click();return render()}

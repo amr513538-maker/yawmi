@@ -247,4 +247,18 @@ const home = {};
 // التطبيق اتفتح من ويدجت أو من الفقاعة وهو شغال أصلًا
 home.onLaunch = (cb) => { if (native()) YawmiHome.addListener('launch', (d) => { try { cb(d || {}); } catch (e) {} }); };
 
-window.YawmiNative = { phone, home, listen, unlisten, locate, sync, test, plan, timer, timerAction, backup, backupDue, status, ask, exit, isNative: native };
+// المرحلة 5: المساعد يشوف الشاشة ويتحكم (ScreenPlugin.java + YawmiAccess.java)
+const YawmiScreen = registerPlugin('YawmiScreen');
+const screen = {};
+['status', 'openSettings', 'config', 'apps', 'read', 'region', 'run', 'cancel', 'log', 'watches', 'watchAdd', 'watchDel'].forEach((m) => {
+  screen[m] = async (o) => {
+    if (!native()) return { native: false };
+    try {
+      return Object.assign({ native: true, ok: true }, await YawmiScreen[m](o || {}));
+    } catch (e) {
+      return { native: true, ok: false, error: String((e && (e.message || e.code)) || e) };
+    }
+  };
+});
+
+window.YawmiNative = { phone, home, screen, listen, unlisten, locate, sync, test, plan, timer, timerAction, backup, backupDue, status, ask, exit, isNative: native };

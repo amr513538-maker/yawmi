@@ -1,7 +1,7 @@
   // ---- الإعدادات › المساعد على التليفون: الفقاعة فوق التطبيقات، وويدجت الإحصائيات
   // حالة الفقاعة مصدرها التليفون نفسه (ممكن تتقفل من الإشعار)، فبنسألها كل ما الصفحة تتفتح
   var HB={native:false,perm:false,on:false};
-  function hbH(){var N=window.YawmiNative;return N&&N.home&&N.isNative()?N.home:null}
+  function hbH(){var N=natN();return N&&N.home?N.home:null}
   function hbRead(){var H=hbH();if(!H)return;H.bubbleStatus().then(function(r){if(!r||!r.ok)return;HB.native=true;HB.perm=!!r.perm;HB.on=!!r.on&&!!r.perm;if(ui.page==='phoneai')render()})}
   var WOPT=[['score','رقم النهارده'],['meals','الوجبات'],['block','البلوك الحالي والجاي'],['course','حصة الكورس'],['prayer','الصلاة الجاية']];
   function pPhoneAI(){head('المساعد على التليفون');var h='',on=HB.native&&HB.on;
