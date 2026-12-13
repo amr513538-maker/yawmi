@@ -1338,7 +1338,9 @@ async def t_p4(b):
     # اتغيرت بعده: بيسأل الأول
     ok('p4: الرجوع مرتين ما بيعملش حاجة',await pg.evaluate("()=>YAI.undo(YAI.log()[0].id)")=='gone')
     r=await pg.evaluate("()=>{var a={item_id:'meal:m1',done:true},P=YAI.propose('set_done',a),e=YAI.record(P.h,P.l,YAI.apply('set_done',a,P));var x=Y.day('2026-12-12');x.ate.m2=true;Y.saveDay('2026-12-12',x);var r1=YAI.undo(e.id),r2=YAI.undo(e.id,true),d=Y.day('2026-12-12');return [r1,r2,!!d.ate.m1,!!d.ate.m2]}")
-    ok('p4: لو البيانات اتغيرت بعده بيسأل',r==['changed','ok',False,False],r)
+    ok('p4: الرجوع بيشيل اللي المساعد عمله بس، وتعديلك على حاجة تانية بيفضل',r==['ok','gone',False,True],r)
+    r=await pg.evaluate("()=>{var a={item_id:'meal:m3',done:true},P=YAI.propose('set_done',a),e=YAI.record(P.h,P.l,YAI.apply('set_done',a,P));var x=Y.day('2026-12-12');x.ate.m3=false;Y.saveDay('2026-12-12',x);return [YAI.undo(e.id),YAI.undo(e.id,true)]}")
+    ok('p4: لو نفس الحاجة اتغيرت بعده بيسأل',r==['changed','ok'],r)
     # «لأ»
     seen.clear(); script[:]=[[{'functionCall':{'name':'set_day_type','args':{'type':'off'}}}],[{'text':'ماشي، سبتها.'}]]
     await pg.fill('#ai-q','خلي النهارده أجازة'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(300)
@@ -1393,7 +1395,7 @@ async def t_p4(b):
     # الإعدادات: المفتاح والسجل والنسخة الاحتياطية
     log=[{'id':'a%d'%i,'at':1765550000000+i*60000,'h':('علّم «الفطار»' if i%2 else 'وزن 80'),'l':'12/12/2026','b':{},'a':{}} for i in range(12)]
     ctx,pg=await newctx(b,seed={'yawmi-ai-log':json.dumps(log)}); f=await go(pg,'prefs'); await f.locator('[data-p=ai]').click()
-    v=await f.locator('#view').inner_text(); ok('p4: صفحة المساعد',('المزوّد' in v) and ('اللي عمله المساعد' in v) and ('عرض الكل (12 تعديل)' in v),v[:120])
+    v=await f.locator('#view').inner_text(); ok('p4: صفحة المساعد',('الخدمة' in v) and ('اللي عمله المساعد' in v) and ('عرض الكل (12 تعديل)' in v),v[:120])
     await f.locator('#aiq').fill('وزن'); n=await f.locator('li.aiw').count(); ok('p4: البحث في السجل',n==6,n)
     ok('p4: البحث فاضل فيه الكلام',await f.locator('#aiq').input_value()=='وزن')
     await f.locator('#ai-key').fill('SECRET1'); await f.locator('[data-form=aikey] [type=submit]').click()
@@ -1410,13 +1412,132 @@ async def t_p4(b):
     ok('p4: اختيار موديل Claude','Opus 5.5' in v and 'console.anthropic.com' in v)
     await ctx.close()
 
+async def t_p4r(b):
+    # تصليحات مراجعة المرحلة 4 في واجهة الشات
+    ctx,pg=await newctx(b); q=[]; hold={'on':False}
+    script=[[{'text':''}],
+            [{'functionCall':{'name':'log_food','args':{'meal_id':'m1','items':[{'name':'بيض مسلوق','unit':'بيضة','qty':1,'protein_g':6,'kcal':70}]}}}],
+            [{'text':'تمام.'}]]
+    async def gr(route):
+        q.append(1)
+        if hold['on']:
+            await asyncio.sleep(1.5)
+        try: await route.fulfill(status=200,content_type='application/json',body=gem(script[min(len(q)-1,len(script)-1)]))
+        except Exception: pass
+    await pg.route('**/generativelanguage.googleapis.com/**',gr)
+    await pg.evaluate("()=>YAI.setKey('gemini','K1')")
+    await pg.click('#ai-fab'); await pg.fill('#ai-q','أهلا'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(400)
+    t=await pg.locator('#ai-chat').inner_text(); ok('p4r: الرد الفاضي ليه رسالة','مفيش رد من الخدمة' in t,t[-80:])
+    await pg.fill('#ai-q','سجّل بيضة'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(400)
+    ok('p4r: الكمية ما تنزلش عن نص',await pg.locator('[data-q="0:0:-0.5"]').count()==1)
+    await pg.click('[data-q="0:0:-0.5"]'); await pg.wait_for_timeout(100)
+    ok('p4r: ناقص عند نص بيتقفل والتركيز بيروح لـ«زوّد»',await pg.locator('[data-q="0:0:-0.5"]').is_disabled() and await pg.evaluate("()=>document.activeElement.dataset.q")=='0:0:0.5')
+    await pg.click('[data-q="0:0:0.5"]'); await pg.wait_for_timeout(100)
+    ok('p4r: التركيز بيفضل على نفس الزرار',await pg.evaluate("()=>document.activeElement.dataset.q")=='0:0:0.5')
+    # المسودة بتفضل بعد القفل والفتح
+    await pg.fill('#ai-q','لسه بكتب'); await pg.click('[data-a="close"]'); await pg.click('#ai-fab')
+    ok('p4r: المسودة بتفضل',await pg.input_value('#ai-q')=='لسه بكتب')
+    # محادثة جديدة بتسأل الأول
+    await pg.click('[data-a="new"]'); ok('p4r: محادثة جديدة بتسأل',await pg.locator('.ov .dlg').count()==1)
+    await pg.click('#dlg-no'); ok('p4r: «لأ» بيسيب المحادثة',await pg.locator('#ai-chat .ai-b.u').count()==2)
+    await pg.click('[data-a="new"]'); await pg.click('#dlg-yes'); await pg.wait_for_timeout(100)
+    ok('p4r: «ابدأ جديدة» بيفضّي الشات',await pg.locator('#ai-chat .ai-b.u').count()==0)
+    # «وقّف» وقت الانتظار
+    hold['on']=True; await pg.fill('#ai-q','سؤال طويل'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(200)
+    ok('p4r: زرار «وقّف» وقت الانتظار',await pg.locator('[data-a="stop"]').count()==1)
+    await pg.click('[data-a="stop"]'); await pg.wait_for_timeout(300)
+    t=await pg.locator('#ai-chat').inner_text(); ok('p4r: «وقّف» بيقطع الطلب','وقّفت الطلب' in t and await pg.locator('#ai-form [type=submit]').count()==1,t[-60:])
+    hold['on']=False
+    # مرفق مش مدعوم ومرفق قديم: الرسايل بتتجمع
+    await pg.set_input_files('#ai-file',[{'name':'a.doc','mimeType':'application/msword','buffer':b'x'},{'name':'b.exe','mimeType':'application/octet-stream','buffer':b'x'}])
+    await pg.wait_for_timeout(200); t=await pg.locator('#ai .ai-note').first.inner_text()
+    ok('p4r: أخطاء المرفقات بتتجمع','«a.doc» نوعه قديم' in t and '«b.exe» نوعه مش مدعوم' in t,t)
+    # مرفق لسه بيتجهز: الإرسال بيستنى
+    await pg.evaluate("()=>{YAIUI.state.att.push({label:'📄 x (بيتجهز…)'})}")
+    n=len(q); await pg.evaluate("()=>YAIUI.send('شوف')"); await pg.wait_for_timeout(200)
+    ok('p4r: ما بيبعتش والمرفق بيتجهز',len(q)==n and 'استنى لحد ما المرفقات تجهز' in await pg.locator('#ai').inner_text())
+    await pg.evaluate("()=>{YAIUI.state.att=[]}")
+    # زرار الرجوع: يقفل التأكيد الأول، وبعدين الشات
+    await pg.click('[data-a="new"]'); r1=await pg.evaluate("()=>yawmiBack()"); c1=await pg.locator('.ov').count()
+    r2=await pg.evaluate("()=>yawmiBack()")
+    ok('p4r: الرجوع بيقفل التأكيد وبعدين الشات',r1=='ai-dlg' and c1==0 and r2=='ai' and await pg.locator('#ai-fab').is_visible(),[r1,c1,r2])
+    # القفل بالرقم السري بيخفي المساعد
+    await pg.evaluate("()=>{var o=document.createElement('div');o.id='lock';document.getElementById('phone').appendChild(o)}"); await pg.wait_for_timeout(100)
+    ok('p4r: تحت القفل الزرار مستخبي',not await pg.locator('#ai-fab').is_visible())
+    await pg.evaluate("()=>document.getElementById('lock').remove()"); await pg.wait_for_timeout(100)
+    ok('p4r: بعد الفتح بيرجع',await pg.locator('#ai-fab').is_visible())
+    # الإعدادات: المفتاح المكتوب بيفضل، و«جرّب» بيجرّب اللي مكتوب
+    f=await go(pg,'prefs'); await f.locator('[data-p=ai]').click(); fr=f
+    keys=[]
+    async def tr(route):
+        keys.append(route.request.headers.get('x-goog-api-key')); await route.fulfill(status=200,content_type='application/json',body=gem([{'text':'ok'}]))
+    await pg.unroute('**/generativelanguage.googleapis.com/**'); await pg.route('**/generativelanguage.googleapis.com/**',tr)
+    await fr.locator('#ai-key').fill('NEWKEY'); await fr.locator('[data-act="aishow"]').click(); await pg.wait_for_timeout(100)
+    ok('p4r: المفتاح المكتوب ما بيضيعش',await fr.locator('#ai-key').input_value()=='NEWKEY')
+    await fr.locator('[data-act="aitest"]').click(); await pg.wait_for_timeout(300)
+    ok('p4r: «جرّب» بيجرّب المكتوب',keys==['NEWKEY'] and await pg.evaluate("()=>YAI.getKey('gemini')")=='K1',keys)
+    v=await fr.locator('#view').inner_text(); ok('p4r: كلام نسخ جوجل الاحتياطي صريح','نسخ جوجل الاحتياطي' in v)
+    # الإعدادات بتقرا من التخزين تاني بعد تعديل المساعد
+    await pg.evaluate("()=>{var s=Y.settings();s.ai.auto=true;Y.store(Y.K.set,s);document.getElementById('frame').contentWindow.postMessage({yawmiRefresh:1},'*')}"); await pg.wait_for_timeout(200)
+    ok('p4r: الإعدادات بتتحدث',await fr.locator('#g-ai\\.auto').is_checked())
+    await ctx.close()
+
+async def t_l2(b):
+    # المستوى 2: المساعد والتليفون (تليفون وهمي)
+    ctx,pg=await newctx(b); seen=[]; script=[]
+    async def gr(route):
+        seen.append(json.loads(route.request.post_data))
+        await route.fulfill(status=200,content_type='application/json',body=gem(script.pop(0) if script else [{'text':'تمام'}]))
+    await pg.route('**/generativelanguage.googleapis.com/**',gr)
+    await pg.evaluate("""()=>{YAI.setKey('gemini','K');window.CALLS=[];var ok=(m,r)=>o=>{CALLS.push([m,o]);return Promise.resolve(Object.assign({native:true,ok:true},r||{}))};
+      YawmiNative.phone={events:ok('events',{events:[{title:'اجتماع الفريق',start:new Date(2026,11,13,9,0).getTime(),end:new Date(2026,11,13,10,0).getTime(),allDay:false,place:'المكتب'}]}),
+        alarm:ok('alarm'),timer:ok('timer'),addEvent:ok('addEvent'),sms:ok('sms'),dial:ok('dial'),device:ok('device',{battery:55,charging:false,freeMB:20480,totalMB:65536}),
+        usage:o=>{CALLS.push(['usage',o]);return Promise.resolve({native:true,ok:false,error:'NO_PERMISSION'})},health:ok('health',{steps:4200,sleepMin:420})}}""")
+    names=await pg.evaluate("()=>YAI.tools().map(t=>t.name)"); ok('l2: أدوات التليفون مقفولة افتراضي',not any(n in names for n in ['get_calendar','set_alarm','draft_sms','get_device']),names)
+    await pg.evaluate("()=>{var s=Y.settings();s.ai.phone.cal=true;s.ai.phone.alarm=true;s.ai.phone.usage=true;Y.store(Y.K.set,s)}")
+    script[:]=[[{'functionCall':{'name':'get_calendar','args':{'date':'2026-12-13'}}},{'functionCall':{'name':'get_phone_usage','args':{}}}],
+               [{'text':'بكرة عندك اجتماع 9. هظبط منبه.'},{'functionCall':{'name':'set_alarm','args':{'time':'08:00','label':'الاجتماع'}}},{'functionCall':{'name':'set_done','args':{'item_id':'meal:m1','done':True}}}],
+               [{'text':'تمام.'}]]
+    await pg.click('#ai-fab'); await pg.fill('#ai-q','عندي إيه بكرة؟'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(500)
+    fd=[f['name'] for f in seen[0]['tools'][0]['functionDeclarations']]; ok('l2: الأدوات المفتوحة بس بتتبعت','get_calendar' in fd and 'set_alarm' in fd and 'draft_sms' not in fd and 'get_health' not in fd,fd)
+    fr=json.dumps(seen[1]['contents'][2],ensure_ascii=False); ok('l2: التقويم بيتقري','اجتماع الفريق' in fr and '13/12/2026' in fr and '9:00 ص' in fr,fr[:300])
+    ok('l2: من غير إذن بيقول للمستخدم يسمح','الإعدادات › المساعد' in fr,fr[-300:])
+    t=await pg.locator('#ai-chat').inner_text(); ok('l2: اقتراح المنبه','منبه 8:00 ص' in t and 'بيفتح تطبيق الساعة' in t,t[-200:])
+    await pg.click('[data-do]'); await pg.wait_for_timeout(400)
+    C=await pg.evaluate("()=>CALLS.filter(c=>c[0]==='alarm')"); ok('l2: «نفّذ» بيفتح الساعة بالوقت',C and C[0][1]['hour']==8 and C[0][1]['minute']==0 and C[0][1]['label']=='الاجتماع',C)
+    L=await pg.evaluate("()=>YAI.log()"); ok('l2: السجل: اتنين بـ id مختلف',len(L)==2 and L[0]['id']!=L[1]['id'] and any(e.get('x') for e in L),L)
+    ok('l2: المنبه مالوش «ارجع فيه»',await pg.locator('[data-undo]').count()==1 and 'أكّد هناك' in await pg.locator('#ai-chat').inner_text())
+    r=json.dumps(seen[2]['contents'][-1],ensure_ascii=False); ok('l2: النتيجة للموديل','اتفتح التطبيق' in r,r[:300])
+    # رقم غلط: بيرجع خطأ للموديل من غير كارت
+    await pg.evaluate("()=>{var s=Y.settings();s.ai.phone.msg=true;s.ai.phone.dev=true;Y.store(Y.K.set,s)}")
+    script[:]=[[{'functionCall':{'name':'draft_sms','args':{'to':'ماما','body':'هتأخر'}}}],[{'text':'محتاج الرقم.'}]]; n0=len(seen)
+    await pg.fill('#ai-q','ابعت لماما'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(400)
+    ok('l2: رقم غلط ما بيعملش كارت','رقم تليفون صحيح' in json.dumps(seen[n0+1]['contents'][-1],ensure_ascii=False) and await pg.locator('[data-do]').count()==0)
+    script[:]=[[{'functionCall':{'name':'draft_sms','args':{'to':'٠١٠٠ ١٢٣ ٤٥٦٧','body':'هتأخر نص ساعة'}}}],[{'text':'اتفتحت.'}]]
+    await pg.fill('#ai-q','ابعت لـ 01001234567'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(400)
+    ok('l2: كارت الرسالة','رسالة لـ 01001234567' in await pg.locator('#ai-chat').inner_text())
+    await pg.click('[data-do]'); await pg.wait_for_timeout(300)
+    C=await pg.evaluate("()=>CALLS.filter(c=>c[0]==='sms')"); ok('l2: الرسايل بتتفتح والنص جاهز',C and C[0][1]=={'to':'01001234567','body':'هتأخر نص ساعة'},C)
+    d=await pg.evaluate("()=>YAI.tools().filter(t=>t.name==='get_device')[0].read({})"); ok('l2: البطارية والمساحة',d=={'battery_percent':55,'charging':False,'free_gb':20,'total_gb':64},d)
+    await ctx.close()
+    # برّه التليفون + صفحة السجل
+    ctx,pg=await newctx(b)
+    r=await pg.evaluate("()=>{var s=Y.settings();s.ai.phone.dev=true;s.ai.phone.alarm=true;s.ai.phone.cal=true;Y.store(Y.K.set,s);return YAI.tools().filter(t=>t.name==='get_device')[0].read({})}")
+    ok('l2: برّه التليفون','على التليفون بس' in json.dumps(r,ensure_ascii=False),r)
+    p=await pg.evaluate("()=>[YAI.propose('set_alarm',{time:'25:00'}).error,YAI.propose('set_timer',{minutes:'1.5'}).h,YAI.propose('add_calendar_event',{title:'دكتور',date:'2026-12-14',time:'16:30'}).h]")
+    ok('l2: التحقق والوصف','HH:MM' in (p[0] or '') and 'مؤقت دقيقة و30 ثانية' in p[1] and '14/12/2026 4:30 م' in p[2],p)
+    await pg.evaluate("()=>{var a={time:'07:00'},P=YAI.propose('set_alarm',a);localStorage.setItem(YAI.LOG,JSON.stringify([{id:'z1',at:Date.now(),h:P.h,l:P.l,x:1}]))}")
+    f=await go(pg,'prefs'); await f.locator('[data-p=ai]').click(); v=await f.locator('#view').inner_text()
+    ok('l2: السجل بيقول اتفتح في تطبيقه ومن غير رجوع','اتفتح في تطبيقه' in v and await f.locator('[data-act=aiundo]').count()==0,v[-300:])
+    await ctx.close()
+
 async def main():
     srv=subprocess.Popen([sys.executable,'-m','http.server',str(PORT)],cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
     try:
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4,t_p4r,t_l2] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])

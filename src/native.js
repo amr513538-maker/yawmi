@@ -1,5 +1,5 @@
 // الجزء الأصلي من يومي: تنبيهات أسبوعية من المخزن الموحد، إشعار المؤقت بأزراره، والنسخ الاحتياطي لملف
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { App } from '@capacitor/app';
@@ -199,8 +199,13 @@ async function listen(onText, onEnd) {
     if (p.speechRecognition !== 'granted') return { native: true, ok: false, why: 'perm' };
     await micOff();
     micSubs.push(await SpeechRecognition.addListener('partialResults', (d) => { if (d && d.matches && d.matches[0] && onText) onText(d.matches[0]); }));
-    micSubs.push(await SpeechRecognition.addListener('listeningState', (d) => { if (d && d.status === 'stopped') { micOff(); if (onEnd) onEnd(); } }));
-    SpeechRecognition.start({ language: 'ar-EG', partialResults: true, popup: false, maxResults: 1 }).catch(() => { micOff(); if (onEnd) onEnd(); });
+    // «stopped» بيوصل قبل آخر نتيجة أحيانًا: نستنى شوية قبل ما نقفل عشان الكلام ما يتقطعش
+    let ended = false;
+    const end = () => { if (ended) return; ended = true; setTimeout(() => { micOff(); if (onEnd) onEnd(); }, 700); };
+    micSubs.push(await SpeechRecognition.addListener('listeningState', (d) => { if (d && d.status === 'stopped') end(); }));
+    SpeechRecognition.start({ language: 'ar-EG', partialResults: true, popup: false, maxResults: 1 })
+      .then((r) => { if (r && r.matches && r.matches[0] && onText) onText(r.matches[0]); })
+      .catch(() => end());
     return { native: true, ok: true };
   } catch (e) {
     return { native: true, ok: false, why: String((e && e.message) || e) };
@@ -212,4 +217,18 @@ async function unlisten() { if (!native()) return; try { await SpeechRecognition
 function exit() { if (native()) App.exitApp(); }
 if (native()) App.addListener('backButton', () => { if (typeof window.yawmiBack === 'function') window.yawmiBack(); else exit(); });
 
-window.YawmiNative = { listen, unlisten, locate, sync, test, plan, timer, timerAction, backup, backupDue, status, ask, exit, isNative: native };
+// المستوى 2: المساعد والتليفون (PhonePlugin.java). برّه التليفون كل حاجة بترجع {native:false}
+const YawmiPhone = registerPlugin('YawmiPhone');
+const phone = {};
+['status', 'ask', 'device', 'events', 'usage', 'health', 'alarm', 'timer', 'addEvent', 'sms', 'dial'].forEach((m) => {
+  phone[m] = async (o) => {
+    if (!native()) return { native: false };
+    try {
+      return Object.assign({ native: true, ok: true }, await YawmiPhone[m](o || {}));
+    } catch (e) {
+      return { native: true, ok: false, error: String((e && (e.message || e.code)) || e) };
+    }
+  };
+});
+
+window.YawmiNative = { phone, listen, unlisten, locate, sync, test, plan, timer, timerAction, backup, backupDue, status, ask, exit, isNative: native };

@@ -546,7 +546,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
   document.addEventListener('click',function(ev){var b=ev.target.closest('[data-set],[data-dt]');if(!b||b.closest('#view'))return;
     keep(function(){if(b.dataset.set)st.look=b.dataset.set;else{st.dtype=b.dataset.dt;ui.open=null}save()})});
   [].forEach.call(document.querySelectorAll('.nav a'),function(a){a.addEventListener('click',function(e){e.preventDefault();if(a.classList.contains('on'))keep(function(){ui.tab='day'})})});
-  window.addEventListener('message',function(ev){if(!ev.data||!ev.data.yawmiRefresh)return;if(Y.clock().today!==TODAY){location.reload();return}st.day=Y.day(TODAY);render()});
+  window.addEventListener('message',function(ev){if(!ev.data||!ev.data.yawmiRefresh)return;if(Y.clock().today!==TODAY){location.reload();return}var f0=Y.food();Object.keys(f0).forEach(function(k){st[k]=f0[k]});st.day=Y.day(TODAY);W=Y.weight();render()});
   window.backStep=function(){
     function q(s){return document.querySelector(s)}
     if(ui.fed!==null)return{form:q('[data-form=fedit]'),run:function(){keep(function(){ui.fed=null})}};

@@ -54,7 +54,7 @@
     // الصلاة: src gps = آخر موقع اتاخد من التليفون (lat/lng/fix)، وإلا المحافظة gov. العدّ في الرقم اليومي = علامة pray
     prayer:{on:true,src:'gps',gov:'cairo',lat:null,lng:null,fix:'',nt:{fajr:true,dhuhr:true,asr:true,maghrib:true,isha:true}},
     // المساعد: المزوّد والموديل والإرسال بالصوت. المفتاح نفسه في yawmi-ai-key لوحده (برّه النسخة الاحتياطية)
-    ai:{prov:'gemini',model:{claude:'claude-opus-5-5',or:''},auto:false},
+    ai:{prov:'gemini',model:{claude:'claude-opus-5-5',or:''},auto:false,phone:{cal:false,health:false,usage:false,alarm:false,dev:false,msg:false}},
     dayEnd:180,exc:[],timer:{warn:10,ask:240,prompt:true},
     shop:[],
     cdef:{steps:['مشاهدة الدرس','تطبيق عملي','تلخيص الدرس'],per:1,cats:['محاسبة','لغات','تقنية']},

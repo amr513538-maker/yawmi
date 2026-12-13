@@ -9,14 +9,14 @@
       out[name]=meth===0?Promise.resolve(data):meth===8?inflate(data):Promise.reject(new Error('method'))}return out}
   function inflate(data){var s=new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return new Response(s).arrayBuffer().then(function(x){return new Uint8Array(x)})}
   function xml(u){return new TextDecoder().decode(u)}
-  function ent(s){return s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#(\d+);/g,function(_,n){return String.fromCharCode(+n)}).replace(/&amp;/g,'&')}
+  function ent(s){return s.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&#x([0-9a-f]+);/gi,function(_,n){return String.fromCodePoint(parseInt(n,16))}).replace(/&#(\d+);/g,function(_,n){return String.fromCodePoint(+n)}).replace(/&amp;/g,'&')}
   function texts(x,tag){var re=new RegExp('<'+tag+'(?:\\s[^>]*)?>([\\s\\S]*?)</'+tag+'>','g'),m,o=[];while((m=re.exec(x)))o.push(ent(m[1]));return o}
   function num(n){var m=/(\d+)\.xml$/.exec(n);return m?+m[1]:0}
   function all(map){var ks=Object.keys(map);return Promise.all(ks.map(function(k){return map[k]})).then(function(v){var o={};ks.forEach(function(k,i){o[k]=xml(v[i])});return o})}
-  function docx(buf){return all(unzip(buf,function(n){return n==='word/document.xml'})).then(function(o){var x=o['word/document.xml']||'';
+  function docx(buf){return all(unzip(buf,function(n){return n==='word/document.xml'})).then(function(o){var x=(o['word/document.xml']||'').replace(/<w:tab\/>/g,'<w:t>\t</w:t>').replace(/<w:(?:br|cr)(?:\s[^>]*)?\/>/g,'<w:t>\n</w:t>');
     return x.split(/<\/w:p>/).map(function(p){return texts(p,'w:t').join('')}).filter(function(t){return t.trim()}).join('\n')})}
   function pptx(buf){return all(unzip(buf,function(n){return /^ppt\/slides\/slide\d+\.xml$/.test(n)})).then(function(o){
-    return Object.keys(o).sort(function(a,b){return num(a)-num(b)}).map(function(k,i){return 'شريحة '+(i+1)+':\n'+o[k].split(/<\/a:p>/).map(function(p){return texts(p,'a:t').join('')}).filter(function(t){return t.trim()}).join('\n')}).join('\n\n')})}
+    return Object.keys(o).sort(function(a,b){return num(a)-num(b)}).map(function(k,i){return 'شريحة '+(i+1)+':\n'+o[k].replace(/<a:br(?:\s[^>]*)?\/>/g,'<a:t>\n</a:t>').split(/<\/a:p>/).map(function(p){return texts(p,'a:t').join('')}).filter(function(t){return t.trim()}).join('\n')}).join('\n\n')})}
   function xlsx(buf){return all(unzip(buf,function(n){return n==='xl/sharedStrings.xml'||/^xl\/worksheets\/sheet\d+\.xml$/.test(n)})).then(function(o){
     var ss=(o['xl/sharedStrings.xml']||'').split(/<\/si>/).map(function(s){return texts(s,'t').join('')});
     return Object.keys(o).filter(function(k){return k.indexOf('worksheets')>-1}).sort(function(a,b){return num(a)-num(b)}).map(function(k,i){

@@ -67,7 +67,7 @@ p.rep("+'<button type=\"button\" class=\"btn primary\" data-act=\"auto\">اقت�
 p.rep("    else if(a==='auto')keep(auto);","    else if(a==='auto')keep(auto);\n    else if(a==='repeat'){var rp=function(){var y=Y.day(Y.addDays(TODAY,-1));st.day.sel=Y.clone(y.sel);st.day.extra=Y.clone(y.extra);save();ui.note='اتنسخت اختيارات امبارح. علّم على اللي أكلته.'};\n      if(Object.keys(st.day.sel).length||Object.keys(st.day.extra).some(function(k){return st.day.extra[k].length}))confirmDel('تستبدل اختيارات النهارده؟','اختيارات وإضافات وجبات النهارده هتتبدل باللي أكلته امبارح.',rp,'استبدل');else keep(rp)}")
 # الرجوع من الخلفية: لو اليوم اتغير الشاشة بتتفتح من جديد، وإلا بتقرا سجل اليوم من التخزين. والحفظ بيعدّل حقول الأكل بس في سجل اليوم
 p.rep("Y.saveDay(TODAY,st.day)}","var cur=Y.day(TODAY);['sel','ate','extra','sup'].forEach(function(k){cur[k]=st.day[k]});Y.saveDay(TODAY,cur);st.day=cur}")
-p.rep("  render();\n})();","  window.addEventListener('message',function(ev){if(!ev.data||!ev.data.yawmiRefresh)return;if(Y.clock().today!==TODAY){location.reload();return}st.day=Y.day(TODAY);render()});\n  render();\n})();")
+p.rep("  render();\n})();","  window.addEventListener('message',function(ev){if(!ev.data||!ev.data.yawmiRefresh)return;if(Y.clock().today!==TODAY){location.reload();return}var f0=Y.food();Object.keys(f0).forEach(function(k){st[k]=f0[k]});st.day=Y.day(TODAY);W=Y.weight();render()});\n  render();\n})();")
 # كارت «مثال»: الزرار للعرض بس، ما بيغيّرش الهدف الحقيقي
 p.rep("""+(s.d?'<button type="button" class="btn primary" data-act="applysc" data-d="'+s.d+'">'+(s.d>0?'زوّد':'قلّل')+' هدف السعرات '+Math.abs(s.d)+'</button><p class="hint">بعد التطبيق، تبويب اليوم هيقترح عليك تضيف أو تشيل إيه بالظبط.</p>':'')""",
       """+(s.d?'<button type="button" class="btn" disabled>'+(s.d>0?'زوّد':'قلّل')+' هدف السعرات '+Math.abs(s.d)+'</button><p class="hint">ده مثال للعرض. الزرار بيشتغل في مراجعتك الحقيقية بعد 14 يوم تسجيل.</p>':'')""")
@@ -225,7 +225,7 @@ i=p.js.rindex(END); p.js=p.js[:i]+'\n'+rd('src/prayer_set.js')+p.js[i:]
 # المساعد: صفحة في الإعدادات قبل الصلاة
 p.rep("['prayer','الصلاة',","['ai','المساعد','المزوّد، المفتاح، الصوت، واللي عمله المساعد','مساعد ذكي ذكاء اصطناعي ai جيميناي gemini claude كلود openrouter مفتاح شات صوت مايك مرفقات'],['prayer','الصلاة',")
 p.rep("function render(){var f={prayer:pPrayer,","function render(){var f={ai:pAI,prayer:pPrayer,")
-p.rep("  function go(p){ui.pnote='';","  function go(p){ui.ainote='';ui.aiq='';ui.aiall=false;ui.aishow=false;ui.pnote='';")
+p.rep("  function go(p){ui.pnote='';","  function go(p){ui.ainote='';ui.aikey=null;ui.aiq='';ui.aiall=false;ui.aishow=false;ui.pnote='';")
 i=p.js.rindex(END); p.js=p.js[:i]+'\n'+rd('src/ai_set.js')+p.js[i:]
 shell('settings',p.js+rd('src/zoom.js'),'الإعدادات',css=('train.css','notif_days.css'))
 print('built today, food, settings')
@@ -464,7 +464,7 @@ p.sub(r"\n    else if\(a==='fix'\)keep\(function\(\)\{st\.fixes\[k\]=true;save\(
 p.rep("  $('view').addEventListener('change',function(ev){var t=ev.target;if(!t.dataset.pic||!t.files||!t.files[0])return;try{ui.pics[t.dataset.pic]=URL.createObjectURL(t.files[0])}catch(e){}keep(function(){})});\n","")
 p.rep(",merr:'',pics:{}};",",merr:''};")
 shell('progress','var YW=window.Y;\n'+p.js,'المتابعة',css=('progress_train.css',))
-for f in ['core.js','prayer.js','ai.js','ai_ui.js','ai.css','office.js','app.css','train.css','progress_train.css','food_prov.css','food_protein.css','food_lib.css','notif_days.css','foodlib.js']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
+for f in ['core.js','prayer.js','ai.js','ai_phone.js','ai_ui.js','ai.css','office.js','app.css','train.css','progress_train.css','food_prov.css','food_protein.css','food_lib.css','notif_days.css','foodlib.js']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
 # صور التمارين (Free Exercise DB، ملكية عامة): src/ex → www/ex
 os.makedirs(os.path.join(R,'www','ex'),exist_ok=True)
 for f in sorted(os.listdir(os.path.join(R,'src','ex'))):
