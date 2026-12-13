@@ -2130,6 +2130,7 @@ async def t_local(b):
     await pg.fill('#ai-q','إزيك 😀'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(500)
     c=await pg.evaluate("()=>window.__L.calls.filter(function(c){return c[0]==='chat'}).map(function(c){return c[1]})")
     ok('local: الرسالة راحت للموديل اللي على التليفون',len(c)==1 and c[0]['m']=='e4b' and c[0]['text']=='إزيك 😀' and c[0]['hist']==[] and 'مساعد يومي' in c[0]['sys'],c)
+    ok('local: الموديل عارف هو جوه يومي وإيه اللي المساعد الأونلاين يقدر يعمله',all(w in c[0]['sys'] for w in ['جوه تطبيق «يومي»','ما تقولش عن نفسك «نموذج لغة»','يبعت رسايل واتساب','من شركة Anthropic','ما تألّفش معلومات']),c[0]['sys'][-300:])
     ok('local: الرد ظهر','مثال: أهلًا يا صاحبي' in await pg.locator('#ai-chat').inner_text())
     await pg.fill('#ai-q','تاني'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(500)
     c=await pg.evaluate("()=>window.__L.calls.filter(function(c){return c[0]==='chat'}).map(function(c){return c[1]})")
