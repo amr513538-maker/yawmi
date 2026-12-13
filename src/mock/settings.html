@@ -302,7 +302,7 @@ textarea.field{padding:10px 12px;font-family:inherit}
   function gtime(lab,path){return '<div class="line"><label for="g-'+path+'"><span>'+lab+'</span></label><input class="field" type="time" id="g-'+path+'" data-set="'+path+'" data-time="1" value="'+toVal(getPath(path))+'" style="width:auto;direction:ltr;text-align:center"></div>'}
   function tg(id,lab,on){return '<label class="tgl" for="'+id+'"><span>'+lab+'</span><input class="switch" type="checkbox" id="'+id+'"'+(on?' checked':'')+'></label>'}
   function readEd(){var d=ui.draft,g=function(id){return $(id)};if(!d)return;
-    if(g('ed-n'))d.n=g('ed-n').value.trim();if(g('ed-s')){var s=parse(g('ed-s').value),e=parse(g('ed-e').value);var cut=+st.dayEnd||0;if(!isNaN(s))d.s=s<cut?s+1440:s;if(!isNaN(e))d.e=d.s>=1440?e+1440:(e<=d.s&&e<=cut?e+1440:e)}
+    if(g('ed-n'))d.n=g('ed-n').value.trim();if(g('ed-s')){var s=parse(g('ed-s').value),e=parse(g('ed-e').value);var cut=+st.dayEnd||0;if(!isNaN(s))d.s=s<cut?s+1440:s;if(!isNaN(e))d.e=d.s>=1440?e+1440:(e<=d.s&&(e<=cut||e<720)?e+1440:e)}
     if(g('ed-shift'))d.shift=g('ed-shift').checked;d.timer=g('ed-timer').checked;d.study=g('ed-study').checked;d.rest=g('ed-rest').checked;d.locked=g('ed-locked').checked;if(g('ed-smin'))d.studyMin=+g('ed-smin').value;
     d.tasks.forEach(function(t,i){if(g('tk-'+i)){t.t=g('tk-'+i).value.trim();t.m=g('tm-'+i).value}})}
 
@@ -468,9 +468,10 @@ textarea.field{padding:10px 12px;font-family:inherit}
     if(k==='marks')keep(function(){readMarks();var d=ui.mdraft,tot=d.filter(function(m){return m.on}).reduce(function(a,m){return a+m.p},0);
       if(d.some(function(m){return !m.n}))ui.perr='كل علامة لازم يكون لها اسم.';else if(d.some(function(m){return m.p<0||m.p>100}))ui.perr='النقط من 0 لـ100.';else if(tot!==100)ui.perr='مجموع العلامات الشغالة '+tot+'، ولازم 100. '+(tot>100?'نقّص '+(tot-100)+'.':'زوّد '+(100-tot)+'.');
       else{st.marks=clone(d);ui.mdraft=null;save();ui.note='اتحفظت العلامات. الرقم اليومي هيتحسب بيها.'}});
+    if(k==='me'&&!ui.goalOk&&$('me-goal').value===''&&String(st.me.goal||'')!==''){var fm=ev.target;confirmDel('تمسح هدف الوزن؟','هدف '+esc(st.me.goal)+' كجم هيتشال من هنا ومن المتابعة.',function(){ui.goalOk=true;try{fm.requestSubmit()}finally{ui.goalOk=false}},'امسح');return}
     if(k==='me')keep(function(){var h=+$('me-h').value,g=$('me-goal').value,s=$('me-s').value,e=$('me-e').value;
       if(!(h>=120&&h<=230))ui.perr='الطول من 120 لـ230 سم.';else if(g!==''&&!(+g>=40&&+g<=150))ui.perr='هدف الوزن من 40 لـ150 كجم.';else if(!s||!e||e<=s)ui.perr='نهاية الخطة لازم تكون بعد بدايتها.';
-      else{var nm=$('me-name').value.trim(),sv=function(){st.me={name:nm,height:h,goal:g,start:s,end:e,rate:st.me.rate};save();ui.note='اتحفظت بياناتك.'};if(g===''&&String(st.me.goal||'')!==''){var og=st.me.goal;setTimeout(function(){confirmDel('تمسح هدف الوزن؟','هدف '+esc(og)+' كجم هيتشال من هنا ومن المتابعة.',function(){sv()},'امسح')},0);return}sv()}})});
+      else{var nm=$('me-name').value.trim(),sv=function(){st.me={name:nm,height:h,goal:g,start:s,end:e,rate:st.me.rate};save();ui.note='اتحفظت بياناتك.'};sv()}})});
   [].forEach.call(document.querySelectorAll('.nav a'),function(a){a.addEventListener('click',function(e){e.preventDefault();if(a.classList.contains('on'))go('home')})});
   render();
 })();

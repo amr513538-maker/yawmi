@@ -1137,13 +1137,35 @@ async def t_p1b(b):
     hint=await f.locator('text=الـ7 أيام الجاية').count(); ok('p1: قائمة الشراء من الأيام الجاية',hint>=1)
     await ctx.close()
 
+async def t_p1c(b):
+    # ملاحظات المراجعة: يوم فيه الحصة بس محسوب، مسح علامات اليوم بيشيل الحصة، الحصة الملغية لو اتعلّم عليها، ودمج الحصة في نفس اليوم
+    ctx,pg=await newctx(b); f=pg.frame_locator('#frame')
+    cid=await pg.evaluate("()=>{var r=null;Y.dayItems('2026-12-12').blocks.forEach(o=>o.items.forEach(x=>{if(x.k==='course')r=[x.id,o.b.id]}));return r}")
+    async def box():
+        if not await f.locator(f'[data-id="{cid[0]}"]').count(): await f.locator(f'[data-open="{cid[1]}"]').first.click()
+        return f.locator(f'[data-id="{cid[0]}"]')
+    await pg.evaluate("id=>{var d=Y.day('2026-12-12');d.skip=[id];Y.saveDay('2026-12-12',d)}",cid[0]); f=await go(pg,'food'); f=await go(pg,'today')
+    await (await box()).check(); dy=await ls(pg,'yawmi-day-2026-12-12')
+    ok('p1c: علامة الحصة بتشيلها من الملغي',cid[0] not in (dy.get('skip') or []),dy.get('skip'))
+    has=await pg.evaluate("()=>{var d=Y.day('2026-12-12');d.skip=[];Y.saveDay('2026-12-12',d);return Y.record('2026-12-12').has}")
+    ok('p1c: يوم فيه الحصة بس محسوب في المتابعة',has is True)
+    f=await go(pg,'food'); f=await go(pg,'today')
+    await f.locator('#reset').click(); txt=one(await f.locator('.dlg').inner_text()); await f.locator('#dlg-yes').click(); L=await ls(pg,'yawmi4-lib')
+    ok('p1c: مسح علامات اليوم بيشيل الحصة كمان','وحصة «المحاسبة» المتسجلة' in txt and L['log']==[],(txt,L['log']))
+    await pg.evaluate("()=>{var db=Y.lib();db.log=[{d:'2026-12-12',ms:0,n:0,nums:[],id:'acc',t:1}];localStorage.setItem('yawmi4-lib',JSON.stringify(db))}")
+    f=await go(pg,'courses'); await f.locator('[data-id=acc]').first.click(); await pg.wait_for_timeout(200)
+    v=await f.locator('#view').inner_text()
+    ok('p1c: سجل الحصة الفاضي من غير «· فيديو»','· فيديو' not in v,v[-300:])
+    nm=await pg.evaluate("()=>[Y.num('1,234'),Y.num('12,5')]"); ok('p1c: فاصلة الآلاف والكسر',nm==[1234,12.5],nm)
+    await ctx.close()
+
 async def main():
     srv=subprocess.Popen([sys.executable,'-m','http.server',str(PORT)],cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
     try:
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])

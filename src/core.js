@@ -16,7 +16,7 @@
   // جمع العدد بالعربي: 1 «يوم واحد»، 2 «يومين»، 3–10 «3 أيام»، 11+ «11 يوم». الصفر بالمفرد
   function plural(n,one,two,few,many){n=+n||0;many=many||String(one).split(' ')[0];var a=Math.abs(n)%100;return n===1?one:(n===2?two:n+' '+(a>=3&&a<=10?few:many))}
   // رقم من كتابة المستخدم: الأرقام العربي والفارسي، والفاصلة العشرية (٫ أو ,). غير كده NaN
-  function num(v){v=String(v==null?'':v).trim().replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).replace(/[\u06F0-\u06F9]/g,function(c){return c.charCodeAt(0)-0x6F0}).replace(/[\u066B,]/g,'.');return /^\d+(\.\d+)?$|^\.\d+$/.test(v)?+v:NaN}
+  function num(v){v=String(v==null?'':v).trim().replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).replace(/[\u06F0-\u06F9]/g,function(c){return c.charCodeAt(0)-0x6F0}).replace(/\u066B/g,'.');v=/^\d{1,3}(,\d{3})+$/.test(v)?v.replace(/,/g,''):v.replace(/,/g,'.');return /^\d+(\.\d+)?$|^\.\d+$/.test(v)?+v:NaN}
   function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}changed(k)}
   var nt=null;
   function changed(k){try{if(window.parent&&window.parent!==window)window.parent.postMessage({yawmiChanged:k},'*')}catch(e){}}
@@ -178,7 +178,7 @@
     var cap=dayEndAt(k,st),mins=function(flag){var ms=0;D.blocks.forEach(function(o){var t=rec.timer[o.b.id];if(o.b[flag]&&t)ms+=(t.acc||0)+(t.start?Math.max(0,Math.min(Date.now(),cap)-t.start):0)});return Math.round(ms/60000)};
     var nx=blocks(typeOf(addDays(k,1),st),st)[0],nw=day(addDays(k,1)).wake,wake=typeof nw==='number'?nw:(nx?nx.s:390),last=D.blocks[D.blocks.length-1],bed=typeof rec.bed==='number'?rec.bed:(last?last.b.e:1440);
     var o={d:k,off:D.type==='off',meal:of('meal').map(ok),cre:allOk('cre')===true,prep:allOk('prep')===true,sleep:allOk('sleep')===true,noc:!of('course').length,nog:!of('gym').length,
-      gym:allOk('gym')===true,course:allOk('course')===true,bed:bed,wake:wake,hasBed:typeof rec.bed==='number',hasWake:typeof nw==='number',has:hasData(rec),parts:{},na:{}};
+      gym:allOk('gym')===true,course:allOk('course')===true,bed:bed,wake:wake,hasBed:typeof rec.bed==='number',hasWake:typeof nw==='number',has:hasData(rec)||D.lib.done,parts:{},na:{}};
     // نفس حساب شاشة اليوم: العلامة اللي مالهاش بنود في اليوم ده ما بتتحسبش
     (st.marks||[]).forEach(function(m){var l=of(m.k);o.na[m.k]=!l.length;o.parts[m.k]=l.length?l.filter(ok).length/l.length:null});
     if(of('prep').length&&isObj(rec.prep)&&Object.keys(rec.prep).length){var ps=prepState(k,rec,st,f);if(ps.n){o.parts.prep=ps.c/ps.n;o.prep=ps.c===ps.n}}

@@ -13,7 +13,7 @@
     var xl='<text x="'+x(pts[0].d)+'" y="'+(H-6)+'" font-size="11" fill="var(--muted)" text-anchor="middle">'+nice(pts[0].d).slice(0,5)+'</text>'+(pts.length>1?'<text x="'+x(last.d)+'" y="'+(H-6)+'" font-size="11" fill="var(--muted)" text-anchor="middle">'+nice(last.d).slice(0,5)+'</text>':'');
     var lab='<text x="'+x(last.d)+'" y="'+(y(last.m)-10)+'" font-size="12" font-weight="700" fill="var(--ink)" text-anchor="middle">'+num(last.m)+'</text>';
     return '<svg class="lc" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+esc(YW.EXDB[id].n)+': أقصى وزن متوقع من '+num(pts[0].m)+' لـ '+num(last.m)+' كجم">'+g+'<path d="'+path+'" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>'+dots+lab+xl+hits+'</svg>'}
-  function liftCard(id){var x=YW.EXDB[id],h=testHist(id),n=h.length,h2='<div class="lift"><div class="row"><b>'+esc(x.n)+'</b><span class="hint">'+n+(n===1?' قياس':(n<=10?' قياسات':' قياس'))+'</span></div>';
+  function liftCard(id){var x=YW.EXDB[id],h=testHist(id),n=h.length,h2='<div class="lift"><div class="row"><b>'+esc(x.n)+'</b><span class="hint">'+YW.plural(n,'قياس واحد','قياسين','قياسات','قياس')+'</span></div>';
     if(!n)return h2+'<p class="hint">لسه ما سجلتش قياس. بيتسجل من بلوك الجيم في شاشة اليوم، مرة في الأسبوع.</p></div>';
     var last=h[n-1],first=h[0],dm=last.m-first.m,wk=Math.max(1,Math.round(diff(last.d,first.d)/7)),st3=n>=3&&h.slice(-3).every(function(p,i,a){return !i||p.m<=a[0].m+.01});
     h2+=liftChart(id,h);

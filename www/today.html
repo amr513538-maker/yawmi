@@ -243,7 +243,7 @@ button.tagb{cursor:pointer;border-style:dashed}
           h+='<li'+(sk?' class="skipd"':'')+'><label><input type="checkbox" data-id="'+esc(x.id)+'"'+(done(x)?' checked':'')+(rel>0?' disabled':'')+'><span><b class="tx">'+esc(x.t)+'</b>'
             +(x.d&&!(q.from&&x.id.indexOf('sup:')===0)?'<small>'+esc(x.d)+'</small>':'')+(q.from?'<em>منقولة من '+esc(q.from)+'</em>':'')+(sk?'<em>اتلغت النهارده</em>':'')+'</span></label>'+(x.k==='sleep'?sleepRow(x,b):'')+(x.k==='prep'?prepRow(x):'')+'</li>'});
         h+='</ul>'+(b.gym&&view===C.today?gymHtml():'')}
-      if(s==='miss'){var tg2=targetOf();h+='<div class="miss"><div class="miss-row"><span>فاتك '+missed.length+(missed.length===1?' مهمة':' مهام')+'</span><button type="button" class="btn" data-replan="'+b.id+'">أعد التخطيط</button></div>';
+      if(s==='miss'){var tg2=targetOf();h+='<div class="miss"><div class="miss-row"><span>فاتك '+Y.plural(missed.length,'مهمة واحدة','مهمتين','مهام','مهمة')+'</span><button type="button" class="btn" data-replan="'+b.id+'">أعد التخطيط</button></div>';
         if(replan===b.id)h+='<div class="miss-opts"><button type="button" class="btn primary" data-move="'+i+'"'+(view===C.today&&tg2>-1?'':' disabled')+'>انقلهم لـ'+(view===C.today&&tg2>-1?esc(B[tg2].b.n):'بلوك جاي')+'</button><button type="button" class="btn" data-skip="'+i+'">الغيهم النهارده</button></div>';
         h+='</div>'}
       h+='</div></li>'});
@@ -256,12 +256,12 @@ button.tagb{cursor:pointer;border-style:dashed}
     else if(d.skip!==undefined){left(+d.skip).forEach(function(q){if(!has(rec.skip,q.x.id))rec.skip.push(q.x.id)});replan=null;saveDay()}
     else if(d.timer!==undefined||d.btimer!==undefined){b=B[+(d.timer!==undefined?d.timer:d.btimer)].b;toggleTimer(b)}
     else if(d.treset!==undefined||d.btreset!==undefined){b=B[+(d.treset!==undefined?d.treset:d.btreset)].b;Y.confirm('تصفّر المؤقت؟','وقت «'+b.n+'» المتسجل النهارده هيتمسح.',function(){delete rec.timer[b.id];saveDay();tellTimer(b);render()},'صفّر');return}
-    else if(t.id==='reset'){Y.confirm('تمسح علامات اليوم ده؟','كل علامات ومؤقتات يوم '+$('date').textContent+' هتتمسح، ومعاها اللي أكلته في اليوم ده.',function(){var r=Object.keys(rec.timer).some(function(k){return rec.timer[k]&&rec.timer[k].start});rec={};Y.saveDay(view,{});if(r)timerOff();render()},'امسح');return}
+    else if(t.id==='reset'){var rc=D.lib.c?D.lib.c.id:'',rl=rc?Y.courseLog(view,rc):[],rv=rl.reduce(function(a,l){return a+(+l.n||0)},0);Y.confirm('تمسح علامات اليوم ده؟','كل علامات ومؤقتات يوم '+$('date').textContent+' هتتمسح، ومعاها اللي أكلته في اليوم ده'+(rl.length?'، وحصة «'+D.lib.c.name+'» المتسجلة'+(rv?' وفيديوهاتها هترجع «لسه»':''):'')+'.',function(){var r=Object.keys(rec.timer).some(function(k){return rec.timer[k]&&rec.timer[k].start});rec={};Y.saveDay(view,{});if(rl.length)Y.courseMark(view,rc,false);if(r)timerOff();render()},'امسح');return}
     else return;
     render()});
   $('tl').addEventListener('change',function(ev){var pid=ev.target.dataset.prep;if(pid){rec.prep=rec.prep||{};if(ev.target.checked)rec.prep[pid]=true;else delete rec.prep[pid];prepSync();saveDay();render();return}var id=ev.target.dataset.id;if(!id)return;var on=ev.target.checked,x=null;B.forEach(function(o){o.items.forEach(function(q){if(q.id===id)x=q})});
     if(x&&x.k==='prep'){var pl=Y.prepItems(view,S);rec.prep={};if(on)pl.items.forEach(function(q){rec.prep[q.id]=true});prepSync();saveDay();render();return}
-    if(x&&x.k==='course'&&D.lib.c){var cid=D.lib.c.id,cl=Y.courseLog(view,cid),ms=cl.reduce(function(a,l){return a+(+l.ms||0)},0),nv=cl.reduce(function(a,l){return a+(+l.n||0)},0),go=function(){Y.setDone(rec,id,false);saveDay();Y.courseMark(view,cid,on);render()};
+    if(x&&x.k==='course'&&D.lib.c){var cid=D.lib.c.id,cl=Y.courseLog(view,cid),ms=cl.reduce(function(a,l){return a+(+l.ms||0)},0),nv=cl.reduce(function(a,l){return a+(+l.n||0)},0),go=function(){Y.setDone(rec,id,false);if(on)rec.skip=rec.skip.filter(function(q){return q!==id});saveDay();Y.courseMark(view,cid,on);render()};
       if(!on&&(ms||nv)){ev.target.checked=true;Y.confirm('تشيل الحصة؟','حصة «'+D.lib.c.name+'» متسجلة'+(ms?' بـ'+dur(Math.round(ms/60000)):'')+(nv?' و'+Y.plural(nv,'فيديو واحد','فيديوهين','فيديوهات','فيديو'):'')+'. هتتمسح من سجل الكورس'+(nv?'، والفيديوهات هترجع «لسه»':'')+'.',go,'شيل');return}
       go();return}
     Y.setDone(rec,id,on);if(x&&x.k==='sleep'){var sb=null;B.forEach(function(o){o.items.forEach(function(q){if(q.id===id)sb=o.b})});if(on&&view===C.today&&sb&&C.min>=sb.e){Y.setDone(rec,id,false);rec.late=true;rec.bed=C.min}else if(on&&view===C.today&&sb&&C.min>=sb.s-60){rec.bed=C.min;delete rec.late}else if(!on){delete rec.bed;delete rec.late}}saveDay();render()});

@@ -290,6 +290,7 @@ p.rep("[c.status]+'.';ui.w=null}","[c.status]+'.'+(drop.length?' أيام '+drop
 p.rep("      else if(!w.err){if(w.step<3){","      else if(!w.err){var fin2=w.step===2&&w.id&&byId(w.id).status==='done';if(w.step<3&&!fin2){")
 p.rep("data-act=\"wnext\">'+(w.step<3?'التالي':'حفظ الكورس')","data-act=\"wnext\">'+(w.step<3&&!(w.step===2&&w.id&&byId(w.id).status==='done')?'التالي':'حفظ الكورس')")
 p.rep("'+wTotal()+' فيديو في '+w.secs.length+' أقسام</span>","'+wTotal()+' فيديو في '+Y.plural(w.secs.length,'قسم واحد','قسمين','أقسام','قسم')+'</span>")
+p.rep("+(isOff(T)?'<div class=\"msg\">النهارده متسجل أجازة: مفيش حصة، وتواريخ الانتهاء اتحسبت من غيره.</div>':'')","+(OFF.length===7?'<div class=\"msg warn\">مفيش بلوك مذاكرة في أي يوم، فالكورسات مش متجدولة. شغّل «بلوك مذاكرة» في بلوك من الإعدادات.</div>':(isOff(T)?'<div class=\"msg\">النهارده متسجل أجازة: مفيش حصة، وتواريخ الانتهاء اتحسبت من غيره.</div>':''))")
 shell('courses',p.js,'الكورسات')
 
 # ---------- المتابعة
@@ -345,7 +346,7 @@ p.rep("function(c){return num(avg(c.P,function(o){return o.hrs}))+' س في ال
 p.rep("' ('+y.meal.filter(Boolean).length+'/4)'","' ('+y.meal.filter(Boolean).length+' من '+y.meal.length+')'")
 p.rep("Math.round(p[2]*v)+'/'+p[2]+'</b>","Math.round(p[2]*v)+' من '+p[2]+'</b>")
 p.rep("أكل '+o.meal.filter(Boolean).length+'/4'","أكل '+o.meal.filter(Boolean).length+' من '+o.meal.length")
-p.rep("+'/'+YW.plural(c.P.length,'يوم واحد','يومين','أيام','يوم')+' كامل'","+' من '+YW.plural(c.P.length,'يوم واحد','يومين','أيام','يوم')+' كامل'")
+p.rep("return c.P.filter(function(o){return o.meal.every(Boolean)}).length+'/'+YW.plural(c.P.length,'يوم واحد','يومين','أيام','يوم')+' كامل'","return 'يوم كامل: '+c.P.filter(function(o){return o.meal.every(Boolean)}).length+' من '+c.P.length")
 p.rep("+'/'+YW.plural(c.gD.length,'تمرين واحد','تمرينين','تمارين','تمرين')+''","+' من '+YW.plural(c.gD.length,'تمرين واحد','تمرينين','تمارين','تمرين')")
 p.js=p.js.replace("+' / '+","+' من '+"); assert "+' / '+" not in p.js
 p.rep("<small>أيام 4 وجبات كاملة</small>","<small>أيام الأكل الكامل</small>")
@@ -414,7 +415,7 @@ left=[m.group(0) for m in re.finditer(r"[^'<>]{0,60}(نموذج|في التطب�
 print('progress leftovers:'); [print('   ',x) for x in left]
 backstep(p,"\n    if(ui.edit)return{run:function(){ui.edit=false;render()}};\n    if(ui.day)return{run:function(){keep(function(){ui.day=null})}};\n    if(Object.keys(ui.open).some(function(k){return ui.open[k]}))return{run:function(){keep(function(){ui.open={}})}};\n    if(ui.tab!=='sum')return{run:function(){ui.tab='sum';ui.draft=null;render();window.scrollTo(0,0)}};\n    ")
 # المرحلة 1: المتابعة. مذاكرة الأجازة من سجل الكورسات، «—» بدل 0% لما مفيش أيام، جملة واحدة لما الأقوى هو الأضعف، حد الجيم من الإعدادات، وتأكيد قبل مسح هدف الوزن
-p.rep("sess=P.filter(function(o){return o.course}).length;","sess=P.filter(function(o){return o.course}).length;var a0=addDays(T,-({week:7,month:30,q:90,all:9999}[ui.per])),offd={};(LB.log||[]).forEach(function(l){if(!l||typeof l.d!=='string'||l.d<a0||l.d>Y)return;if(P.some(function(o){return o.d===l.d&&!o.off&&o.course}))return;if(l.id)cm[l.id]=(cm[l.id]||0)+Math.round((+l.ms||0)/60000);vids+=(+l.n||0);offd[l.d]=1});var nOff=Object.keys(offd).length;mx=Math.max.apply(null,Object.keys(cm).map(function(k){return cm[k]}).concat([1]));")
+p.rep("sess=P.filter(function(o){return o.course}).length;","sess=P.filter(function(o){return o.course}).length;var a0=addDays(T,-({week:7,month:30,q:90,all:9999}[ui.per])),offd={};(LB.log||[]).forEach(function(l){if(!l||typeof l.d!=='string'||l.d<a0||l.d>Y)return;if(P.some(function(o){return o.d===l.d&&!o.off&&o.course}))return;if(l.id)cm[l.id]=(cm[l.id]||0)+Math.round((+l.ms||0)/60000);if(!P.some(function(o){return o.d===l.d}))vids+=(+l.n||0);offd[l.d]=1});var nOff=Object.keys(offd).length;mx=Math.max.apply(null,Object.keys(cm).map(function(k){return cm[k]}).concat([1]));")
 p.rep("<small>حصص</small><b>'+sess+' من '+gD.length+'</b></div>","<small>حصص</small><b>'+sess+' من '+gD.length+'</b>'+(nOff?'<span class=\"dl up\">+ مذاكرة في '+YW.plural(nOff,'يوم واحد','يومين','أيام','يوم')+' برّه الجدول</span>':'')+'</div>")
 p.rep("rows.map(function(x){var f=function(a){var u=a.map(x[1]).filter(function(v){return v!==null});return u.length?x[2]*u.reduce(function(p,q){return p+q},0)/u.length:0},A=f(tw),B=f(lw);return rrow(x[0],tw.length?Math.round(A)+(x[2]===100?'%':''):'—',Math.round(B)+(x[2]===100?'%':''),tw.length?Math.sign(Math.round(A)-Math.round(B)):0)}).join('')",
 "rows.map(function(x){var f=function(a){var u=a.map(x[1]).filter(function(v){return v!==null});return u.length?x[2]*u.reduce(function(p,q){return p+q},0)/u.length:null},A=f(tw),B=f(lw),tx=function(v){return v===null?'مفيش أيام':Math.round(v)+(x[2]===100?'%':'')};return rrow(x[0],tw.length?tx(A):'—',tx(B),A!==null&&B!==null?Math.sign(Math.round(A)-Math.round(B)):0)}).join('')")
@@ -429,6 +430,7 @@ p.rep("if(g7.length>=3&&ga>135)","if(g7.length>=3&&ga>GM-15)")
 p.rep("(gAvg>150?'<div class=\"msg warn\">متوسط التمرين أطول من ساعتين ونص، وده بياكل من وقت الكورس.</div>':'')","(gAvg>GM?'<div class=\"msg warn\">متوسط التمرين أطول من '+durW(GM)+'، وده بياكل من وقت الكورس.</div>':'')")
 p.rep("lg=wd.filter(function(o){return o.gmin>130}),sh=wd.filter(function(o){return o.gmin<=130});","lg=wd.filter(function(o){return o.gmin>GM-20}),sh=wd.filter(function(o){return o.gmin<=GM-20});")
 p.rep("'لما التمرين بيعدّي ساعتين و10 دقايق،","'لما التمرين بيعدّي '+durW(GM-20)+'،")
+p.rep("<dd>'+low[0]+' ('+Math.round(100*low[1])+'% بس)</dd>","<dd>'+(low?low[0]+' ('+Math.round(100*low[1])+'% بس)':'—')+'</dd>")
 p.rep("  function perDays(){","  var GM=+(S.policy&&S.policy.gymmax)||150;\n  function durW(m){var h=Math.floor(m/60),r=m%60;return (h?YW.plural(h,'ساعة','ساعتين','ساعات','ساعة'):'')+(r?(h?' و':'')+(r===30&&h?'نص':(r===15&&h?'ربع':YW.plural(r,'دقيقة','دقيقتين','دقايق','دقيقة'))):'')}\n  function perDays(){")
 p.rep("if($('in-goal').value===''){st.goal=0;save()}","if($('in-goal').value===''){if(st.goal){confirmDel('تمسح هدف الوزن؟','هدف '+num(st.goal)+' كجم هيتشال، والتوقعات هتتحسب من غير هدف.',function(){st.goal=0;save()});return}}")
 shell('progress','var YW=window.Y;\n'+p.js,'المتابعة',css=('progress_train.css',))
