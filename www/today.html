@@ -162,6 +162,7 @@ button.tagb{cursor:pointer;border-style:dashed}
 <script src="foodlib.js"></script>
 <script src="prayer.js"></script>
 <script src="core.js"></script>
+<script src="ai.js"></script>
 <script>
 (function(){
   var DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
@@ -348,8 +349,9 @@ button.tagb{cursor:pointer;border-style:dashed}
     var gw=gwOf(T,true),was=gAll(d,gw),s=gw.sets[id]=(gw.sets[id]||[]).slice(0,e.s);while(s.length<e.s)s.push(false);s[i]=!s[i];
     var now=gAll(d,gw);if(now&&!was){gymMark(true);gw.auto=true}else if(!now&&was&&gw.auto){gymMark(false);delete gw.auto}
     saveDay();if(s[i])startRest(e.id,e.rest);render()}
-  function restBar(){var el=$('restbar');if(!rest){if(el)el.remove();return}
-    if(!el){el=document.createElement('div');el.id='restbar';el.className='restbar';el.setAttribute('role','status');document.body.appendChild(el)}
+  function bar(on){try{window.parent.postMessage({yawmiBar:on},'*')}catch(e){}}
+  function restBar(){var el=$('restbar');if(!rest){if(el){el.remove();bar(false)}return}
+    if(!el){bar(true);el=document.createElement('div');el.id='restbar';el.className='restbar';el.setAttribute('role','status');document.body.appendChild(el)}
     var lf=Math.max(0,Math.round((rest.end-Date.now())/1000));
     el.innerHTML='<div><b>'+(lf?'راحة '+Math.floor(lf/60)+':'+pad(lf%60):'الراحة خلصت، يلا المجموعة الجاية')+'</b><small>'+esc(Y.EXDB[rest.id].n)+'</small></div><button type="button" data-rest="add">+30 ث</button><button type="button" data-rest="stop">'+(lf?'وقّف':'تمام')+'</button>';
     if(!lf&&rtick){clearInterval(rtick);rtick=null;try{if(navigator.vibrate)navigator.vibrate(300)}catch(e){}}}

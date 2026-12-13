@@ -188,6 +188,7 @@ textarea.field{padding:10px 12px;font-family:inherit}
 <script src="foodlib.js"></script>
 <script src="prayer.js"></script>
 <script src="core.js"></script>
+<script src="ai.js"></script>
 <script>
 (function(){
   var COL=['#0f7a5c','#2563eb','#c2410c','#7c3aed','#be123c','#0e7490','#64748b'];
@@ -223,7 +224,7 @@ textarea.field{padding:10px 12px;font-family:inherit}
 
   // ---- الصفحات
   var PAGES=[['days','الأيام','أيام الشغل والأجازة','اجازة جمعة شغل ايام نهاية اليوم سهر بعد 12 منتصف الليل'],['blocks','البلوكات والمواعيد','الأوقات، المهام، المؤقت، وسياسة التعارض','مواعيد وقت بلوك مهام مؤقت تعارض جيم'],['study','بلوكات المذاكرة','مصدر وقت الكورسات','كورس مذاكرة حصة'],
-    ['meals','الوجبات','بتتدار من شاشة الأكل، وحاجات الشراء اليدوية','اكل فطار غدا عشا سناك شراء'],['courses','الكورسات','الخطوات الافتراضية لأي كورس جديد','كورس خطوات حصة فيديو'],['marks','العلامات اليومية','العلامات ونقط الرقم اليومي','نقط رقم علامة'],['prayer','الصلاة','المواقيت، المكان، وتنبيه كل صلاة','صلاه صلوات فجر ظهر عصر مغرب عشاء جمعه اذان موقع مكان محافظه مدينه مواقيت'],['notif','التنبيهات','الأنواع، الذكية، الملخصات، والصلاحيات','اشعار اشعارات تنبيه تنبيهات منبه صوت تأجيل ايقاف مؤقت صلاحيات بطارية ملخص ذكية مدرب'],
+    ['meals','الوجبات','بتتدار من شاشة الأكل، وحاجات الشراء اليدوية','اكل فطار غدا عشا سناك شراء'],['courses','الكورسات','الخطوات الافتراضية لأي كورس جديد','كورس خطوات حصة فيديو'],['marks','العلامات اليومية','العلامات ونقط الرقم اليومي','نقط رقم علامة'],['ai','المساعد','المزوّد، المفتاح، الصوت، واللي عمله المساعد','مساعد ذكي ذكاء اصطناعي ai جيميناي gemini claude كلود openrouter مفتاح شات صوت مايك مرفقات'],['prayer','الصلاة','المواقيت، المكان، وتنبيه كل صلاة','صلاه صلوات فجر ظهر عصر مغرب عشاء جمعه اذان موقع مكان محافظه مدينه مواقيت'],['notif','التنبيهات','الأنواع، الذكية، الملخصات، والصلاحيات','اشعار اشعارات تنبيه تنبيهات منبه صوت تأجيل ايقاف مؤقت صلاحيات بطارية ملخص ذكية مدرب'],
     ['me','بياناتي','الاسم، الطول، هدف الوزن، وخطة الجيم','اسم الاسم طول وزن هدف خطة'],['look','الشكل','الألوان وحجم الخط','لون خط شكل ليلي'],['data','البيانات','نسخة احتياطية تلقائية، استرجاع، ومسح','نسخ النسخ احتياطي الاحتياطي نسخة backup مسح استرجاع تلقائي تصدير'],['train','أنظمة التمرين','النظام الحالي، المكتبة، والتمارين','تمرين نظام جيم ارنولد عضلة مجموعات قياس تخفيف'],['lock','القفل والخصوصية','رقم سري','قفل رقم سري خصوصية'],['about','عن التطبيق','النسخة والتحديثات','نسخة تحديث']];
   function norm(x){return String(x).toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim()}
   function pMatch(p,q){q=norm(q);if(!q)return true;var t=norm(p[1]+' '+p[2]+' '+p[3]);return q.split(' ').every(function(w){return t.indexOf(w)>-1})}
@@ -432,9 +433,9 @@ textarea.field{padding:10px 12px;font-family:inherit}
   $('phone').addEventListener('input',function(ev){if(ui.page!=='train')return;var t=ev.target;
     if(t.id==='tr-q'){tu.q=t.value;$('tr-plist').innerHTML=tPreList(Y.TRPRE.filter(function(s){return (!tu.q||(s.n+' '+s.d+' '+s.days.map(function(d){return d.n}).join(' ')).toLowerCase().indexOf(tu.q.toLowerCase())>-1)&&(!tu.dn||s.week.length===tu.dn)}))}
     if(t.id==='tr-dq'){tu.dq=t.value;$('tr-elist').innerHTML=tExList()}});
-  function render(){var f={prayer:pPrayer,train:pTrain,home:home,days:pDays,blocks:pBlocks,study:pStudy,meals:pMeals,courses:pCourses,marks:pMarks,notif:pNotif,me:pMe,look:pLook,data:pData,lock:pLock,about:pAbout}[ui.page];
+  function render(){var f={ai:pAI,prayer:pPrayer,train:pTrain,home:home,days:pDays,blocks:pBlocks,study:pStudy,meals:pMeals,courses:pCourses,marks:pMarks,notif:pNotif,me:pMe,look:pLook,data:pData,lock:pLock,about:pAbout}[ui.page];
     $('phone').dataset.look=st.look;$('phone').dataset.font=st.font;$('view').innerHTML=f()}
-  function go(p){ui.pnote='';ui.snote='';if(p==='train'){tu.sub='home';tu.edit=false;tu.pick=null}ui.page=p;ui.ed=null;ui.draft=null;ui.err='';ui.note='';ui.perr='';ui.merr='';ui.confirm=false;ui.mdraft=null;ui.cdraft=null;render();try{$('phone').scrollIntoView({block:'start'})}catch(e){}}
+  function go(p){ui.ainote='';ui.aiq='';ui.aiall=false;ui.aishow=false;ui.pnote='';ui.snote='';if(p==='train'){tu.sub='home';tu.edit=false;tu.pick=null}ui.page=p;ui.ed=null;ui.draft=null;ui.err='';ui.note='';ui.perr='';ui.merr='';ui.confirm=false;ui.mdraft=null;ui.cdraft=null;render();try{$('phone').scrollIntoView({block:'start'})}catch(e){}}
   function keep(fn){var y=window.scrollY;fn();render();window.scrollTo(0,y)}
 
   // ---- نافذة التأكيد (قاعدة عامة لأي حذف)
@@ -616,6 +617,45 @@ textarea.field{padding:10px 12px;font-family:inherit}
       else ui.pnote=r&&r.off?'خدمة الموقع (GPS) مقفولة في التليفون. شغّلها من الإعدادات السريعة وجرّب تاني، أو اختار محافظتك.':r&&r.granted===false?'إذن الموقع اترفض. تقدر تسمح بيه من إعدادات التليفون، أو اختار محافظتك.':'ما قدرناش نجيب الموقع دلوقتي. هنحاول تاني لوحدنا لما تفتح التطبيق.'})}).catch(function(){keep(function(){ui.pnote='ما قدرناش نجيب الموقع دلوقتي.'})})});
   // لما الموقع يتحدّث في الخلفية: ناخد الجديد من غير ما نلمس أي تعديل تاني مفتوح
   window.addEventListener('message',function(ev){if(!ev.data||!ev.data.yawmiRefresh)return;var f=Y.settings().prayer;if(!f)return;var ch=st.prayer.lat!==f.lat||st.prayer.lng!==f.lng||st.prayer.fix!==f.fix;st.prayer.lat=f.lat;st.prayer.lng=f.lng;st.prayer.fix=f.fix;if(ch&&ui.page==='prayer')keep(function(){})});
+
+  // ---- الإعدادات › المساعد: المزوّد والمفتاح (برّه النسخة الاحتياطية)، الموديل، الصوت، واللي عمله المساعد مع «ارجع فيه»
+  var AIP={gemini:['Gemini من جوجل (فيه مجاني)','المفتاح من aistudio.google.com ← Get API key. المجاني ليه حد طلبات في اليوم، وجوجل ممكن تستخدم الرسايل في تحسين خدماتها.'],
+    claude:['Claude من Anthropic (مدفوع)','المفتاح من console.anthropic.com، والدفع بالاستهلاك من رصيدك. حط حد صرف شهري من هناك.'],
+    or:['OpenRouter (فيه موديلات مجانية)','المفتاح من openrouter.ai. الموديل المجاني بيختار لوحده من الموديلات المجانية، وليه حد طلبات في اليوم.']};
+  var CLM=[['claude-opus-5-5','Claude Opus 5.5 (الأقوى)'],['claude-sonnet-5-5','Claude Sonnet 5.5 (أسرع وأرخص)'],['claude-haiku-5-5','Claude Haiku 5.5 (الأرخص)']];
+  function aiT(ts){var d=new Date(ts),h=d.getHours(),p2=function(n){return ('0'+n).slice(-2)};return Y.dmy(d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()))+' '+(h%12||12)+':'+p2(d.getMinutes())+(h<12?' ص':' م')}
+  function pAI(){head('المساعد');var A=window.YAI;if(!A)return '<section class="card"><p class="hint">المساعد مش متاح.</p></section>';
+    var a=st.ai,p=a.prov,key=A.getKey(p),h='';
+    h+='<section class="card"><h2>المزوّد</h2>'+gsel('الخدمة','ai.prov',Object.keys(AIP).map(function(k){return[k,AIP[k][0]]}),1);
+    if(p==='claude')h+=gsel('الموديل','ai.model.claude',CLM,1);
+    if(p==='or')h+='<label class="f" for="ai-orm">الموديل<input class="field" id="ai-orm" dir="ltr" maxlength="80" value="'+esc(a.model.or||'')+'" placeholder="'+A.MODELS.or+'"></label><p class="hint">سيبه فاضي للمجاني. أي موديل آخره :free مجاني.</p>';
+    h+='<form data-form="aikey" style="display:flex;flex-direction:column;gap:8px"><label class="f" for="ai-key">المفتاح<input class="field" id="ai-key" dir="ltr" type="'+(ui.aishow?'text':'password')+'" autocomplete="off" spellcheck="false" value="'+esc(key)+'" placeholder="الصق المفتاح هنا"></label>'
+      +'<div class="two2"><button type="submit" class="btn primary">احفظ المفتاح</button><button type="button" class="btn" data-act="aishow">'+(ui.aishow?'اخفي':'اظهر')+'</button></div>'
+      +'<div class="two2"><button type="button" class="btn" data-act="aitest"'+(key?'':' disabled')+'>جرّب المفتاح</button>'+(key?'<button type="button" class="btn del" data-act="aidel">امسح المفتاح</button>':'<span></span>')+'</div></form>'
+      +(ui.ainote?'<div class="msg'+(ui.aiwarn?' warn':'')+'" role="status">'+esc(ui.ainote)+'</div>':'')
+      +'<p class="hint">'+AIP[p][1]+'</p><p class="hint">المفتاح بيتحفظ على التليفون بس، في مكان لوحده: مش بيدخل في النسخة الاحتياطية ولا في أي ملف تصدير.</p></section>';
+    h+='<section class="card"><h2>الصوت والمرفقات</h2>'+gtg('ابعت لوحده لما أسكت<small>بعد ما تخلص كلام بالمايك، الرسالة بتتبعت من غير ما تدوس «ابعت»</small>','ai.auto')
+      +'<p class="hint">🎤 تحويل كلامك لكتابة بيحصل على التليفون (عربي مصري)، والصوت نفسه مش بيتبعت. 🎙️ الفويس المسجّل بيتبعت كصوت. الملفات: صور، فيديو، فويسات، PDF، وWord وExcel وPowerPoint (بتتحول لنص على التليفون الأول). doc وxls القديمة: احفظها docx أو PDF. الصوت والفيديو مع Gemini بس.</p></section>';
+    h+='<section class="card"><h2>بيتبعت إيه؟</h2><p class="hint">مع كل سؤال بيتبعت: رسالتك، والمرفقات لو فيه، والبيانات اللي المساعد بيطلبها من يومك عشان يجاوب (البلوكات، الأكل، الكورسات، التقدّم). مفيش حاجة بتتبعت من غير ما تسأل، وأي تعديل بيستنى «نفّذ». الملفات الكبيرة اللي بتترفع لجوجل بتتمسح من عندهم بعد يومين، والمرفقات مش بتدخل النسخة الاحتياطية.</p></section>';
+    var L=A.log(),q=norm(ui.aiq||''),list=L.filter(function(e){return !q||norm(e.h+' '+e.l).indexOf(q)>-1});
+    h+='<section class="card"><h2>اللي عمله المساعد</h2>'+(L.length>5?'<input class="field" id="aiq" type="search" value="'+esc(ui.aiq||'')+'" placeholder="دوّر في التعديلات" aria-label="دوّر في تعديلات المساعد">':'');
+    h+=L.length?(list.length?'<ul class="rows">'+list.slice(0,ui.aiall?50:10).map(function(e){return '<li class="aiw"><span>'+esc(e.h)+'<small>'+esc(e.l)+(e.l?' · ':'')+aiT(e.at)+(e.u?' · اترجع فيه':'')+'</small></span>'+(e.u?'':'<button type="button" class="btn" data-act="aiundo" data-id="'+esc(e.id)+'">ارجع فيه</button>')+'</li>'}).join('')+'</ul>'
+      +(list.length>10?'<button type="button" class="btn" data-act="aiall">'+(ui.aiall?'اعرض آخر 10 بس':'عرض الكل ('+Y.plural(list.length,'تعديل واحد','تعديلين','تعديلات','تعديل')+')')+'</button>':''):'<p class="hint">مفيش تعديل فيه «'+esc(ui.aiq)+'».</p>')
+      :'<p class="hint">لسه ما عملش أي تعديل.</p>';
+    return h+'<p class="hint">بيتحفظ آخر 50 تعديل.</p></section>'}
+  $('view').addEventListener('submit',function(ev){if(ev.target.dataset.form!=='aikey')return;ev.preventDefault();var v=$('ai-key').value.trim();
+    if(!v){keep(function(){ui.ainote='الصق المفتاح الأول.';ui.aiwarn=true});return}window.YAI.setKey(st.ai.prov,v);keep(function(){ui.ainote='اتحفظ المفتاح. دوس «جرّب المفتاح» تتأكد إنه شغال.';ui.aiwarn=false})});
+  $('view').addEventListener('click',function(ev){var b=ev.target.closest('[data-act]');if(!b)return;var a=b.dataset.act,A=window.YAI;
+    if(a==='aishow')keep(function(){ui.aishow=!ui.aishow});
+    else if(a==='aiall')keep(function(){ui.aiall=!ui.aiall});
+    else if(a==='aidel')confirmDel('تمسح المفتاح؟','المساعد هيقف لحد ما تحط مفتاح تاني.',function(){A.setKey(st.ai.prov,'');ui.ainote='اتمسح المفتاح.';ui.aiwarn=false},'امسح');
+    else if(a==='aitest'){b.disabled=true;b.textContent='بيجرّب…';A.test(st.ai.prov).then(function(){keep(function(){ui.ainote='✓ المفتاح شغال.';ui.aiwarn=false})},function(e){keep(function(){ui.ainote=(e&&e.message)||'المفتاح مش شغال.';ui.aiwarn=true})})}
+    else if(a==='aiundo'){var id=b.dataset.id,run=function(force){var r=A.undo(id,force);if(r==='changed'){confirmDel('ترجع فيه؟','البيانات دي اتغيرت تاني بعد ما المساعد عدّلها. لو رجعت فيه، التغيير اللي بعده هيضيع كمان.',function(){A.undo(id,true);st=Y.settings();ui.ainote='اترجع فيه.';ui.aiwarn=false},'ارجع فيه');return}
+      st=Y.settings();keep(function(){ui.ainote=r==='ok'?'اترجع فيه.':'التعديل ده اترجع فيه قبل كده.';ui.aiwarn=false})};
+      confirmDel('ترجع في التعديل ده؟','البيانات هترجع زي ما كانت قبل ما المساعد يعدّلها.',function(){run(false)},'ارجع فيه')}});
+  $('view').addEventListener('input',function(ev){if(ev.target.id==='aiq'){ui.aiq=ev.target.value;var p=ev.target.selectionStart;render();var x=$('aiq');if(x){x.focus();try{x.setSelectionRange(p,p)}catch(e){}}}});
+  $('view').addEventListener('change',function(ev){if(ev.target.id==='ai-orm'){st.ai.model.or=ev.target.value.trim();save()}});
+  if(location.hash==='#ai')setTimeout(function(){go('ai')},0);
 
   render();
 })();

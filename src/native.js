@@ -4,6 +4,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { App } from '@capacitor/app';
 import { Geolocation } from '@capacitor/geolocation';
+import { SpeechRecognition } from '@capacitor-community/speech-recognition';
 
 const native = () => Capacitor.isNativePlatform();
 const TIMER_ID = 9100;
@@ -185,8 +186,30 @@ async function locate(ask) {
   }
 }
 
+// المايك في المساعد: تحويل الكلام لكتابة على التليفون نفسه (عربي مصري). onText بيتنادى بالنص أول بأول، وonEnd لما يسكت
+let micSubs = [];
+async function micOff() { for (const s of micSubs) { try { await s.remove(); } catch (e) {} } micSubs = []; }
+async function listen(onText, onEnd) {
+  if (!native()) return { native: false };
+  try {
+    const av = await SpeechRecognition.available();
+    if (!av.available) return { native: true, ok: false, why: 'none' };
+    let p = await SpeechRecognition.checkPermissions();
+    if (p.speechRecognition !== 'granted') p = await SpeechRecognition.requestPermissions();
+    if (p.speechRecognition !== 'granted') return { native: true, ok: false, why: 'perm' };
+    await micOff();
+    micSubs.push(await SpeechRecognition.addListener('partialResults', (d) => { if (d && d.matches && d.matches[0] && onText) onText(d.matches[0]); }));
+    micSubs.push(await SpeechRecognition.addListener('listeningState', (d) => { if (d && d.status === 'stopped') { micOff(); if (onEnd) onEnd(); } }));
+    SpeechRecognition.start({ language: 'ar-EG', partialResults: true, popup: false, maxResults: 1 }).catch(() => { micOff(); if (onEnd) onEnd(); });
+    return { native: true, ok: true };
+  } catch (e) {
+    return { native: true, ok: false, why: String((e && e.message) || e) };
+  }
+}
+async function unlisten() { if (!native()) return; try { await SpeechRecognition.stop(); } catch (e) {} }
+
 // زرار الرجوع: التطبيق هو اللي بيقرر (window.yawmiBack في index.html)، والخروج بـ exit
 function exit() { if (native()) App.exitApp(); }
 if (native()) App.addListener('backButton', () => { if (typeof window.yawmiBack === 'function') window.yawmiBack(); else exit(); });
 
-window.YawmiNative = { locate, sync, test, plan, timer, timerAction, backup, backupDue, status, ask, exit, isNative: native };
+window.YawmiNative = { listen, unlisten, locate, sync, test, plan, timer, timerAction, backup, backupDue, status, ask, exit, isNative: native };

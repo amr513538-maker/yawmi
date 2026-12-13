@@ -21,7 +21,7 @@ def shell(name,js,title,css=()):
     html=re.sub(r'<div class="pick2?">.*?</div>\s*</div>\n?','',html,flags=re.S)
     html=html.replace('</head>',''.join('<link rel="stylesheet" href="%s">\n'%c for c in ('app.css',)+tuple(css))+'</head>')
     assert 'class="pick' not in html.split('</style>')[-1],name
-    wr('www/%s.html'%name,html+'<script src="foodlib.js"></script>\n<script src="prayer.js"></script>\n<script src="core.js"></script>\n<script>\n'+js+rd('src/back.js')+'</script>\n</body>\n</html>\n')
+    wr('www/%s.html'%name,html+'<script src="foodlib.js"></script>\n<script src="prayer.js"></script>\n<script src="core.js"></script>\n<script src="ai.js"></script>\n<script>\n'+js+rd('src/back.js')+'</script>\n</body>\n</html>\n')
 END='\n  render();\n})();'
 def backstep(p,code):
     """خطوة زرار الرجوع الخاصة بالشاشة (تقرأها src/back.js)، جوه الـIIFE قبل آخر render()."""
@@ -222,6 +222,11 @@ p.rep("['notif','التنبيهات',","['prayer','الصلاة','المواقي
 p.rep("function render(){var f={train:pTrain,","function render(){var f={prayer:pPrayer,train:pTrain,")
 p.rep("  function go(p){if(p==='train')","  function go(p){ui.pnote='';ui.snote='';if(p==='train')")
 i=p.js.rindex(END); p.js=p.js[:i]+'\n'+rd('src/prayer_set.js')+p.js[i:]
+# المساعد: صفحة في الإعدادات قبل الصلاة
+p.rep("['prayer','الصلاة',","['ai','المساعد','المزوّد، المفتاح، الصوت، واللي عمله المساعد','مساعد ذكي ذكاء اصطناعي ai جيميناي gemini claude كلود openrouter مفتاح شات صوت مايك مرفقات'],['prayer','الصلاة',")
+p.rep("function render(){var f={prayer:pPrayer,","function render(){var f={ai:pAI,prayer:pPrayer,")
+p.rep("  function go(p){ui.pnote='';","  function go(p){ui.ainote='';ui.aiq='';ui.aiall=false;ui.aishow=false;ui.pnote='';")
+i=p.js.rindex(END); p.js=p.js[:i]+'\n'+rd('src/ai_set.js')+p.js[i:]
 shell('settings',p.js+rd('src/zoom.js'),'الإعدادات',css=('train.css','notif_days.css'))
 print('built today, food, settings')
 
@@ -459,7 +464,7 @@ p.sub(r"\n    else if\(a==='fix'\)keep\(function\(\)\{st\.fixes\[k\]=true;save\(
 p.rep("  $('view').addEventListener('change',function(ev){var t=ev.target;if(!t.dataset.pic||!t.files||!t.files[0])return;try{ui.pics[t.dataset.pic]=URL.createObjectURL(t.files[0])}catch(e){}keep(function(){})});\n","")
 p.rep(",merr:'',pics:{}};",",merr:''};")
 shell('progress','var YW=window.Y;\n'+p.js,'المتابعة',css=('progress_train.css',))
-for f in ['core.js','prayer.js','app.css','train.css','progress_train.css','food_prov.css','food_protein.css','food_lib.css','notif_days.css','foodlib.js']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
+for f in ['core.js','prayer.js','ai.js','ai_ui.js','ai.css','office.js','app.css','train.css','progress_train.css','food_prov.css','food_protein.css','food_lib.css','notif_days.css','foodlib.js']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
 # صور التمارين (Free Exercise DB، ملكية عامة): src/ex → www/ex
 os.makedirs(os.path.join(R,'www','ex'),exist_ok=True)
 for f in sorted(os.listdir(os.path.join(R,'src','ex'))):

@@ -108,7 +108,7 @@ async def t_food(b):
 
 async def t_settings(b):
     ctx,pg=await newctx(b); f=await go(pg,'prefs')
-    ok('settings: 14 قسم',await f.locator('.tile2').count()==14)
+    ok('settings: 15 قسم',await f.locator('.tile2').count()==15)
     # الشكل بيتطبق على الإطار وباقي الشاشات
     await f.locator('[data-p=look]').click(); await f.locator('[data-act=look][data-v="2"]').click()
     ok('settings: الشكل اتطبق على شريط التنقل',await waitattr(pg,'#phone','data-look','2'),await pg.get_attribute('#phone','data-look'))
@@ -1309,13 +1309,114 @@ async def t_p3r(b):
     ok('p3r: جملة الخصوصية مظبوطة','النسخة الاحتياطية' in txt,txt[:300])
     await ctx.close()
 
+def gem(parts): return json.dumps({'candidates':[{'content':{'role':'model','parts':parts}}]})
+async def t_p4(b):
+    # المرحلة 4: المساعد (مزوّدين وهميين بـ route)
+    ctx,pg=await newctx(b); seen=[]
+    script=[[{'functionCall':{'name':'get_day','args':{}}}],
+            [{'text':'هعلّم الفطار.'},{'functionCall':{'name':'set_done','args':{'item_id':'meal:m1','done':True}},'thoughtSignature':'sig1'}],
+            [{'text':'تمام، اتعلّم.'}]]
+    async def gr(route):
+        rq=route.request; seen.append((rq.headers.get('x-goog-api-key'),json.loads(rq.post_data)))
+        await route.fulfill(status=200,content_type='application/json',body=gem(script[min(len(seen)-1,len(script)-1)]))
+    await pg.route('**/generativelanguage.googleapis.com/**',gr)
+    await pg.click('#ai-fab'); ok('p4: الزرار بيفتح المساعد',await pg.locator('#ai .ai-sh').is_visible())
+    await pg.fill('#ai-q','علّم الفطار'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(200)
+    t=await pg.locator('#ai-chat').inner_text(); ok('p4: من غير مفتاح بيقول يحطه','حطه من الإعدادات' in t and not seen,t[-120:])
+    await pg.evaluate("()=>YAI.setKey('gemini','K1')")
+    await pg.fill('#ai-q','علّم الفطار'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(400)
+    ok('p4: أداة القراية بتشتغل لوحدها',len(seen)==2 and 'functionResponse' in json.dumps(seen[1][1]['contents'][2]),len(seen))
+    ok('p4: المفتاح في الهيدر بس',seen[0][0]=='K1' and 'K1' not in json.dumps(seen[0][1]))
+    ok('p4: التعديل بيستنى «نفّذ»',await pg.evaluate("()=>!Y.day('2026-12-12').ate.m1") and await pg.locator('[data-do]').count()==1)
+    await pg.click('[data-do]'); await pg.wait_for_timeout(400)
+    ok('p4: «نفّذ» بيعدّل',await pg.evaluate("()=>Y.day('2026-12-12').ate.m1===true"))
+    ok('p4: التوقيع بيرجع زي ما هو','sig1' in json.dumps(seen[2][1]['contents'][3]) and [c['role'] for c in seen[2][1]['contents']]==['user','model','user','model','user'],[c['role'] for c in seen[2][1]['contents']])
+    L=await pg.evaluate("()=>YAI.log()"); ok('p4: السجل',len(L)==1 and 'الفطار' in L[0]['h'],L)
+    await pg.click('[data-undo]'); await pg.wait_for_timeout(200)
+    if await pg.locator('.ov .dlg').count(): await pg.locator('.ov .dlg .btn.del, .ov .dlg [data-ok]').first.click(); await pg.wait_for_timeout(200)
+    ok('p4: «ارجع فيه» بيرجّع',await pg.evaluate("()=>!Y.day('2026-12-12').ate.m1"))
+    # اتغيرت بعده: بيسأل الأول
+    ok('p4: الرجوع مرتين ما بيعملش حاجة',await pg.evaluate("()=>YAI.undo(YAI.log()[0].id)")=='gone')
+    r=await pg.evaluate("()=>{var a={item_id:'meal:m1',done:true},P=YAI.propose('set_done',a),e=YAI.record(P.h,P.l,YAI.apply('set_done',a,P));var x=Y.day('2026-12-12');x.ate.m2=true;Y.saveDay('2026-12-12',x);var r1=YAI.undo(e.id),r2=YAI.undo(e.id,true),d=Y.day('2026-12-12');return [r1,r2,!!d.ate.m1,!!d.ate.m2]}")
+    ok('p4: لو البيانات اتغيرت بعده بيسأل',r==['changed','ok',False,False],r)
+    # «لأ»
+    seen.clear(); script[:]=[[{'functionCall':{'name':'set_day_type','args':{'type':'off'}}}],[{'text':'ماشي، سبتها.'}]]
+    await pg.fill('#ai-q','خلي النهارده أجازة'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(300)
+    await pg.click('[data-no]'); await pg.wait_for_timeout(300)
+    ok('p4: «لأ» ما بيعدّلش وبيبلّغ',await pg.evaluate("()=>Y.typeOf('2026-12-12')")=='work' and 'rejected' in json.dumps(seen[-1][1]['contents'][-1]))
+    await pg.click('[data-a=close]'); ok('p4: اقفل',await pg.locator('#ai .ai-sh').count()==0 and await pg.locator('#ai-fab').is_visible())
+    await ctx.close()
+    # Claude: تسجيل أكل بكمية متعدلة + الهيدرز
+    ctx,pg=await newctx(b); cs=[]
+    cl=[{'stop_reason':'tool_use','content':[{'type':'text','text':'شايف طبق فول.'},{'type':'tool_use','id':'tu1','name':'log_food','input':{'meal_id':'m1','items':[{'name':'فول مدمس','unit':'طبق','qty':1,'protein_g':15,'kcal':300}]}}]},
+        {'stop_reason':'end_turn','content':[{'type':'text','text':'اتسجل.'}]}]
+    async def cr(route):
+        rq=route.request; cs.append((rq.headers,json.loads(rq.post_data)))
+        await route.fulfill(status=200,content_type='application/json',body=json.dumps(cl[min(len(cs)-1,1)]))
+    await pg.route('**/api.anthropic.com/**',cr)
+    await pg.evaluate("()=>{var s=Y.settings();s.ai.prov='claude';Y.store(Y.K.set,s);YAI.setKey('claude','K2')}")
+    await pg.click('#ai-fab'); await pg.fill('#ai-q','سجل الفطار'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(300)
+    await pg.click('[data-q$=":0.5"]'); await pg.click('[data-do]'); await pg.wait_for_timeout(300)
+    h,body=cs[0]; ok('p4: هيدرز Claude',h.get('x-api-key')=='K2' and h.get('anthropic-version')=='2023-06-01' and h.get('anthropic-dangerous-direct-browser-access')=='true' and body['model']=='claude-opus-5-5' and body.get('fallbacks')=='default',{k:h.get(k) for k in ['anthropic-version','anthropic-beta']})
+    d=await pg.evaluate("()=>{var r=Y.day('2026-12-12'),f=Y.food();var e=(r.extra.m1||[])[0];var fd=e&&f.foods.filter(x=>x.id===e[0])[0];return [r.ate.m1,e&&e[1],fd&&fd.n,fd&&fd.p]}")
+    ok('p4: الأكل اتسجل بالكمية المتعدلة',d==[True,1.5,'فول مدمس',15],d)
+    tr=cs[1][1]['messages'][-1]['content'][0]; ok('p4: نتيجة الأداة لـ Claude',tr['type']=='tool_result' and tr['tool_use_id']=='tu1',tr)
+    ok('p4: رد المساعد الأخير قدامك','اتسجل' in await pg.locator('#ai-chat').inner_text())
+    # الرفض
+    cl[:]=[{'stop_reason':'refusal','content':[]}]*2; cs.clear()
+    await pg.fill('#ai-q','سؤال'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(300)
+    ok('p4: رفض المزوّد بيتقال','رفض' in await pg.locator('#ai-chat').inner_text())
+    await ctx.close()
+    # OpenRouter: المجاني افتراضي و Bearer
+    ctx,pg=await newctx(b); os_=[]
+    async def orr(route):
+        rq=route.request; os_.append((rq.headers,json.loads(rq.post_data)))
+        await route.fulfill(status=200,content_type='application/json',body=json.dumps({'choices':[{'message':{'role':'assistant','content':'أهلا'}}]}))
+    await pg.route('**/openrouter.ai/**',orr)
+    await pg.evaluate("()=>{var s=Y.settings();s.ai.prov='or';Y.store(Y.K.set,s);YAI.setKey('or','K3')}")
+    await pg.click('#ai-fab'); await pg.fill('#ai-q','ازيك'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(300)
+    ok('p4: OpenRouter',os_ and os_[0][0].get('authorization')=='Bearer K3' and os_[0][1]['model']=='openrouter/free' and 'أهلا' in await pg.locator('#ai-chat').inner_text())
+    # ملف قديم بيترفض
+    await pg.click('[data-a=menu]'); await pg.set_input_files('#ai-file',files=[{'name':'x.doc','mimeType':'application/msword','buffer':b'abc'}]); await pg.wait_for_timeout(200)
+    ok('p4: doc القديم بيطلب docx','docx' in await pg.locator('#ai').inner_text())
+    # استخراج نص Word و Excel على التليفون
+    import io,zipfile
+    def z(files):
+        bio=io.BytesIO(); zz=zipfile.ZipFile(bio,'w',zipfile.ZIP_DEFLATED)
+        for k,v in files.items(): zz.writestr(k,v)
+        zz.close(); return list(bio.getvalue())
+    dx=z({'word/document.xml':'<w:document xmlns:w="x"><w:body><w:p><w:r><w:t>أهلا</w:t></w:r><w:r><w:t> بيك</w:t></w:r></w:p><w:p><w:r><w:t>سطر 2</w:t></w:r></w:p></w:body></w:document>'})
+    t=await pg.evaluate("a=>YOffice.text(new Uint8Array(a).buffer,'docx')",dx); ok('p4: نص Word','أهلا بيك' in t and 'سطر 2' in t,t)
+    xx=z({'xl/sharedStrings.xml':'<sst><si><t>بروتين</t></si></sst>','xl/worksheets/sheet1.xml':'<worksheet><sheetData><row><c t="s"><v>0</v></c><c><v>25</v></c></row></sheetData></worksheet>'})
+    t=await pg.evaluate("a=>YOffice.text(new Uint8Array(a).buffer,'xlsx')",xx); ok('p4: نص Excel','بروتين' in t and '25' in t,t)
+    await ctx.close()
+    # الإعدادات: المفتاح والسجل والنسخة الاحتياطية
+    log=[{'id':'a%d'%i,'at':1765550000000+i*60000,'h':('علّم «الفطار»' if i%2 else 'وزن 80'),'l':'12/12/2026','b':{},'a':{}} for i in range(12)]
+    ctx,pg=await newctx(b,seed={'yawmi-ai-log':json.dumps(log)}); f=await go(pg,'prefs'); await f.locator('[data-p=ai]').click()
+    v=await f.locator('#view').inner_text(); ok('p4: صفحة المساعد',('المزوّد' in v) and ('اللي عمله المساعد' in v) and ('عرض الكل (12 تعديل)' in v),v[:120])
+    await f.locator('#aiq').fill('وزن'); n=await f.locator('li.aiw').count(); ok('p4: البحث في السجل',n==6,n)
+    ok('p4: البحث فاضل فيه الكلام',await f.locator('#aiq').input_value()=='وزن')
+    await f.locator('#ai-key').fill('SECRET1'); await f.locator('[data-form=aikey] [type=submit]').click()
+    ok('p4: المفتاح اتحفظ',json.loads(await ls(pg,'yawmi-ai-key') and json.dumps(await ls(pg,'yawmi-ai-key')))['gemini']=='SECRET1')
+    async def okr(route): await route.fulfill(status=200,content_type='application/json',body=gem([{'text':'تمام'}]))
+    await pg.route('**/generativelanguage.googleapis.com/**',okr)
+    await f.locator('[data-act=aitest]').click(); await pg.wait_for_timeout(300); ok('p4: جرّب المفتاح','المفتاح شغال' in await f.locator('#view').inner_text())
+    ex=await pg.evaluate("()=>JSON.stringify(Y.exportAll())"); ok('p4: المفتاح برّه النسخة الاحتياطية','SECRET1' not in ex and 'yawmi-ai-key' not in ex)
+    await pg.evaluate("e=>Y.importAll(JSON.parse(e))",ex); ok('p4: الاستيراد ما بيمسحش المفتاح',(await ls(pg,'yawmi-ai-key') or {}).get('gemini')=='SECRET1')
+    f=await go(pg,'prefs'); await f.locator('[data-p=ai]').click()
+    await f.locator('[data-act=aidel]').click(); ok('p4: مسح المفتاح بيسأل',(await ls(pg,'yawmi-ai-key') or {}).get('gemini')=='SECRET1' and await f.locator('.dlg').count()==1)
+    await f.locator('.dlg .btn.del').click(); await pg.wait_for_timeout(150); ok('p4: المفتاح اتمسح',not (await ls(pg,'yawmi-ai-key') or {}).get('gemini'))
+    await f.locator('select[id="g-ai.prov"]').select_option('claude'); v=await f.locator('#view').inner_text()
+    ok('p4: اختيار موديل Claude','Opus 5.5' in v and 'console.anthropic.com' in v)
+    await ctx.close()
+
 async def main():
     srv=subprocess.Popen([sys.executable,'-m','http.server',str(PORT)],cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
     try:
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])
