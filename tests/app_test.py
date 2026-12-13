@@ -109,7 +109,7 @@ async def t_food(b):
 
 async def t_settings(b):
     ctx,pg=await newctx(b); f=await go(pg,'prefs')
-    ok('settings: 16 قسم',await f.locator('.tile2').count()==16)
+    ok('settings: 17 قسم',await f.locator('.tile2').count()==17)
     # الشكل بيتطبق على الإطار وباقي الشاشات
     await f.locator('[data-p=look]').click(); await f.locator('[data-act=look][data-v="2"]').click()
     ok('settings: الشكل اتطبق على شريط التنقل',await waitattr(pg,'#phone','data-look','2'),await pg.get_attribute('#phone','data-look'))
