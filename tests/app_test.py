@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """اختبارات يومي الشاملة: بتشغل التطبيق كله في متصفح وبتتأكد إن الشاشات مربوطة ببعض. python3 tests/app_test.py"""
-import asyncio, datetime, json, os, sys, subprocess, time
+import asyncio, datetime, json, os, re, sys, subprocess, time
 from playwright.async_api import async_playwright
 ROOT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','www'); PORT=int(os.environ.get('YPORT','8791')); URL=f'http://localhost:{PORT}/'
 SAT_1830=datetime.datetime(2026,12,12,16,30,tzinfo=datetime.timezone.utc)   # السبت 6:30 م بتوقيت القاهرة (يوم شغل، وقت الجيم)
@@ -9,8 +9,11 @@ def ok(name,cond,info=''):
     res.append((name,bool(cond),info))
     if not cond: print('  FAIL',name,'|',str(info)[:300])
     if os.environ.get("VERB"): print("  ok",name)
-async def newctx(b,when=SAT_1830,width=384,seed=None,init=None):
+ONB_OLD="try{if(!localStorage.getItem('yawmi-onb'))localStorage.setItem('yawmi-onb','old')}catch(e){}"
+async def newctx(b,when=SAT_1830,width=384,seed=None,init=None,fresh=False):
     ctx=await b.new_context(viewport={'width':width,'height':800},timezone_id='Africa/Cairo',accept_downloads=True)
+    # الاختبارات القديمة بتبدأ كأن التطبيق متثبّت من قبل (بالبيانات التجريبية ومن غير أسئلة أول مرة)
+    if not fresh: await ctx.add_init_script(ONB_OLD)
     if init: await ctx.add_init_script(init)
     pg=await ctx.new_page(); await pg.clock.install(time=when)
     pg.on('pageerror',lambda e:errs.append('pageerror: '+str(e)[:300])); pg.on('console',lambda m:errs.append('console: '+m.text[:300]) if m.type=='error' and 'Failed to load resource' not in m.text else None)
@@ -110,7 +113,7 @@ async def t_food(b):
 
 async def t_settings(b):
     ctx,pg=await newctx(b); f=await go(pg,'prefs')
-    ok('settings: 17 قسم',await f.locator('.tile2').count()==17)
+    ok('settings: 18 قسم',await f.locator('.tile2').count()==18)
     # الشكل بيتطبق على الإطار وباقي الشاشات
     await f.locator('[data-p=look]').click(); await f.locator('[data-act=look][data-v="2"]').click()
     ok('settings: الشكل اتطبق على شريط التنقل',await waitattr(pg,'#phone','data-look','2'),await pg.get_attribute('#phone','data-look'))
@@ -154,6 +157,10 @@ async def t_settings(b):
     await f.locator('[data-act=wipe]').click(); ok('backup: تأكيد المسح','ما بيترجعش' in await f.locator('#dlg-p').inner_text()); await f.locator('#dlg-yes').click()
     st=await ls(pg,'yawmi-set2'); ok('wipe: الإعدادات رجعت الأصل',st['look']=='1' and st['me']['goal']=='' and [x for x in st['sched']['work'] if x.get('gym')][0]['s']==1100,st['me'])
     ok('wipe: الشكل رجع في الإطار',await waitattr(pg,'#phone','data-look','1'),await pg.get_attribute('#phone','data-look'))
+    # بعد المسح أسئلة أول مرة بتظهر، وفيها «عندي نسخة احتياطية» اللي بتودّي للبيانات من غير ما ترد
+    await pg.wait_for_timeout(300); ok('wipe: أسئلة أول مرة ظهرت',await pg.locator('.st [data-s=restore]').count()==1)
+    await pg.locator('.st [data-s=restore]').click(); await pg.wait_for_timeout(700); f=pg.frame_locator('#frame')
+    ok('wipe: «عندك نسخة احتياطية؟» بتفتح البيانات',await pg.locator('.st').count()==0 and await f.locator('[data-act=restore]').count()==1)
     await f.locator('#rs').fill('{"x":1}'); await f.locator('[data-act=restore]').click(); ok('restore: رفض ملف غلط','مش ملف نسخة' in await f.locator('.msg.warn').inner_text())
     await f.locator('#rsf').set_input_files(path); await f.locator('[data-act=restore]').click(); await pg.wait_for_timeout(200); await f.locator('#dlg-yes').click()
     st=await ls(pg,'yawmi-set2'); ok('restore: البيانات رجعت',st['look']=='2' and st['me']['goal']=='80' and [x for x in st['sched']['work'] if x.get('gym')][0]['s']==1110,st['me'])
@@ -901,8 +908,8 @@ async def t_plan(b):
     n=await pg.evaluate("()=>{var s=Y.settings();s.notif.all=false;Y.store(Y.K.set,s);return YawmiNative.plan(Y).length}"); ok('plan: قفل الكل',n==0)
     due=await pg.evaluate("()=>{var n=Date.now(),o=[];o.push(YawmiNative.backupDue(Y,n));localStorage.setItem('yawmi-bk',JSON.stringify({ts:n-3*864e5}));o.push(YawmiNative.backupDue(Y,n));localStorage.setItem('yawmi-bk',JSON.stringify({ts:n-8*864e5}));o.push(YawmiNative.backupDue(Y,n));var s=Y.settings();s.abk.on=false;Y.store(Y.K.set,s);o.push(YawmiNative.backupDue(Y,n));return o}")
     ok('backup: ميعاد النسخة التلقائية',due==[True,False,True,False],due)
-    rt=await pg.evaluate("()=>{Y.saveDay('2026-12-01',{on:['a']});var e=Y.exportAll(),n=Object.keys(e.data).length;Y.wipe();var z=localStorage.length;var okk=Y.importAll(e);return [n>=3,z,okk,Y.day('2026-12-01').on[0],Y.importAll({x:1})]}")
-    ok('backup: تصدير ومسح واسترجاع',rt==[True,0,True,'a',False],rt)
+    rt=await pg.evaluate("()=>{Y.saveDay('2026-12-01',{on:['a']});var e=Y.exportAll(),n=Object.keys(e.data).length;Y.wipe();var KP=['yawmi-auth','yawmi-owner','yawmi-onb','yawmi-authcfg'],z=0;for(var i=0;i<localStorage.length;i++)if(KP.indexOf(localStorage.key(i))<0)z++;var onb=localStorage.getItem('yawmi-onb');var okk=Y.importAll(e);return [n>=3,z,okk,Y.day('2026-12-01').on[0],Y.importAll({x:1}),onb,Y.onb()]}")
+    ok('backup: تصدير ومسح واسترجاع',rt==[True,0,True,'a',False,'new','done'],rt)
     await ctx.close()
 
 async def t_clock(b):
@@ -2075,6 +2082,87 @@ LOCMOCK=r"""(()=>{function mk(){var L={st:{e4b:{name:'Gemma 4 E4B',total:3659530
   on:function(ev,cb){(L.ls[ev]=L.ls[ev]||[]).push(cb);return{remove:function(){var a=L.ls[ev],i=a.indexOf(cb);if(i>-1)a.splice(i,1)}}}}}
  Object.defineProperty(window,'YawmiNative',{configurable:true,get:function(){return this.__yn},set:function(v){if(v){v.isNative=function(){return true};v.local=window===window.top?(window.__LM||(window.__LM=mk())):window.top.__LM}this.__yn=v}})})()"""
 
+# الدخول بجوجل (مقلّد): config بيقول متظبط، وsignIn بيرجّع الحساب اللي في window.top.__AU
+AUTHMOCK=r"""(()=>{Object.defineProperty(window,'YawmiNative',{configurable:true,get:function(){return this.__yn},set:function(v){if(v){v.isNative=function(){return true};var T=window.top;T.__AU=T.__AU||{sub:'u1',email:'user@example.com',name:'مثال سارة',first:'مثال سارة',pic:''};T.__AC=T.__AC||[];
+  v.auth={config:function(){return Promise.resolve({native:true,ok:true,configured:true})},signIn:function(){T.__AC.push('in');return Promise.resolve(Object.assign({native:true,ok:true},T.__AU))},signOut:function(){T.__AC.push('out');return Promise.resolve({native:true,ok:true})}};
+  v.backup=function(){T.__AC.push('backup');return Promise.resolve({native:true,ok:true})};v.sync=function(){return Promise.resolve({native:true,ok:true})}}this.__yn=v}})})()"""
+
+async def t_start(b):
+    # أول تنزيل: دخول بجوجل، أسئلة أول مرة، التاريخ المتوقع، الملخص، ومن غير بيانات تجريبية
+    ctx,pg=await newctx(b,init=AUTHMOCK,fresh=True); await pg.wait_for_timeout(400)
+    ok('start: أول مرة بتطلب الدخول بجوجل',await pg.locator('.st .gbtn').count()==1)
+    txt=await pg.locator('.st').inner_text(); ok('start: مفيش كلام عن الـ30 يوم',' 30 ' not in txt and '٣٠' not in txt,txt[:200])
+    await pg.locator('.st .gbtn').click(); await pg.wait_for_timeout(300)
+    ok('start: بعد الدخول الأسئلة ظهرت والاسم من جوجل',await pg.locator('.st [data-m=name]').input_value()=='مثال سارة')
+    await pg.locator('.st [data-s=next]').click(); await pg.wait_for_timeout(100)
+    ok('start: من غير طول ووزن ما بيكملش',await pg.locator('.st [data-m=h]').count()==1)
+    await pg.locator('.st [data-m=h]').fill('175'); await pg.locator('.st [data-m=w]').fill('70'); await pg.locator('.st [data-s=next]').click(); await pg.wait_for_timeout(100)
+    await pg.locator('.st [data-m=tw]').fill('65'); await pg.wait_for_timeout(100)
+    ok('start: وزن أقل وهو عاوز يزوّد = غلط',('أكبر من وزنك' in await pg.locator('.st').inner_text()))
+    await pg.locator('.st [data-m=tw]').fill('75'); await pg.wait_for_timeout(100)
+    est=await pg.locator('.st .st-est').inner_text()
+    ok('start: التاريخ المتوقع اتحسب لوحده',bool(re.search(r'\d\d/\d\d/\d{4}',est)),est)
+    await pg.locator('.st [data-s=calopen]').click(); await pg.wait_for_timeout(100)
+    ok('start: التقويم بيفتح',await pg.locator('.st .st-cal').count()==1)
+    await pg.locator('.st [data-s=calx]').click(); await pg.wait_for_timeout(100)
+    for i in range(3): await pg.locator('.st [data-s=next]').click(); await pg.wait_for_timeout(100)
+    await pg.locator('.st [data-m=cname]').fill('مثال: كورس إنجليزي'); await pg.locator('.st [data-s=cadd]').click(); await pg.wait_for_timeout(100)
+    await pg.locator('.st [data-s=next]').click(); await pg.wait_for_timeout(100)
+    ok('start: الملخص قبل البداية',await pg.locator('.st [data-s=start]').count()==1)
+    await pg.locator('.st [data-s=start]').click(); await pg.wait_for_timeout(700)
+    ok('start: الشاشة اتقفلت',await pg.locator('.st').count()==0)
+    r=await pg.evaluate("()=>{var st=Y.settings(),d=JSON.parse(localStorage.getItem(Y.K.dash)||'{}'),l=Y.lib();return {name:st.me.name,h:st.me.height,w:(d.w||[]).map(x=>x.v),c:l.courses.map(x=>x.name),wk:Y.blocks('work',st).map(b=>b.n),onb:Y.onb(),auth:!!localStorage.getItem('yawmi-auth'),ow:JSON.parse(localStorage.getItem('yawmi-owner')||'{}').sub}}")
+    ok('start: البيانات من الأسئلة بس (مفيش 68/72 ولا كورسات تجريبية)',r['name']=='مثال سارة' and r['w']==[70] and r['c']==['مثال: كورس إنجليزي'] and 'الشغل' in r['wk'] and r['onb']=='done' and r['auth'] and r['ow']=='u1',r)
+    f=pg.frame_locator('#frame'); await pg.wait_for_timeout(300)
+    g=await f.locator('#guide').inner_text() if await f.locator('#guide').count() else ''
+    ok('start: «أول خطوات ليك · 1 من 4» في اليوم',('أول خطوات ليك' in g and '1 من 4' in g),g)
+    await f.locator('#guide [data-gd=hide]').click(); await pg.wait_for_timeout(200); ok('start: خبّي الخطوات',await f.locator('#guide').count()==0)
+    # بعد 30 يوم: يطلب الدخول تاني، والبيانات زي ما هي، ومن غير أسئلة
+    await pg.evaluate("()=>{var a=JSON.parse(localStorage.getItem('yawmi-auth'));a.at=Date.now()-31*864e5;localStorage.setItem('yawmi-auth',JSON.stringify(a));YStart.check()}"); await pg.wait_for_timeout(200)
+    ok('start: بعد 30 يوم بيطلب الدخول',await pg.locator('.st .gbtn').count()==1)
+    await pg.locator('.st .gbtn').click(); await pg.wait_for_timeout(500)
+    r2=await pg.evaluate("()=>[Y.settings().me.name,Date.now()-JSON.parse(localStorage.getItem('yawmi-auth')).at<6e4]")
+    ok('start: دخل تاني بنفس الحساب: من غير أسئلة والعد بدأ من جديد',await pg.locator('.st').count()==0 and r2==['مثال سارة',True],r2)
+    # حساب تاني على نفس التليفون
+    await pg.evaluate("()=>{var a=JSON.parse(localStorage.getItem('yawmi-auth'));a.at=0;localStorage.setItem('yawmi-auth',JSON.stringify(a));window.__AU={sub:'u2',email:'other@example.com',name:'مثال',first:'مثال',pic:''};YStart.check()}"); await pg.wait_for_timeout(200)
+    await pg.locator('.st .gbtn').click(); await pg.wait_for_timeout(300)
+    ok('start: حساب تاني بيسأل الأول',await pg.locator('.st .st-dlg').count()==1 and 'ده حساب تاني' in await pg.locator('.st .st-dlg').inner_text())
+    await pg.locator('.st [data-s=x]').click(); await pg.wait_for_timeout(200)
+    ok('start: «ارجع» ما مسحش حاجة',await pg.locator('.st .gbtn').count()==1 and await pg.evaluate("()=>Y.settings().me.name")=='مثال سارة')
+    await pg.evaluate("()=>{window.__AU={sub:'u1',email:'user@example.com',name:'مثال سارة',first:'مثال سارة',pic:''}}"); await pg.locator('.st .gbtn').click(); await pg.wait_for_timeout(400)
+    # الخروج من الإعدادات بتأكيد
+    f=await go(pg,'prefs'); await f.locator('[data-p=acct]').click(); await pg.wait_for_timeout(200)
+    ok('start: صفحة الحساب فيها الإيميل',await f.get_by_text('user@example.com').count()>=1)
+    await f.get_by_role('button',name='اطلع من الحساب').click(); await pg.wait_for_timeout(150)
+    await f.locator('#dlg-yes').click(); await pg.wait_for_timeout(400)
+    ok('start: الخروج بيرجّع لشاشة الدخول',await pg.locator('.st .gbtn').count()==1 and 'out' in await pg.evaluate("()=>window.__AC"))
+    await ctx.close()
+    # تحديث لنسخة قديمة: البيانات زي ما هي، والدخول من غير أسئلة
+    ctx,pg=await newctx(b,init=AUTHMOCK); await pg.wait_for_timeout(400)
+    await pg.locator('.st .gbtn').click(); await pg.wait_for_timeout(500)
+    ok('start: النسخة القديمة: دخول بس من غير أسئلة',await pg.locator('.st').count()==0 and await pg.evaluate("()=>Y.lib().courses.length")>0)
+    await ctx.close()
+    # من غير الدخول بجوجل (النسخة دي): أول مرة = أسئلة بس، و«عندي نسخة احتياطية» بتعدّيها
+    ctx,pg=await newctx(b,fresh=True); await pg.wait_for_timeout(400)
+    ok('start: من غير جوجل: الأسئلة على طول',await pg.locator('.st .gbtn').count()==0 and await pg.locator('.st [data-m=h]').count()==1)
+    ok('start: أول تنزيل من غير بيانات تجريبية',await pg.evaluate("()=>[Y.lib().courses.length,Y.weight()]")==[0,0])
+    await ctx.close()
+    # «النهارده فاضي»: نوع اليوم من غير بلوكات
+    ctx,pg=await newctx(b); await pg.evaluate("()=>{var s=Y.settings();s.sched.work=[];Y.store(Y.K.set,s)}"); f=await go(pg,'today'); await pg.wait_for_timeout(200)
+    ok('empty: كارت «النهارده لسه فاضي» بـ4 اختيارات',await f.locator('.emp-c').count()==1 and await f.locator('.emp-c [data-emp]').count()==4 and 'النهارده لسه فاضي' in await f.locator('.emp-c').inner_text())
+    await f.locator('[data-emp=rest]').click(); await pg.wait_for_timeout(150); ok('empty: يوم راحة',('يوم راحة' in await f.locator('.emp-c').inner_text()))
+    await f.locator('[data-emp=undo]').click(); await pg.wait_for_timeout(150); ok('empty: رجّع الاختيارات',await f.locator('.emp-c [data-emp]').count()==4)
+    await f.locator('[data-emp=copy]').click(); await pg.wait_for_timeout(150); await f.locator('#dlg-yes').click(); await pg.wait_for_timeout(250)
+    ok('empty: نسخ جدول يوم الأجازة',await f.locator('.emp-c').count()==0 and await pg.evaluate("()=>Y.blocks('work').length==Y.blocks('off').length&&Y.blocks('work')[0].id!==Y.blocks('off')[0].id"))
+    await pg.evaluate("()=>{var s=Y.settings();s.sched.work=[];Y.store(Y.K.set,s)}"); f=await go(pg,'today'); await pg.wait_for_timeout(200)
+    await f.locator('[data-emp=add]').click(); await pg.wait_for_timeout(700)
+    ok('empty: «ضيف بلوك» بيفتح بلوكات أيام الشغل',(await pg.get_attribute('#frame','src')).endswith('settings.html#blocks-work'),await pg.get_attribute('#frame','src'))
+    await ctx.close()
+    # نافذة الشات الصغيرة: الدخول خلص = مفيش شات
+    ctx,pg=await newctx(b,seed={'yawmi-authcfg':'1'}); await pg.goto(URL+'mini.html'); await pg.wait_for_timeout(300)
+    ok('mini: محتاج دخول الأول',await pg.locator('[data-gate]').count()==1 and 'سجّل الدخول' in await pg.locator('[data-gate]').inner_text())
+    await ctx.close()
+
 async def t_local(b):
     # الموديل على التليفون: الإعدادات (اختيار، تحميل، وقفة، إلغاء بتأكيد، فشل، مساحة، جاهز، قياس، مسح بتأكيد) والشات
     ctx,pg=await newctx(b,init=LOCMOCK)
@@ -2172,7 +2260,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4,t_p4r,t_p4b,t_l2,t_l3,t_mic,t_chat2,t_local] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4,t_p4r,t_p4b,t_l2,t_l3,t_mic,t_chat2,t_local,t_start] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])

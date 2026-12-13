@@ -223,7 +223,7 @@ textarea.field{padding:10px 12px;font-family:inherit}
   function mealBlock(m){return st.sched.work.filter(function(b){return m.t>=b.s&&m.t<b.e})[0]}
 
   // ---- الصفحات
-  var PAGES=[['days','الأيام','أيام الشغل والأجازة','اجازة جمعة شغل ايام نهاية اليوم سهر بعد 12 منتصف الليل'],['blocks','البلوكات والمواعيد','الأوقات، المهام، المؤقت، وسياسة التعارض','مواعيد وقت بلوك مهام مؤقت تعارض جيم'],['study','بلوكات المذاكرة','مصدر وقت الكورسات','كورس مذاكرة حصة'],
+  var PAGES=[['acct','الحساب','حساب جوجل والخروج منه','حساب جوجل جيميل ايميل خروج تسجيل دخول اطلع'],['days','الأيام','أيام الشغل والأجازة','اجازة جمعة شغل ايام نهاية اليوم سهر بعد 12 منتصف الليل'],['blocks','البلوكات والمواعيد','الأوقات، المهام، المؤقت، وسياسة التعارض','مواعيد وقت بلوك مهام مؤقت تعارض جيم'],['study','بلوكات المذاكرة','مصدر وقت الكورسات','كورس مذاكرة حصة'],
     ['meals','الوجبات','بتتدار من شاشة الأكل، وحاجات الشراء اليدوية','اكل فطار غدا عشا سناك شراء'],['courses','الكورسات','الخطوات الافتراضية لأي كورس جديد','كورس خطوات حصة فيديو'],['marks','العلامات اليومية','العلامات ونقط الرقم اليومي','نقط رقم علامة'],['ai','المساعد','الخدمة، المفتاح، التليفون، واللي عمله المساعد','مساعد ذكي ذكاء اصطناعي ai جيميناي gemini claude كلود openrouter مفتاح شات صوت مايك مرفقات'],['phoneai','المساعد على التليفون','الفقاعة فوق التطبيقات، والويدجت','فقاعة ويدجت widget الشاشة الرئيسية فوق التطبيقات إحصائيات شات صغير'],['ctl','المساعد يتحكم في الشاشة','يقرا الشاشة لما تطلب، ويعمل مهام في التطبيقات اللي تسمح بيها','تحكم شاشه سهوله الاستخدام accessibility تطبيقات مسموحه صلاحيات حساسه فكرني تذكير روتين واتساب بنوك كلمه سر'],['prayer','الصلاة','المواقيت، المكان، وتنبيه كل صلاة','صلاه صلوات فجر ظهر عصر مغرب عشاء جمعه اذان موقع مكان محافظه مدينه مواقيت'],['notif','التنبيهات','الأنواع، الذكية، الملخصات، والصلاحيات','اشعار اشعارات تنبيه تنبيهات منبه صوت تأجيل ايقاف مؤقت صلاحيات بطارية ملخص ذكية مدرب'],
     ['me','بياناتي','الاسم، الطول، هدف الوزن، وخطة الجيم','اسم الاسم طول وزن هدف خطة'],['look','الشكل','الألوان وحجم الخط','لون خط شكل ليلي'],['data','البيانات','نسخة احتياطية تلقائية، استرجاع، ومسح','نسخ النسخ احتياطي الاحتياطي نسخة backup مسح استرجاع تلقائي تصدير'],['train','أنظمة التمرين','النظام الحالي، المكتبة، والتمارين','تمرين نظام جيم ارنولد عضلة مجموعات قياس تخفيف'],['lock','القفل والخصوصية','رقم سري','قفل رقم سري خصوصية'],['about','عن التطبيق','النسخة والتحديثات','نسخة تحديث']];
   function norm(x){return String(x).toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim()}
@@ -433,7 +433,7 @@ textarea.field{padding:10px 12px;font-family:inherit}
   $('phone').addEventListener('input',function(ev){if(ui.page!=='train')return;var t=ev.target;
     if(t.id==='tr-q'){tu.q=t.value;$('tr-plist').innerHTML=tPreList(Y.TRPRE.filter(function(s){return (!tu.q||(s.n+' '+s.d+' '+s.days.map(function(d){return d.n}).join(' ')).toLowerCase().indexOf(tu.q.toLowerCase())>-1)&&(!tu.dn||s.week.length===tu.dn)}))}
     if(t.id==='tr-dq'){tu.dq=t.value;$('tr-elist').innerHTML=tExList()}});
-  function render(){var f={ctl:pCtl,phoneai:pPhoneAI,ai:pAI,prayer:pPrayer,train:pTrain,home:home,days:pDays,blocks:pBlocks,study:pStudy,meals:pMeals,courses:pCourses,marks:pMarks,notif:pNotif,me:pMe,look:pLook,data:pData,lock:pLock,about:pAbout}[ui.page];
+  function render(){var f={acct:pAcct,ctl:pCtl,phoneai:pPhoneAI,ai:pAI,prayer:pPrayer,train:pTrain,home:home,days:pDays,blocks:pBlocks,study:pStudy,meals:pMeals,courses:pCourses,marks:pMarks,notif:pNotif,me:pMe,look:pLook,data:pData,lock:pLock,about:pAbout}[ui.page];
     $('phone').dataset.look=st.look;$('phone').dataset.font=st.font;$('view').innerHTML=f()}
   function go(p){if(p==='ctl'){ui.ctnote='';ui.ctq='';ui.ctwq='';ui.ctrq='';ui.ctlq='';ui.ctall=false;ui.ctlall=false;ctRead()}if(p==='ai'){ui.capnote='';psRead()}if(p==='phoneai'){ui.hbnote='';hbRead()}ui.ainote='';ui.aikey=null;ui.aiq='';ui.aiall=false;ui.aishow=false;ui.pnote='';ui.snote='';if(p==='train'){tu.sub='home';tu.edit=false;tu.pick=null}ui.page=p;ui.ed=null;ui.draft=null;ui.err='';ui.note='';ui.perr='';ui.merr='';ui.confirm=false;ui.mdraft=null;ui.cdraft=null;render();try{$('phone').scrollIntoView({block:'start'})}catch(e){}}
   function keep(fn){var y=window.scrollY;fn();render();window.scrollTo(0,y)}
@@ -901,6 +901,21 @@ textarea.field{padding:10px 12px;font-family:inherit}
   document.addEventListener('visibilitychange',function(){if(document.hidden||ui.page!=='ctl')return;var w=CT.wait;CT.wait=false;var S=ctN();if(!S)return;
     S.status().then(function(r){if(!r||!r.ok)return;CT.s=r;if(w)ctNote(r.enabled?'تمام، الخدمة اشتغلت. اختار التطبيقات المسموحة.':'الخدمة لسه مقفولة. من غيرها المساعد مش هيقدر يقرا أو يدوس.',!r.enabled);else keep(function(){})});ctW()});
   if(location.hash==='#ctl')setTimeout(function(){go('ctl')},0);
+
+  // ---- الإعدادات › الحساب: حساب جوجل والخروج منه (src/start.js بيعرض شاشة الدخول)
+  function acctGet(){try{var v=JSON.parse(localStorage.getItem('yawmi-auth')||'null');return v&&v.sub?v:null}catch(e){return null}}
+  function pAcct(){head('الحساب');var a=acctGet(),N=natN(),on=false;try{on=localStorage.getItem('yawmi-authcfg')==='1'}catch(e){}
+    if(!a)return '<section class="card"><h2>حساب جوجل</h2><p class="hint" style="margin:0">'+(N&&on?'إنت مش داخل بحساب دلوقتي.':'الدخول بحساب جوجل لسه مش متفعّل على النسخة دي من التطبيق.')+'</p></section>';
+    var nm=String(a.name||a.email||'').trim(),ini=nm?nm.charAt(0):'؟';
+    return '<section class="card"><div style="display:flex;gap:12px;align-items:center"><span style="width:48px;height:48px;border-radius:50%;background:var(--accent);color:var(--on);display:grid;place-items:center;font-weight:800;font-size:20px;flex:none" aria-hidden="true">'+esc(ini)+'</span>'
+      +'<span><b style="display:block">'+esc(a.name||'')+'</b><small dir="ltr" style="color:var(--muted)">'+esc(a.email||'')+'</small></span></div></section>'
+      +'<section class="card"><button type="button" class="btn del" data-act="acctout" style="width:100%">اطلع من الحساب</button><p class="hint">لو طلعت، بياناتك بتفضل على التليفون ومش هتظهر غير لما تدخل تاني بنفس الحساب.</p></section>'}
+  $('view').addEventListener('click',function(ev){var b=ev.target.closest('[data-act=acctout]');if(!b)return;var a=acctGet();
+    confirmDel('تطلع من الحساب؟','بياناتك هتفضل على التليفون، ومش هتظهر غير لما تدخل تاني بنفس الحساب'+(a&&a.email?' ('+a.email+')':'')+'.',function(){try{window.parent.postMessage({yawmiSignOut:1},'*')}catch(e){}},'اطلع')});
+  // روابط من شاشات تانية: #acct، و#blocks-work أو #blocks-off (من «يومك فاضي»)
+  if(location.hash==='#acct')setTimeout(function(){go('acct')},0);
+  if(location.hash==='#data')setTimeout(function(){go('data')},0);
+  (function(){var m=/^#blocks(?:-(work|off))?$/.exec(location.hash);if(!m)return;setTimeout(function(){if(m[1])ui.sk=m[1];go('blocks')},0)})();
 
   render();
 })();

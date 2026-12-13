@@ -13,6 +13,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(HomePlugin.class);
         registerPlugin(ScreenPlugin.class);
         registerPlugin(LocalAIPlugin.class);
+        registerPlugin(GoogleAuthPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }
