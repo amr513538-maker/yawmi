@@ -29,4 +29,5 @@
 .how{margin:0;padding-inline-start:20px;display:flex;flex-direction:column;gap:6px;font-size:15px;line-height:1.6}
 .plus{font-size:24px;color:var(--accent);font-weight:700;min-width:28px;text-align:center}
 .f{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
-.line select.field{min-width:150px;flex:none}
+.line select.field{width:auto;min-width:0;max-width:55%;flex:none}
+.line:has(select.field)>span{flex:1;min-width:0}

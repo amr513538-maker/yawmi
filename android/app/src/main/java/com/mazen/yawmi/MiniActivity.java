@@ -1,6 +1,7 @@
 package com.mazen.yawmi;
 
 import android.graphics.Color;
+import android.graphics.PixelFormat;
 import android.graphics.drawable.ColorDrawable;
 import android.os.Bundle;
 import com.getcapacitor.BridgeActivity;
@@ -24,8 +25,18 @@ public class MiniActivity extends BridgeActivity {
         registerPlugin(ScreenPlugin.class);
         config = miniConfig();
         super.onCreate(savedInstanceState);
+        getWindow().setFormat(PixelFormat.TRANSLUCENT);
         getWindow().setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
         if (bridge != null && bridge.getWebView() != null) bridge.getWebView().setBackgroundColor(Color.TRANSPARENT);
+    }
+
+    /**
+     * Capacitor بيحط شكل التطبيق العادي (نافذة مقفولة) جوه onCreate، فالجزء الفاضي كان بيبان أسود.
+     * النافذة الصغيرة بتفضل بشكلها الشفاف دايمًا، والتطبيق اللي تحت يفضل باين.
+     */
+    @Override
+    public void setTheme(int resid) {
+        super.setTheme(R.style.AppTheme_Mini);
     }
 
     /** نفس إعدادات Capacitor بتاعة التطبيق، بس البداية mini.html */

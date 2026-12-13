@@ -17,7 +17,11 @@
   // الأنواع اللي بتتقبل: صور، فيديو، صوت، PDF، أوفيس الجديد، نص
   var OK_EXT=['pdf','docx','xlsx','pptx','txt','csv'];
 
-  var fab=document.createElement('button');fab.type='button';fab.className='ai-fab';fab.id='ai-fab';fab.textContent='✦ اسأل';fab.setAttribute('aria-haspopup','dialog');phone.appendChild(fab);
+  var fab=document.createElement('button');fab.type='button';fab.className='ai-fab';fab.id='ai-fab';fab.innerHTML='✦<span class="ai-fabt">&nbsp;اسأل</span>';fab.setAttribute('aria-label','اسأل المساعد');fab.setAttribute('aria-haspopup','dialog');phone.appendChild(fab);
+  // وإنت بتنزل في الصفحة الزرار بيصغر لدايرة ✦ عشان ما يغطّيش، ولما تقف بيرجع كبير
+  if(frame){var fabT=0,fabY=0,fabH=function(){try{var w=frame.contentWindow;if(!w||w.yawmiFab)return;w.yawmiFab=1;fabY=w.scrollY||0;fab.classList.remove('sm');
+    w.addEventListener('scroll',function(){var y=w.scrollY||0;if(y>fabY+2)fab.classList.add('sm');fabY=y;clearTimeout(fabT);fabT=setTimeout(function(){fab.classList.remove('sm')},1200)},{passive:true})}catch(e){}};
+    frame.addEventListener('load',fabH);try{if(frame.contentDocument&&frame.contentDocument.readyState==='complete')fabH()}catch(e){}}
   var box=document.createElement('div');box.id='ai';phone.appendChild(box);
   var files=document.createElement('div');files.hidden=true;files.innerHTML='<input type="file" id="ai-cam" accept="image/*" capture="environment"><input type="file" id="ai-gal" accept="image/*,video/*" multiple><input type="file" id="ai-file" accept=".pdf,.docx,.xlsx,.pptx,.doc,.xls,.txt,.csv,audio/*,application/pdf" multiple>';phone.appendChild(files);
   function refresh(){try{if(frame)frame.contentWindow.postMessage({yawmiRefresh:1},'*')}catch(e){}if(N)N.sync().catch(function(){});if(window.YHome)window.YHome.soon()}
@@ -76,7 +80,7 @@
       +(S.menu?'<div class="ai-menu"><button type="button" data-att="cam"><span aria-hidden="true">📷</span>كاميرا</button><button type="button" data-att="gal"><span aria-hidden="true">🖼️</span>صور وفيديو</button><button type="button" data-att="file"><span aria-hidden="true">📄</span>ملف (PDF، أوفيس، صوت)</button><button type="button" data-att="voice"><span aria-hidden="true">🎙️</span>سجّل فويس</button></div>':'')
       +(S.att.length?'<div class="ai-att">'+S.att.map(function(x,i){return '<span>'+esc(x.label)+' <button type="button" data-attdel="'+i+'" aria-label="شيل '+esc(x.label)+'">×</button></span>'}).join('')+'</div>':'')
       +(S.errs.length?'<p class="ai-note" role="alert">'+S.errs.map(esc).join('<br>')+'</p>':'')
-      +(S.lis?'<p class="ai-note lis" role="status">🎤 بيسمعك… اتكلم، والكلام بيتكتب في الخانة</p>':'')
+      +(S.lis?'<p class="ai-note lis" role="status">🎤 بيسمعك… '+(A.conf().auto?'اتكلم، والكلام بيتكتب في الخانة':'اتكلم براحتك، ولما تخلص دوس 🎤 أو «ابعت»')+'</p>':'')
       +(S.rec?'<div class="ai-recbar"><b id="ai-rect">● بيسجّل فويس '+tm(S.rec.t)+'</b><button type="button" class="ai-btn" data-a="recno">إلغاء</button><button type="button" class="ai-btn p" data-a="recok">ضيف الفويس</button></div>'
       :'<form class="ai-inp" id="ai-form"><button type="button" class="ai-ic" data-a="menu" aria-label="ضيف مرفق" aria-expanded="'+S.menu+'">📎</button><input id="ai-q" dir="auto" placeholder="اكتب أو دوس 🎤 واتكلم…" autocomplete="off" aria-label="رسالتك للمساعد"><button type="button" class="ai-ic'+(S.lis?' rec':'')+'" data-a="mic" aria-label="'+(S.lis?'وقّف الاستماع':'اتكلم بدل ما تكتب')+'">'+(S.lis?'⏹':'🎤')+'</button>'
         +(S.busy?'<button type="button" class="ai-btn" data-a="stop">وقّف</button>':'<button type="submit" class="ai-btn p">ابعت</button>')+'</form>')
@@ -103,7 +107,7 @@
     S.errs=[];var att=S.att.slice(),parts=[];S.att=[];att.forEach(function(x){parts.push(x.part)});parts.push({text:text||'شوف المرفق.'});
     // اقتراحات قديمة ما اتردش عليها بتتلغي
     S.msgs.forEach(function(m){if(m.t==='p'&&m.st==='wait'){m.st='no';m.pend.forEach(function(p){p.st='no'})}});
-    S.msgs.push({t:'u',x:text,att:att.map(function(x){return x.label})});S.busy=true;S.draft='';render();
+    S.msgs.push({t:'u',x:text,att:att.map(function(x){return x.label})});S.busy=true;S.draft='';var qe=document.getElementById('ai-q');if(qe)qe.value='';render();
     var ch;try{ch=chat();ch.send(parts).then(function(r){got(r,ch)},fail);persist(true)}catch(e){fail(e)}}
   function decide(m,yes){if(S.busy)return;if(newer()){restore();render();return}var ok={},edit={};m.pend.forEach(function(p){if(yes&&p.pick!==false)ok[p.id]=true;if(p.P.items)edit[p.id]=p.P});
     var ch=m.chat;m.st='run';S.busy=true;render();
@@ -166,10 +170,18 @@
 
   // ---- المايك: الكلام بيتكتب في الخانة بعد اللي إنت كاتبه، وتقدر تعدّله قبل «ابعت» (أو يتبعت لوحده لو الإعداد شغال)
   function micStop(){S.lis=false;if(N&&N.unlisten)N.unlisten();render()}
+  // أندرويد بيقفل السماع لوحده عند أي سكتة: من غير «ابعت لوحده» بنفتحه تاني على طول لحد ما تدوس 🎤 أو «ابعت»
   function micStart(){if(!N||!N.isNative()||!N.listen){err('المايك بيشتغل على التليفون بس.');return render()}
-    var q=document.getElementById('ai-q'),base=q&&q.value.trim()?q.value.trim()+' ':'';S.lis=true;S.errs=[];render();
-    N.listen(function(t){var v=base+t;S.draft=v;var q3=document.getElementById('ai-q');if(q3)q3.value=v},function(){if(!S.lis)return;S.lis=false;render();var v=S.draft.trim();if(v&&v!==base.trim()&&A.conf().auto){S.draft='';send(v)}})
-      .then(function(r){if(!r||!r.ok){S.lis=false;err(r&&r.why==='perm'?'محتاج إذن المايك. اسمح بيه من إعدادات التليفون.':'التعرف على الكلام مش متاح على التليفون ده.');render()}})}
+    var q=document.getElementById('ai-q'),base=q&&q.value.trim()?q.value.trim()+' ':'';S.lis=true;S.errs=[];S.micE=0;S.micF=0;render();micRun(base)}
+  function micRun(base){var id=S.micId=(S.micId||0)+1,t0=Date.now(),got=false;
+    N.listen(function(t){if(id!==S.micId||!S.lis)return;if(t)got=true;var v=base+t;S.draft=v;var q3=document.getElementById('ai-q');if(q3)q3.value=v},function(){if(id!==S.micId||!S.lis)return;
+      var q4=document.getElementById('ai-q');if(q4)S.draft=q4.value;var v=S.draft.trim();
+      if(A.conf().auto){S.lis=false;render();if(v&&v!==base.trim()){S.draft='';send(v)}return}
+      S.micE=got?0:S.micE+1;S.micF=(!got&&Date.now()-t0<1500)?S.micF+1:0;
+      // سكوت طويل (حوالي دقيقة) أو المايك بيقفل على طول: نقفله بدل ما يفضل يعيد
+      if(S.micE>=12||S.micF>=3){S.lis=false;if(S.micF>=3)err('المايك وقف. دوس 🎤 تاني.');render();return}
+      micRun(v?v+' ':'')})
+      .then(function(r){if(id!==S.micId)return;if(!r||!r.ok){S.lis=false;err(r&&r.why==='perm'?'محتاج إذن المايك. اسمح بيه من إعدادات التليفون.':'التعرف على الكلام مش متاح على التليفون ده.');render()}})}
 
   // ---- الأحداث
   fab.addEventListener('click',open);
