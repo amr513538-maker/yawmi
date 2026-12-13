@@ -21,7 +21,7 @@ def shell(name,js,title,css=()):
     html=re.sub(r'<div class="pick2?">.*?</div>\s*</div>\n?','',html,flags=re.S)
     html=html.replace('</head>',''.join('<link rel="stylesheet" href="%s">\n'%c for c in ('app.css',)+tuple(css))+'</head>')
     assert 'class="pick' not in html.split('</style>')[-1],name
-    wr('www/%s.html'%name,html+'<script src="foodlib.js"></script>\n<script src="core.js"></script>\n<script>\n'+js+rd('src/back.js')+'</script>\n</body>\n</html>\n')
+    wr('www/%s.html'%name,html+'<script src="foodlib.js"></script>\n<script src="prayer.js"></script>\n<script src="core.js"></script>\n<script>\n'+js+rd('src/back.js')+'</script>\n</body>\n</html>\n')
 END='\n  render();\n})();'
 def backstep(p,code):
     """خطوة زرار الرجوع الخاصة بالشاشة (تقرأها src/back.js)، جوه الـIIFE قبل آخر render()."""
@@ -217,6 +217,11 @@ p.rep('id="me-goal" type="number" inputmode="decimal" step="0.5" min="40" max="1
 p.rep("g=$('me-goal').value,s=","g=$('me-goal').value.trim(),gv=Y.num(g),s=")
 p.rep("else if(g!==''&&!(+g>=40&&+g<=150))","else if(g!==''&&!(gv>=40&&gv<=150))")
 p.rep("st.me={name:nm,height:h,goal:g,","st.me={name:nm,height:h,goal:g===''?'':String(gv),")
+# الصلاة: صفحة جديدة بعد التنبيهات
+p.rep("['notif','التنبيهات',","['prayer','الصلاة','المواقيت، المكان، وتنبيه كل صلاة','صلاه صلوات فجر ظهر عصر مغرب عشاء جمعه اذان موقع مكان محافظه مدينه مواقيت'],['notif','التنبيهات',")
+p.rep("function render(){var f={train:pTrain,","function render(){var f={prayer:pPrayer,train:pTrain,")
+p.rep("  function go(p){if(p==='train')","  function go(p){ui.pnote='';ui.snote='';if(p==='train')")
+i=p.js.rindex(END); p.js=p.js[:i]+'\n'+rd('src/prayer_set.js')+p.js[i:]
 shell('settings',p.js+rd('src/zoom.js'),'الإعدادات',css=('train.css','notif_days.css'))
 print('built today, food, settings')
 
@@ -454,7 +459,7 @@ p.sub(r"\n    else if\(a==='fix'\)keep\(function\(\)\{st\.fixes\[k\]=true;save\(
 p.rep("  $('view').addEventListener('change',function(ev){var t=ev.target;if(!t.dataset.pic||!t.files||!t.files[0])return;try{ui.pics[t.dataset.pic]=URL.createObjectURL(t.files[0])}catch(e){}keep(function(){})});\n","")
 p.rep(",merr:'',pics:{}};",",merr:''};")
 shell('progress','var YW=window.Y;\n'+p.js,'المتابعة',css=('progress_train.css',))
-for f in ['core.js','app.css','train.css','progress_train.css','food_prov.css','food_protein.css','food_lib.css','notif_days.css','foodlib.js']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
+for f in ['core.js','prayer.js','app.css','train.css','progress_train.css','food_prov.css','food_protein.css','food_lib.css','notif_days.css','foodlib.js']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
 # صور التمارين (Free Exercise DB، ملكية عامة): src/ex → www/ex
 os.makedirs(os.path.join(R,'www','ex'),exist_ok=True)
 for f in sorted(os.listdir(os.path.join(R,'src','ex'))):

@@ -160,6 +160,7 @@ button.tagb{cursor:pointer;border-style:dashed}
   </nav>
 </main>
 <script src="foodlib.js"></script>
+<script src="prayer.js"></script>
 <script src="core.js"></script>
 <script>
 (function(){
@@ -176,10 +177,12 @@ button.tagb{cursor:pointer;border-style:dashed}
   function mv(x){var t=rec.moved[x.id];return t!==undefined&&B.some(function(o){return o.b.id===t})?t:undefined}
   function itemsOf(i){var id=B[i].b.id,out=B[i].items.filter(function(x){var t=mv(x);return t===undefined||t===id}).map(function(x){return{x:x}});
     B.forEach(function(o,j){if(j!==i)o.items.forEach(function(x){if(mv(x)===id)out.push({x:x,from:o.b.n})})});return out}
-  function left(i){return itemsOf(i).filter(function(o){return !o.x.opt&&!done(o.x)&&!has(rec.skip,o.x.id)})}
-  function state(i){var rel=view<C.today?-1:(view>C.today?1:0),b=B[i].b,it=itemsOf(i).filter(function(o){return !o.x.opt}),l=left(i).length;
+  // الصلاة ما بتدخلش في «فاتك» ولا «أعد التخطيط»: بتتعلّم في مكانها، وبتتحسب في الرقم بس لو علامتها شغالة
+  function req(o){return !o.x.opt&&o.x.k!=='pray'}
+  function left(i){return itemsOf(i).filter(function(o){return req(o)&&!done(o.x)&&!has(rec.skip,o.x.id)})}
+  function state(i){var rel=view<C.today?-1:(view>C.today?1:0),b=B[i].b,it=itemsOf(i).filter(req),l=left(i).length;
     var t=rel<0?'past':(rel>0?'next':(C.min>=b.e?'past':(C.min>=b.s?'now':'next')));
-    if(t==='past'){var all=itemsOf(i),allDone=all.length&&all.every(function(o){return done(o.x)||has(rec.skip,o.x.id)});return (it.length&&!l)||(!it.length&&allDone)?'done':(l?'miss':'past')}return t}
+    if(t==='past'){var all=itemsOf(i).filter(function(o){return o.x.k!=='pray'});if(!all.length)all=itemsOf(i);var allDone=all.length&&all.every(function(o){return done(o.x)||has(rec.skip,o.x.id)});return (it.length&&!l)||(!it.length&&allDone)?'done':(l?'miss':'past')}return t}
   function nowIdx(){if(view!==C.today)return -1;for(var i=0;i<B.length;i++)if(C.min>=B[i].b.s&&C.min<B[i].b.e)return i;return -1}
   function targetOf(){var n=nowIdx();if(n>-1)return n;for(var i=0;i<B.length;i++)if(B[i].b.s>C.min)return i;return -1}
   function elapsed(id){var t=rec.timer[id];if(!t)return 0;return (t.acc||0)+(t.start?Date.now()-t.start:0)}
@@ -232,18 +235,18 @@ button.tagb{cursor:pointer;border-style:dashed}
     if(!B.length)h='<li class="gap"><span></span><span class="rail"></span><span class="gtx">مفيش بلوكات لليوم ده. ضيفها من الإعدادات.</span></li>';
     B.forEach(function(o,i){var b=o.b;
       if(i&&b.s-B[i-1].b.e>0)h+='<li class="gap"><span></span><span class="rail"></span><span class="gtx">فاصل '+dur(b.s-B[i-1].b.e)+'</span></li>';
-      var s=state(i),it=itemsOf(i),dn=it.filter(function(q){return done(q.x)}).length,missed=left(i),isOpen=open[b.id]!==undefined?open[b.id]:defOpen(i),bt=rel===0&&b.timer&&i!==ni,brun=bt&&running(b.id),bel=bt?elapsed(b.id):0;
+      var s=state(i),it=itemsOf(i),ct=it.filter(function(q){return q.x.k!=='pray'}),dn;if(!ct.length)ct=it;dn=ct.filter(function(q){return done(q.x)}).length;var missed=left(i),isOpen=open[b.id]!==undefined?open[b.id]:defOpen(i),bt=rel===0&&b.timer&&i!==ni,brun=bt&&running(b.id),bel=bt?elapsed(b.id):0;
       h+='<li class="st-'+s+'"><div class="tm"><b>'+fmt(b.s).split(' ')[0]+'</b>'+fmt(b.s).split(' ')[1]+'</div><span class="rail"><span class="dot">'+(s==='done'?'✓':(s==='miss'?'!':''))+'</span></span>'
-        +'<div class="card bk"><button type="button" class="bk-h" data-open="'+b.id+'" aria-expanded="'+isOpen+'"><span class="t">'+esc(b.n)+'</span><span class="h">لحد '+fmt(b.e)+' · '+dur(b.e-b.s)+(brun?' · المؤقت شغال':'')+'</span>'
-        +'<span class="c'+(it.length&&dn===it.length?' done':'')+'">'+(it.length?dn+' من '+it.length:'')+'</span></button>';
+        +'<div class="card bk"><button type="button" class="bk-h" data-open="'+b.id+'" aria-expanded="'+isOpen+'"><span class="t">'+esc(b.n)+'</span><span class="h">'+(b.pre?'صلوات وقتها قبل بداية يومك':'لحد '+fmt(b.e)+' · '+dur(b.e-b.s))+(brun?' · المؤقت شغال':'')+'</span>'
+        +'<span class="c'+(ct.length&&dn===ct.length?' done':'')+'">'+(ct.length?dn+' من '+ct.length:'')+'</span></button>';
       if(isOpen&&bt)h+='<div class="timer bt"><b><span>مؤقت '+esc(b.n)+'</span><i class="tm-live" data-b="'+b.id+'" style="font-style:normal">'+hms(bel)+'</i></b>'
         +'<button type="button" class="btn'+(brun?'':' primary')+'" data-btimer="'+i+'">'+(brun?'إيقاف مؤقت':(bel?'كمّل':'ابدأ'))+'</button>'
         +'<button type="button" class="btn" data-btreset="'+i+'"'+(bel||brun?'':' disabled')+'>صفّر</button></div>';
-      if(isOpen){h+='<ul class="items">'+(i===0?wakeLi(b):'');
+      if(isOpen){h+='<ul class="items">'+(i===(B[0].b.pre?1:0)?wakeLi(b):'');
         if(!it.length)h+='<li class="info">'+(b.rest?'راحة':'مفيش مهام في البلوك ده')+'</li>';
         it.forEach(function(q){var x=q.x,sk=has(rec.skip,x.id);
-          h+='<li'+(sk?' class="skipd"':'')+'><label><input type="checkbox" data-id="'+esc(x.id)+'"'+(done(x)?' checked':'')+(rel>0?' disabled':'')+'><span><b class="tx">'+esc(x.t)+'</b>'
-            +(x.d&&!(q.from&&x.id.indexOf('sup:')===0)?'<small>'+esc(x.d)+'</small>':'')+(q.from?'<em>منقولة من '+esc(q.from)+'</em>':'')+(sk?'<em>اتلغت النهارده</em>':'')+'</span></label>'+(x.k==='sleep'?sleepRow(x,b):'')+(x.k==='prep'?prepRow(x):'')+'</li>'});
+          var pr=x.k==='pray',due=pr&&rel===0&&C.min>=x.at&&!done(x)?' · وقتها دخل':'';h+='<li class="'+(sk?'skipd':'')+(pr?' pray':'')+'"><label><input type="checkbox" data-id="'+esc(x.id)+'"'+(done(x)?' checked':'')+(rel>0?' disabled':'')+'><span><b class="tx">'+(pr?'<span class="pi" aria-hidden="true">🕌</span> ':'')+esc(x.t)+'</b>'
+            +(x.d&&!(q.from&&x.id.indexOf('sup:')===0)?'<small>'+esc(x.d)+due+'</small>':'')+(q.from?'<em>منقولة من '+esc(q.from)+'</em>':'')+(sk?'<em>اتلغت النهارده</em>':'')+'</span></label>'+(x.k==='sleep'?sleepRow(x,b):'')+(x.k==='prep'?prepRow(x):'')+'</li>'});
         h+='</ul>'+(b.gym&&view===C.today?gymHtml():'')}
       if(s==='miss'){var tg2=targetOf();h+='<div class="miss"><div class="miss-row"><span>فاتك '+Y.plural(missed.length,'مهمة واحدة','مهمتين','مهام','مهمة')+'</span><button type="button" class="btn" data-replan="'+b.id+'">أعد التخطيط</button></div>';
         if(replan===b.id)h+='<div class="miss-opts"><button type="button" class="btn primary" data-move="'+i+'"'+(view===C.today&&tg2>-1?'':' disabled')+'>انقلهم لـ'+(view===C.today&&tg2>-1?esc(B[tg2].b.n):'بلوك جاي')+'</button><button type="button" class="btn" data-skip="'+i+'">الغيهم النهارده</button></div>';
@@ -282,7 +285,7 @@ button.tagb{cursor:pointer;border-style:dashed}
     else if(isT&&C.min<b.e)h='<span class="wk-t"><b>صحيت؟</b><small>سجّل الساعة عشان مدة نومك تتحسب صح.</small></span><div class="slp">'+bt('now','صحيت دلوقتي','primary')+bt('pick','اختار الساعة')+'</div>'+pick;
     else h='<span class="wk-t"><b>صحيت الساعة كام؟</b><small>ما اتسجلش. لو ما سجلتش، هحسبه '+fmt(b.s)+' (بداية أول بلوك).</small></span><div class="slp">'+bt('pick','اختار الساعة','primary')+'</div>'+pick;
     return '<li class="wk">'+h+'</li>'}
-  function wakeTask(on){if(!B[0])return;B[0].items.forEach(function(q){if(String(q.t||'').trim()==='صحيان')Y.setDone(rec,q.id,on)})}
+  function wakeTask(on){var B0=B[0]&&B[0].b.pre?B[1]:B[0];if(!B0)return;B0.items.forEach(function(q){if(String(q.t||'').trim()==='صحيان')Y.setDone(rec,q.id,on)})}
   function wakeAct(a){if(view>C.today)return;
     if(a==='now'){if(view!==C.today)return;rec.wake=C.min;wkPick=false;wakeTask(true)}
     else if(a==='pick')wkPick=!wkPick;

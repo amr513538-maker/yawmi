@@ -48,6 +48,7 @@ iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg
     <a href="#prefs" data-go="prefs"><svg viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>الإعدادات</a>
   </nav>
 </main>
+<script src="prayer.js"></script>
 <script src="core.js"></script>
 <script src="build.js"></script>
 <script src="native.js"></script>
@@ -68,6 +69,11 @@ iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg
   // مؤقت اتنسي شغال في يوم فات بيتقفل، وصورة خطة النهارده بتتحفظ
   function tidy(){try{if(Y.closeStale()&&N)N.timer({on:false}).catch(function(){})}catch(e){}try{Y.snap()}catch(e){}}
   tidy();
+  // موقع الصلاة بيتحدّث لوحده مرة في اليوم لو الإذن متاح (من غير ما يسأل)
+  function prayLoc(){try{var P=Y.settings().prayer;if(!N||!N.locate||!P||!P.on||P.src!=='gps'||P.fix===Y.clock().today)return;
+    N.locate(false).then(function(r){if(!r||!r.ok)return;var st=Y.settings();st.prayer.lat=r.lat;st.prayer.lng=r.lng;st.prayer.fix=Y.clock(st).today;Y.store(Y.K.set,st);syncN();
+      try{frame.contentWindow.postMessage({yawmiRefresh:1},'*')}catch(e){}}).catch(function(){})}catch(e){}}
+  setTimeout(prayLoc,800);
   setTimeout(function(){syncN();if(N)N.backup(false).catch(function(){})},1200);
   function show(v,force){
     if(!FILES[v])v='today';
@@ -96,7 +102,7 @@ iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg
     var me=bel;setTimeout(function(){if(me===bel){me.remove();bel=null;bt=0}},2000);return 'toast'};
   document.addEventListener('visibilitychange',function(){var L=Y.settings().lock;
     if(document.hidden)hiddenAt=Date.now();
-    else{if(hiddenAt&&Date.now()-hiddenAt>=((L&&L.after)||0)*60000)lockNow();hiddenAt=0;tidy();syncN();
+    else{if(hiddenAt&&Date.now()-hiddenAt>=((L&&L.after)||0)*60000)lockNow();hiddenAt=0;tidy();syncN();prayLoc();
       try{frame.contentWindow.postMessage({yawmiRefresh:1},'*')}catch(e){}}});
 })();
 </script>

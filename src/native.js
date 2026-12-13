@@ -3,6 +3,7 @@ import { Capacitor } from '@capacitor/core';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Filesystem, Directory, Encoding } from '@capacitor/filesystem';
 import { App } from '@capacitor/app';
+import { Geolocation } from '@capacitor/geolocation';
 
 const native = () => Capacitor.isNativePlatform();
 const TIMER_ID = 9100;
@@ -23,6 +24,7 @@ async function allowed(ask) {
 }
 async function channel() {
   try { await LocalNotifications.createChannel({ id: 'yawmi', name: 'تنبيهات يومي', importance: 4, visibility: 1 }); } catch (e) {}
+  try { await LocalNotifications.createChannel({ id: 'yawmi-pray', name: 'مواعيد الصلاة', importance: 4, visibility: 1 }); } catch (e) {}
   try { await LocalNotifications.createChannel({ id: 'yawmi-timer', name: 'مؤقت يومي', importance: 2, visibility: 1 }); } catch (e) {}
 }
 async function status() {
@@ -54,7 +56,7 @@ async function sync() {
   await channel();
   await LocalNotifications.schedule({
     notifications: list.map((x, i) => ({
-      id: i + 1, title: x.title, body: x.body, channelId: 'yawmi', smallIcon: 'ic_stat_yawmi', iconColor: '#0F7A5C',
+      id: i + 1, title: x.title, body: x.body, channelId: x.kind === 'pray' ? 'yawmi-pray' : 'yawmi', smallIcon: 'ic_stat_yawmi', iconColor: '#0F7A5C',
       schedule: { at: new Date(x.at), allowWhileIdle: true },
     })),
   });
@@ -161,8 +163,27 @@ async function backup(manual) {
   }
 }
 
+// الموقع لمواقيت الصلاة: تقريبي بس (coarse)، ومتقرّب لرقمين عشريين (حوالي كيلو). ask=true يطلب الإذن، وإلا من غير ما يسأل
+async function locate(ask) {
+  if (!native()) return { native: false };
+  const ok = (p) => p && (p.coarseLocation === 'granted' || p.location === 'granted');
+  try {
+    let p = await Geolocation.checkPermissions();
+    if (!ok(p)) {
+      if (!ask) return { native: true, granted: false };
+      p = await Geolocation.requestPermissions({ permissions: ['coarseLocation'] });
+      if (!ok(p)) return { native: true, granted: false };
+    }
+    const pos = await Geolocation.getCurrentPosition({ enableHighAccuracy: false, timeout: 20000, maximumAge: 3600000 });
+    const r = (v) => Math.round(v * 100) / 100;
+    return { native: true, granted: true, ok: true, lat: r(pos.coords.latitude), lng: r(pos.coords.longitude) };
+  } catch (e) {
+    return { native: true, granted: true, ok: false, error: String((e && e.message) || e) };
+  }
+}
+
 // زرار الرجوع: التطبيق هو اللي بيقرر (window.yawmiBack في index.html)، والخروج بـ exit
 function exit() { if (native()) App.exitApp(); }
 if (native()) App.addListener('backButton', () => { if (typeof window.yawmiBack === 'function') window.yawmiBack(); else exit(); });
 
-window.YawmiNative = { sync, test, plan, timer, timerAction, backup, backupDue, status, ask, exit, isNative: native };
+window.YawmiNative = { locate, sync, test, plan, timer, timerAction, backup, backupDue, status, ask, exit, isNative: native };

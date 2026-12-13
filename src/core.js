@@ -47,10 +47,12 @@
       B('تجهيز بكرة والنوم',1350,1440,3,{tasks:[tk('تجهيز بكرة','prep'),tk('نوم قبل 12','sleep')]})]},
     policy:{gap:15,sleep:420,gymmax:150},
     meals:[],
-    marks:[{k:'meal',n:'الأكل',p:30,on:true},{k:'gym',n:'الجيم',p:25,on:true},{k:'course',n:'الكورس',p:20,on:true},{k:'sleep',n:'النوم',p:15,on:true},{k:'prep',n:'تجهيز بكرة',p:5,on:true},{k:'cre',n:'الكرياتين',p:5,on:true}],
+    marks:[{k:'meal',n:'الأكل',p:30,on:true},{k:'gym',n:'الجيم',p:25,on:true},{k:'course',n:'الكورس',p:20,on:true},{k:'sleep',n:'النوم',p:15,on:true},{k:'prep',n:'تجهيز بكرة',p:5,on:true},{k:'cre',n:'الكرياتين',p:5,on:true},{k:'pray',n:'الصلاة',p:10,on:false}],
     notif:{all:true,types:{meal:true,cre:true,gym:true,course:true,prep:true,sleep:true,weight:true},lead:5,sound:'def',snooze:10,q:{on:false,s:0,e:360}},
     fixes:[],train:{active:'arnold',mine:[],test:['bench','ohp'],deload:6,since:''},prepList:[{id:'p1',t:'هدوم الشغل'}],
     me:{name:'',height:180,goal:'',start:'2026-11-21',end:'2027-05-21',rate:'mid'},look:'1',font:'m',
+    // الصلاة: src gps = آخر موقع اتاخد من التليفون (lat/lng/fix)، وإلا المحافظة gov. العدّ في الرقم اليومي = علامة pray
+    prayer:{on:true,src:'gps',gov:'cairo',lat:null,lng:null,fix:'',nt:{fajr:true,dhuhr:true,asr:true,maghrib:true,isha:true}},
     dayEnd:180,exc:[],timer:{warn:10,ask:240,prompt:true},
     shop:[],
     cdef:{steps:['مشاهدة الدرس','تطبيق عملي','تلخيص الدرس'],per:1,cats:['محاسبة','لغات','تقنية']},
@@ -66,6 +68,7 @@
       ok.forEach(function(b){if(!b.id){b.id=uid();dirty=true}if(!Array.isArray(b.tasks)){b.tasks=[];dirty=true}
         var tk2=b.tasks.filter(isObj);if(tk2.length!==b.tasks.length){b.tasks=tk2;dirty=true}tk2.forEach(function(x){if(!x.id){x.id=uid();dirty=true}})})});
     if(!Array.isArray(st.marks)||!st.marks.length){st.marks=D.marks;dirty=true}
+    if(!st.marks.some(function(m){return isObj(m)&&m.k==='pray'})){st.marks.push({k:'pray',n:'الصلاة',p:10,on:false});dirty=true}
     if(normTrain(st,D))dirty=true;
     if(!Array.isArray(st.prepList)){st.prepList=[];dirty=true}var pl=st.prepList.filter(function(q){return isObj(q)&&typeof q.t==='string'&&q.t.trim()&&q.id});if(pl.length!==st.prepList.length){st.prepList=pl;dirty=true}
     if(dirty)try{localStorage.setItem(K.set,JSON.stringify(st))}catch(e){}
@@ -150,22 +153,43 @@
     store(K.lib,db);return true}
 
   // بنود اليوم لكل بلوك: مهام البلوك + الوجبات + المكملات. دي اللي شاشة اليوم بترسمها، واللي الرقم اليومي بيتحسب منها.
-  var PB=['id','n','s','e','color','timer','gym','study','studyMin','rest','locked'];
+  var PB=['id','n','s','e','color','timer','gym','study','studyMin','rest','locked','pre'];
   function planOf(k,rec,st,f){var D=liveItems(k,st,f,rec);return{type:D.type,blocks:D.blocks.map(function(o){var b={};PB.forEach(function(x){if(o.b[x]!==undefined)b[x]=o.b[x]});
     return{b:b,items:o.items.map(function(x){var y={id:x.id,t:x.t,k:x.k,at:x.at};if(x.d)y.d=x.d;if(x.opt)y.opt=true;return y})}})}}
   function dayItems(k,st,f){st=st||settings();var rec=day(k),P=rec.plan;
     if(k<clock(st).today&&isObj(P)&&Array.isArray(P.blocks))return{type:P.type==='off'?'off':'work',blocks:P.blocks.filter(function(o){return isObj(o)&&isObj(o.b)}).map(function(o){var b=clone(o.b);b.tasks=[];return{b:b,items:arr(o.items)}}),rec:rec,lib:libToday(k,st),frozen:true};
     return liveItems(k,st,f,rec)}
+  // ---- الصلاة: المكان، مواعيد يوم الخطة k (اللي بعد نص الليل لحد نهاية اليوم بتتحسب +1440)، وتشغيل عدّها في الرقم اليومي
+  var PR=['fajr','dhuhr','asr','maghrib','isha'];
+  function prayPlace(st){var P=(st||settings()).prayer||{},G=window.YPray?window.YPray.GOV:[],g=G.filter(function(x){return x[0]===P.gov})[0]||G[0]||['cairo','القاهرة',30.0444,31.2357];
+    if(P.src==='gps'&&isFinite(+P.lat)&&isFinite(+P.lng)&&P.lat!==null&&P.lng!==null){var near=g,bd=1e9;G.forEach(function(x){var d=Math.pow(x[2]-P.lat,2)+Math.pow(x[3]-P.lng,2);if(d<bd){bd=d;near=x}});return{lat:+P.lat,lng:+P.lng,gps:true,name:near[1],fix:P.fix||''}}
+    return{lat:g[2],lng:g[3],gps:false,name:g[1],id:g[0],wait:P.src==='gps'}}
+  function prayTimes(k,st){st=st||settings();if(!window.YPray)return[];var pl=prayPlace(st),cut=st.dayEnd||0,out=[],fri=toDate(k).getDay()===5;
+    var a=window.YPray.times(k,pl.lat,pl.lng),b=cut>0?window.YPray.times(addDays(k,1),pl.lat,pl.lng):null;
+    PR.forEach(function(x){var m=a[x].min;if(m>=cut)out.push({p:x,n:x==='dhuhr'&&fri?'الجمعة':a[x].n,min:m})});
+    if(b)PR.forEach(function(x){var m=b[x].min;if(m<cut)out.push({p:x,n:b[x].n,min:m+1440,next:true})});
+    return out.sort(function(q,r){return q.min-r.min})}
+  // تشغيل/قفل علامة الصلاة: العلامات التانية بتتظبط بنفس النسبة عشان المجموع 100، ولو ما اتغيرتش من ساعتها بترجع زي ما كانت بالظبط
+  function prayScore(st,on){var M=st.marks,pr=M.filter(function(m){return m.k==='pray'})[0];if(!pr||!!pr.on===!!on)return;pr.on=!!on;if(on&&!(+pr.p>0))pr.p=10;
+    var rest=M.filter(function(m){return m.on&&m.k!=='pray'}),want=100-(on?+pr.p:0),have=rest.reduce(function(a,m){return a+(+m.p||0)},0),snap=function(){return JSON.stringify(rest.map(function(m){return[m.k,+m.p||0]}))};
+    if(!on&&pr.after&&pr.after===snap()&&pr.prev){var pv={};JSON.parse(pr.prev).forEach(function(x){pv[x[0]]=x[1]});rest.forEach(function(m){m.p=pv[m.k]});delete pr.prev;delete pr.after;return}
+    delete pr.prev;delete pr.after;if(on)pr.prev=snap();if(!rest.length||!have){if(on)pr.after=snap();return}
+    var r=rest.map(function(m){var v=(+m.p||0)*want/have;return{m:m,v:Math.floor(v),f:v-Math.floor(v)}}),left=want-r.reduce(function(a,x){return a+x.v},0);
+    r.slice().sort(function(x,y){return y.f-x.f}).forEach(function(x){if(left>0){x.v++;left--}});r.forEach(function(x){x.m.p=x.v});if(on)pr.after=snap()}
   function liveItems(k,st,f,rec){st=st||settings();f=f||food();var type=typeOf(k,st),bl=blocks(type,st),lib=libToday(k,st);rec=rec||day(k);
     var out=bl.map(function(b){return{b:b,items:[]}});
     function slot(t){var i,best=0;for(i=0;i<bl.length;i++){if(t>=bl[i].s&&t<bl[i].e)return i;if(bl[i].s<=t)best=i}return best}
     if(bl.length){
       mealsOf(type,f).forEach(function(x){out[slot(x.t)].items.push({id:'meal:'+x.m.id,t:x.m.n,d:mealLabel(x.m,rec,f),k:'meal',at:x.t})});
       supsOf(type,f,st).forEach(function(x){out[slot(x.t)].items.push({id:'sup:'+x.s.id,t:x.s.n+' · '+x.s.dose,d:x.w,k:x.s.mark?'cre':'',at:x.t,opt:!x.s.mark})})}
+    // الصلاة جوه البلوك اللي وقتها فيه، وإلا اللي قبله، واللي قبل أول بلوك في كارت لوحدها
+    var pre=null;if(st.prayer&&st.prayer.on)prayTimes(k,st).forEach(function(x){var it={id:'pr:'+x.p,t:x.n,d:fmt(x.min),k:'pray',at:x.min};
+      if(bl.length&&x.min>=bl[0].s)out[slot(x.min)].items.push(it);else{if(!pre)pre={b:{id:'pre',n:bl.length?'قبل أول بلوك':'الصلاة',s:x.min,e:bl.length?bl[0].s:x.min,tasks:[],pre:true},items:[]};pre.items.push(it)}});
     out.forEach(function(o){o.b.tasks.forEach(function(x){if(!x.t)return;
       if(x.m==='course'){if(!lib.c)return;o.items.push({id:'t:'+x.id,t:'حصة '+lib.c.name,k:'course',at:o.b.s+2000});return}
       o.items.push({id:'t:'+x.id,t:x.t,k:x.m||'',at:o.b.s+1000,opt:/PUBG|اختياري/.test(x.t)})});
       o.items.sort(function(a,b){return a.at-b.at})});
+    if(pre)out.unshift(pre);
     return{type:type,blocks:out,rec:rec,lib:lib}}
   function isDone(rec,id,lib){if(id.indexOf('meal:')===0)return !!rec.ate[id.slice(5)];if(id.indexOf('sup:')===0)return !!rec.sup[id.slice(4)];return rec.on.indexOf(id)>-1}
   function setDone(rec,id,on){if(id.indexOf('meal:')===0)rec.ate[id.slice(5)]=on;else if(id.indexOf('sup:')===0)rec.sup[id.slice(4)]=on;
@@ -197,7 +221,7 @@
     function quiet(t){if(!n.q||!n.q.on)return false;var m=((t%1440)+1440)%1440,s=n.q.s,e=n.q.e;return s<=e?m>=s&&m<e:m>=s||m<e}
     for(var i=0;i<NDAYS;i++){var k=addDays(T0,i),type=typeOf(k,st),ex=(st.exc||[]).filter(function(e){return e.d===k})[0],bl=blocks(type,st),rec=day(k),R=null,lt=libToday(k,st),seen={},items=[],paused=!!(pz&&k>=pz.s&&k<=pz.e);
       if(hasData(rec))try{R=record(k,st,f)}catch(e){R=null}
-      var add=function(id,t,title,body,kind,lead,done){var m=t-(lead===undefined?(n.lead||0):lead);if(kind!=='sleep'&&quiet(m))return;var u=m+'|'+title;if(seen[u])return;seen[u]=1;
+      var add=function(id,t,title,body,kind,lead,done){var m=t-(lead===undefined?(n.lead||0):lead);if(kind!=='sleep'&&kind!=='pray'&&quiet(m))return;var u=m+'|'+title;if(seen[u])return;seen[u]=1;
         var d=toDate(k);d.setMinutes(m);var at=d.getTime(),x={d:k,id:id,at:at,title:title,body:body||'',kind:kind};
         x.st=at<=now?'past':done?'done':paused?'pz':skip[k+'|'+id]?'skip':'on';items.push(x)};
       if(n.all){
@@ -211,6 +235,7 @@
         if(T.prep){var pb=bl.filter(function(x){return x.tasks.some(function(t){return t.m==='prep'})})[0];if(pb)add('prep',pb.s,'جهّز بكرة','الأكل، الهدوم، وشنطة الجيم','prep',undefined,R&&R.prep)}
         if(T.sleep){var sb=bl.filter(function(x){return x.tasks.some(function(t){return t.m==='sleep'})})[0];if(sb)add('sleep',sb.e-15,'ميعاد النوم','اقفل كل حاجة ونام','sleep',0,R&&R.sleep)}
         if(T.weight&&type==='off'&&bl[0])add('weight',bl[0].s,'الوزن قبل الفطار','سجّله في شاشة المتابعة','weight',0);
+        var PY=st.prayer||{};if(PY.on&&isObj(PY.nt))prayTimes(k,st).forEach(function(x){if(PY.nt[x.p])add('pray:'+x.p,x.min,'صلاة '+x.n,'حان وقت صلاة '+x.n+' · '+fmt(x.min),'pray',0,isDone(rec,'pr:'+x.p))});
         var br=st.brief||{};
         if(br.am&&br.am.on)add('brief:am',br.am.t,'ملخص الصبح','افتح يومي وشوف خطة النهارده','brief',0);
         if(br.pm&&br.pm.on)add('brief:pm',br.pm.t,'ملخص اليوم','علّم على اللي خلصته قبل ما تنام','brief',0);
@@ -330,6 +355,6 @@
     if(document.body)start();else document.addEventListener('DOMContentLoaded',start)}
 
   window.Y={dmy:dmy,enhanceDates:enhanceDates,confirm:confirmBox,K:K,COL:COL,uid:uid,clone:clone,load:load,store:store,key:key,toDate:toDate,addDays:addDays,fmt:fmt,B:B,tk:tk,defaults:defaults,settings:settings,foodDefaults:foodDefaults,food:food,
-    clock:clock,natural:natural,typeOf:typeOf,setType:setType,blocks:blocks,gymBlock:gymBlock,mealBlocks:mealBlocks,studySlot:studySlot,day:day,saveDay:saveDay,dayKeys:dayKeys,hasData:hasData,snap:snap,planOf:planOf,closeStale:closeStale,dayEndAt:dayEndAt,notifPlan:notifPlan,courseLog:courseLog,plural:plural,num:num,courseMark:courseMark,mealsOf:mealsOf,supsOf:supsOf,
+    clock:clock,natural:natural,typeOf:typeOf,setType:setType,blocks:blocks,gymBlock:gymBlock,mealBlocks:mealBlocks,studySlot:studySlot,day:day,saveDay:saveDay,dayKeys:dayKeys,hasData:hasData,snap:snap,planOf:planOf,closeStale:closeStale,dayEndAt:dayEndAt,notifPlan:notifPlan,courseLog:courseLog,plural:plural,prayTimes:prayTimes,prayPlace:prayPlace,prayScore:prayScore,num:num,courseMark:courseMark,mealsOf:mealsOf,supsOf:supsOf,
     lib:lib,libToday:libToday,mealLabel:mealLabel,foodById:foodById,foodLabel:foodLabel,frac:frac,libItem:libItem,dayItems:dayItems,isDone:isDone,setDone:setDone,record:record,weight:weight,weights:weights,sleepMin:sleepMin,EXDB:EXDB,MUS:MUS,MUO:MUO,exImg:exImg,TRPRE:TRPRE,trainSys:trainSys,trainDay:trainDay,trainVol:trainVol,lastTest:lastTest,e1rm:e1rm,gwDone:gwDone,cleanSys:cleanSys,prepItems:prepItems,prepState:prepState,gainBand:gainBand,weeksTo:weeksTo,exportAll:exportAll,validBackup:validBackup,importAll:importAll,wipe:wipe,applyLook:applyLook,changed:changed};
 })();

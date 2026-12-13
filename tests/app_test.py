@@ -2,7 +2,7 @@
 """اختبارات يومي الشاملة: بتشغل التطبيق كله في متصفح وبتتأكد إن الشاشات مربوطة ببعض. python3 tests/app_test.py"""
 import asyncio, datetime, json, os, sys, subprocess, time
 from playwright.async_api import async_playwright
-ROOT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','www'); PORT=8791; URL=f'http://localhost:{PORT}/'
+ROOT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','www'); PORT=int(os.environ.get('YPORT','8791')); URL=f'http://localhost:{PORT}/'
 SAT_1830=datetime.datetime(2026,12,12,16,30,tzinfo=datetime.timezone.utc)   # السبت 6:30 م بتوقيت القاهرة (يوم شغل، وقت الجيم)
 res=[]; errs=[]
 def ok(name,cond,info=''):
@@ -108,7 +108,7 @@ async def t_food(b):
 
 async def t_settings(b):
     ctx,pg=await newctx(b); f=await go(pg,'prefs')
-    ok('settings: 13 قسم',await f.locator('.tile2').count()==13)
+    ok('settings: 14 قسم',await f.locator('.tile2').count()==14)
     # الشكل بيتطبق على الإطار وباقي الشاشات
     await f.locator('[data-p=look]').click(); await f.locator('[data-act=look][data-v="2"]').click()
     ok('settings: الشكل اتطبق على شريط التنقل',await waitattr(pg,'#phone','data-look','2'),await pg.get_attribute('#phone','data-look'))
@@ -1225,6 +1225,56 @@ async def t_p2r(b):
     ctx,pg=await newctx(b,when=datetime.datetime(2026,12,12,22,30,tzinfo=datetime.timezone.utc))
     await pg.evaluate("()=>{var s=Y.settings();s.me.name='عمرو';Y.store(Y.K.set,s)}"); f=await go(pg,'today')
     ok('p2r: بعد نص الليل مساء الخير',await f.locator('#greet').inner_text()=='مساء الخير يا عمرو')
+async def t_p3(b):
+    # المرحلة 3: أوقات الصلاة (القاهرة افتراضي، السبت 12/12/2026)
+    ctx,pg=await newctx(b)
+    T=await pg.evaluate("()=>Y.prayTimes('2026-12-12').map(x=>x.n+' '+Y.fmt(x.min))")
+    ok('p3: مواقيت القاهرة',T==['الفجر 5:09 ص','الظهر 11:50 ص','العصر 2:37 م','المغرب 4:56 م','العشاء 6:19 م'],T)
+    fr=await pg.evaluate("()=>Y.prayTimes('2026-12-11').map(x=>x.n)"); ok('p3: الجمعة بدل الظهر',fr[1]=='الجمعة',fr)
+    B=await pg.evaluate("()=>Y.dayItems('2026-12-12').blocks.map(o=>[o.b.n,o.items.filter(x=>x.k==='pray').map(x=>x.t)])")
+    ok('p3: الفجر في كارت قبل أول بلوك',B[0]==['قبل أول بلوك',['الفجر']],B[0])
+    ok('p3: كل صلاة في بلوك',sum(len(x[1]) for x in B)==5 and any(x[0]=='الشغل' and 'الظهر' in x[1] for x in B),B)
+    f=pg.frame_locator('#frame'); await f.locator('[data-open=pre]').click()
+    li=f.locator('li.pray').first; tx=await li.inner_text(); ok('p3: الصلاة في شاشة اليوم',('الفجر' in tx) and ('وقتها دخل' in tx),tx)
+    await li.locator('input').click(); await pg.wait_for_timeout(150); d=await ls(pg,'yawmi-day-2026-12-12')
+    ok('p3: العلامة على الصلاة بتتحفظ','pr:fajr' in d['on'],d['on'])
+    ch=await f.locator('#sum .chips').inner_text(); ok('p3: الصلاة مش في الرقم افتراضيًا','الصلاة' not in ch,ch)
+    # التنبيهات: في ساعات الهدوء كمان، ومن غير تنبيه للشروق، وكل صلاة بسويتشها
+    await pg.evaluate("()=>{var s=Y.settings();s.notif.q={on:true,s:240,e:420};Y.store(Y.K.set,s)}")
+    N=await pg.evaluate("()=>Y.notifPlan().days[1].items.map(x=>x.kind+':'+x.title)")
+    ok('p3: تنبيه الفجر في ساعات الهدوء','pray:صلاة الفجر' in N and not any(x.startswith('meal:الفطار') for x in N),N)
+    ok('p3: 5 تنبيهات صلاة في اليوم',len([x for x in N if x.startswith('pray:')])==5,N)
+    await pg.evaluate("()=>{var s=Y.settings();s.prayer.nt.fajr=false;Y.store(Y.K.set,s)}")
+    N=await pg.evaluate("()=>Y.notifPlan().days[1].items.map(x=>x.title)"); ok('p3: سويتش الفجر بيقفل تنبيهه','صلاة الفجر' not in N,N)
+    # المحافظة والموقع
+    a=await pg.evaluate("()=>{var s=Y.settings();s.prayer.src='gov';s.prayer.gov='aswan';return Y.prayTimes('2026-12-12',s)[0].min}")
+    ok('p3: المحافظة بتغيّر المواقيت',a<309,a)
+    g=await pg.evaluate("()=>{var s=Y.settings();s.prayer.lat=31.2;s.prayer.lng=29.92;return Y.prayPlace(s)}")
+    ok('p3: الموقع وأقرب محافظة',g['gps'] and g['name']=='الإسكندرية',g)
+    w=await pg.evaluate("()=>{var s=Y.settings();s.prayer.lat=null;return Y.prayPlace(s)}"); ok('p3: من غير موقع بيستخدم المحافظة',not w['gps'] and w['wait'] and w['name']=='القاهرة',w)
+    # نهاية اليوم بعد الفجر: فجر بكرة يتحسب لليوم ده (+1440)
+    e=await pg.evaluate("()=>{var s=Y.settings();s.dayEnd=360;return Y.prayTimes('2026-12-12',s).map(x=>x.p+':'+x.min)}")
+    ok('p3: الفجر بعد نص الليل لليوم اللي قبله',e[0]=='dhuhr:710' and e[-1].startswith('fajr:17'),e)
+    # إعدادات الصلاة: البحث، العدّ في الرقم ورجوع النقط، والقفل
+    f=await go(pg,'prefs'); await f.locator('#q').fill('صلاه'); ok('p3: البحث بيلاقي الصلاة',await f.locator('[data-p=prayer]').count()==1)
+    await f.locator('[data-p=prayer]').click(); txt=await f.locator('#view').inner_text()
+    ok('p3: صفحة الصلاة',('الشروق' in txt) and ('12/12/2026' in txt) and ('القاهرة' in txt),txt[:200])
+    m0=(await ls(pg,'yawmi-set2'))['marks']
+    await f.locator('label[for=pr-score]').click(); m1=(await ls(pg,'yawmi-set2'))['marks']
+    ok('p3: الصلاة في الرقم والمجموع 100',sum(x['p'] for x in m1 if x['on'])==100 and [x for x in m1 if x['k']=='pray'][0]['on'],m1)
+    t=await go(pg,'today'); ch=await t.locator('#sum .chips').inner_text(); ok('p3: علامة الصلاة في اليوم','الصلاة 1 من 5' in ch,ch)
+    f=await go(pg,'prefs'); await f.locator('[data-p=prayer]').click(); await f.locator('label[for=pr-score]').click(); m2=(await ls(pg,'yawmi-set2'))['marks']
+    ok('p3: قفل العدّ بيرجّع النقط زي ما كانت',[(x['k'],x['p'],x['on']) for x in m2]==[(x['k'],x['p'],x['on']) for x in m0],m2)
+    await f.locator('[data-act=pask]').click(); ok('p3: إذن الموقع برّه التليفون','على التليفون بس' in await f.locator('#view').inner_text())
+    await f.locator('label[for="g-prayer.on"]').click()
+    n=await pg.evaluate("()=>[Y.dayItems('2026-12-13').blocks.some(o=>o.items.some(x=>x.k==='pray')),Y.notifPlan().list.some(x=>x.kind==='pray')]")
+    ok('p3: قفل الصلاة بيشيلها من اليوم والتنبيهات',n==[False,False],n)
+    await ctx.close()
+    # إعدادات قديمة من غير الصلاة: بتتضاف من غير ما نلمس العلامات
+    old={'yawmi-set2':json.dumps({'sched':{'work':[],'off':[]},'marks':[{'k':'meal','n':'الأكل','p':100,'on':True}]})}
+    ctx,pg=await newctx(b,seed=old); s=await ls(pg,'yawmi-set2')
+    ok('p3: ترقية الإعدادات القديمة',s['prayer']['on'] and s['marks'][0]=={'k':'meal','n':'الأكل','p':100,'on':True} and s['marks'][-1]['k']=='pray' and not s['marks'][-1]['on'],s['marks'])
+    B=await pg.evaluate("()=>Y.dayItems('2026-12-12').blocks.map(o=>[o.b.n,o.items.length])"); ok('p3: من غير بلوكات الصلاة في كارت لوحدها',B==[['الصلاة',5]],B)
     await ctx.close()
 
 async def main():
@@ -1233,7 +1283,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])
