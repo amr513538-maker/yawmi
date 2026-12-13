@@ -40,7 +40,8 @@ public final class LocalLlm {
         }
 
         boolean same(Turn o) {
-            return o != null && o.user == user && o.text.equals(text);
+            // من غير المسافات والسطور اللي في الأول والآخر: التطبيق بيشيلها من الرد، والموديل لا
+            return o != null && o.user == user && o.text.trim().equals(text.trim());
         }
     }
 
@@ -142,6 +143,32 @@ public final class LocalLlm {
     }
 
     /**
+     * المحادثة جوه الموديل: لو نفس التعليمات ونفس اللي فات بتكمّل عليها، وإلا بتتبني من الأول.
+     * بتتنادى قبل الرد، ومن warm أول ما الشات يتفتح.
+     */
+    public synchronized void prepare(String sys, List<Turn> hist) throws Exception {
+        if (engine == null) throw new IllegalStateException("NO_MODEL");
+        boolean reuse = conv != null && sys.equals(convSys) && hist.size() == convHist.size();
+        for (int i = 0; reuse && i < hist.size(); i++) reuse = hist.get(i).same(convHist.get(i));
+        if (reuse) return;
+        closeConv();
+        List<Message> init = new ArrayList<>();
+        for (Turn t : hist) init.add(t.user ? Message.Companion.user(t.text) : Message.Companion.model(t.text));
+        ConversationConfig cc = new ConversationConfig(Contents.Companion.of(sys), init,
+                Collections.emptyList(), new SamplerConfig(64, 0.95, 1.0, 0));
+        conv = engine.createConversation(cc);
+        convSys = sys;
+        convHist.addAll(hist);
+    }
+
+    /** نفس تنضيف reply، عشان warm يجهّز نفس المحادثة بالظبط. */
+    public synchronized void warm(String sys, List<Turn> hist) throws Exception {
+        List<Turn> h2 = new ArrayList<>();
+        for (Turn t : hist) h2.add(new Turn(t.user, clean(t.text)));
+        prepare(clean(sys), h2);
+    }
+
+    /**
      * رد على آخر رسالة. hist = كل اللي فات (من غير الرسالة الجديدة)، بالترتيب: مستخدم/موديل.
      * بيستنى لحد ما الرد يخلص أو يتوقف.
      */
@@ -152,18 +179,7 @@ public final class LocalLlm {
         List<Turn> h2 = new ArrayList<>();
         for (Turn t : hist) h2.add(new Turn(t.user, clean(t.text)));
         hist = h2;
-        boolean reuse = conv != null && sys.equals(convSys) && hist.size() == convHist.size();
-        for (int i = 0; reuse && i < hist.size(); i++) reuse = hist.get(i).same(convHist.get(i));
-        if (!reuse) {
-            closeConv();
-            List<Message> init = new ArrayList<>();
-            for (Turn t : hist) init.add(t.user ? Message.Companion.user(t.text) : Message.Companion.model(t.text));
-            ConversationConfig cc = new ConversationConfig(Contents.Companion.of(sys), init,
-                    Collections.emptyList(), new SamplerConfig(64, 0.95, 1.0, 0));
-            conv = engine.createConversation(cc);
-            convSys = sys;
-            convHist.addAll(hist);
-        }
+        prepare(sys, hist);
         final Result r = new Result();
         final StringBuilder sb = new StringBuilder();
         final Object lock = new Object();

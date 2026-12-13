@@ -258,6 +258,39 @@ public class LocalAIPlugin extends Plugin {
         });
     }
 
+    /** أول ما الشات يتفتح: الموديل يتحمّل في الذاكرة ويجهّز المحادثة، عشان أول رد ما يستناش التحميل. */
+    @PluginMethod
+    public void warm(PluginCall call) {
+        String id = call.getString("m", "e4b");
+        String sys = call.getString("sys", "");
+        JSArray h = call.getArray("hist", new JSArray());
+        List<LocalLlm.Turn> hist = new ArrayList<>();
+        try {
+            for (int i = 0; i < h.length(); i++) {
+                JSONObject t = h.getJSONObject(i);
+                hist.add(new LocalLlm.Turn(t.optBoolean("u"), t.optString("t", "")));
+            }
+        } catch (Exception e) {
+            call.reject("المحادثة مش مفهومة", "BAD_INPUT");
+            return;
+        }
+        MAIN.removeCallbacks(IDLE);
+        RUN.execute(() -> {
+            try {
+                ensure(id);
+                LLM.warm(sys, hist);
+                JSObject o = new JSObject();
+                o.put("backend", LLM.backend());
+                call.resolve(o);
+            } catch (Throwable e) {
+                call.reject(String.valueOf(e.getMessage()), code(e));
+            } finally {
+                MAIN.removeCallbacks(IDLE);
+                MAIN.postDelayed(IDLE, IDLE_MS);
+            }
+        });
+    }
+
     @PluginMethod
     public void stop(PluginCall call) {
         LLM.stop();

@@ -217,36 +217,39 @@
   var LST='',LSTFN=null;function lstate(fn){if(fn!==undefined)LSTFN=fn;return LST}
   function setL(v){LST=v;if(LSTFN)try{LSTFN(v)}catch(e){}}
   var LRUN=null,TOOLMARK='[[أداة]]',LBUDGET=12000;
+  // التعليمات ثابتة طول اليوم (من غير الساعة): لو اتغيرت، الموديل بيقرا المحادثة كلها من الأول قبل ما يرد، وده كان أكبر سبب للبطء
   function sysLocal(){var st=Y.settings(),T=today(),d=Y.toDate(T),DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
-    return 'إنت «مساعد يومي»، مساعد شخصي شغال على تليفون المستخدم نفسه من غير نت. اتكلم بالعامية المصرية، باختصار ووضوح، ومن غير مقدمات.'
-      +'\nالنهارده '+DAYS[d.getDay()]+' '+Y.dmy(T)+'، والساعة '+Y.fmt(Y.clock(st).min)+'.'+(st.me&&st.me.name?' اسم المستخدم '+st.me.name+'.':'')
-      +'\nالتواريخ بصيغة يوم/شهر/سنة، والأعداد زي «2 من 4». ما تخمّنش أرقام عن المستخدم إنت ما تعرفهاش.'
-      +'\nإنت مش شايف بيانات التطبيق ومش بتقدر تعدّل فيها ولا تتصل ولا تبعت رسايل ولا تظبط منبه. لو المستخدم طلب حاجة زي كده (يعلّم مهمة، يسجّل أكل أو وزن، يكلّم حد، يبعت رسالة، يضيف موعد، يشوف خطة يومه أو أكله أو تقدّمه)، اكتب السطر ده بس من غير أي حاجة تانية: '+TOOLMARK
-      +'\nأي سؤال أو شرح أو كتابة أو تخطيط عادي جاوب عليه إنت.'
-      // من غير السطور دي الموديل كان بيرد إنه «نموذج لغة» عادي ومش عارف هو جوه إيه ولا إيه اللي يومي يقدر يعمله
-      +'\n\nمين إنت: إنت جوه تطبيق «يومي»، وده تطبيق بينظّم يوم المستخدم: جدول اليوم في بلوكات ومهام، والأكل والسعرات، والوزن، والكورسات، ومواعيد الصلاة. ما تقولش عن نفسك «نموذج لغة» ولا «LLM»: قول إنك مساعد يومي اللي شغال على التليفون من غير نت.'
-      +'\nلو اتسألت بتقدر تعمل إيه، أو عندك صلاحيات على أنهي برامج، جاوب بالمعنى ده: «وأنا شغال من غير نت بقدر أرد على الأسئلة وأشرح وأكتب وأخطط معاك بس. مساعد يومي الأونلاين (Gemini أو Claude أو OpenRouter، تختاره من الإعدادات › المساعد) بيقدر كمان يشوف ويعدّل يومك: يعلّم المهام، ويسجّل الأكل والوزن، ويشوف الكورسات والصلاة وتقدّمك. وعلى التليفون، بالصلاحيات اللي إنت تفتحها من الإعدادات بس: يتصل، ويبعت رسايل واتساب أو SMS، ويظبط منبه أو مؤقت، ويضيف مواعيد في التقويم، ويدوّر في جهات الاتصال، ويشوف استخدام التليفون وبيانات الصحة، ويفتح تطبيقات ويعمل فيها خطوات، ويعمل تذكيرات وروتينات.»'
-      +'\nClaude مساعد ذكاء اصطناعي من شركة Anthropic، وهو من اختيارات مساعد يومي الأونلاين. Gemini من جوجل.'
-      +'\nمعلوماتك عن الشركات والبرامج والأخبار ممكن تكون قديمة أو ناقصة. لو مش متأكد قول كده في سطر واحد، واقترح تسأل مساعد يومي الأونلاين. ما تألّفش معلومات.'
-      +'\nاكتب بالعربي بس، من غير كلمات إنجليزي بين قوسين؛ الإنجليزي لأسماء البرامج بس زي Gemini وClaude.'}
+    return 'إنت «مساعد يومي»، شغال على تليفون المستخدم من غير نت، جوه تطبيق «يومي» اللي بينظّم اليوم: جدول ومهام، أكل وسعرات، وزن، كورسات، ومواعيد الصلاة. ما تقولش عن نفسك «نموذج لغة».'
+      +'\nاتكلم بالعامية المصرية وبالعربي بس، باختصار ومن غير مقدمات. التواريخ يوم/شهر/سنة. ما تألّفش معلومات: لو مش متأكد قول كده واقترح المساعد الأونلاين.'
+      +'\nالنهارده '+DAYS[d.getDay()]+' '+Y.dmy(T)+'، والساعة مكتوبة أول كل رسالة.'+(st.me&&st.me.name?' اسم المستخدم '+st.me.name+'.':'')
+      +'\nإنت مش شايف بيانات يومي ومش بتعدّل فيها ولا بتستخدم التليفون. لو اتطلب منك ده (مهمة، أكل، وزن، اتصال، رسالة، منبه، موعد، خطة اليوم)، اكتب السطر ده بس: '+TOOLMARK
+      +'\nلو اتسألت بتقدر تعمل إيه: من غير نت بترد وتشرح وتكتب وتخطط بس. المساعد الأونلاين (Gemini، أو Claude من شركة Anthropic، من الإعدادات › المساعد) بيقدر كمان يعدّل يومك، ويتصل، ويبعت رسايل واتساب، ويظبط منبه، ويضيف مواعيد، ويفتح تطبيقات، بالصلاحيات اللي المستخدم يفتحها.'}
+  // اللي اتبعت للموديل فعلًا (بالساعة) هو اللي بيتقارن بالمحادثة اللي في ذاكرته، عشان يكمّل عليها من غير ما يعيدها
+  function lhist(M,n){var hist=[];for(var i=M.length-1;i>=0;i--){var t=String(M[i].sent||M[i].text||'');n+=t.length;if(n>LBUDGET&&hist.length)break;hist.unshift({u:M[i].role==='user',t:t})}
+    if(hist.length&&!hist[0].u)hist.shift();return hist}
+  function stamp(t){return '['+Y.fmt(Y.clock(Y.settings()).min)+'] '+t}
+  function localReady(){var N=natL(),c=lcache()[modelOf('local')];return !!N&&!!(c&&c.have)}
+  // أول ما الشات يتفتح: الموديل يتحمّل في الذاكرة ويجهّز المحادثة وإنت لسه بتكتب
+  function warm(ch){var N=natL();if(!N||!N.warm)return;var c=conf();if(c.prov!=='local'||!localReady())return;
+    var M=ch&&ch.prov==='local'?ch.s.messages:[];if(M.length&&M[M.length-1].role==='user')return;
+    try{N.warm({m:modelOf('local',c),sys:sysLocal(),hist:lhist(M,0)}).catch(function(){})}catch(e){}}
   function lerr(m,kind,d){var e=new Error(m);e.kind=kind;e.prov='local';e.detail=d||'';return e}
   var LOC={
     init:function(){return{messages:[]}},
     user:function(s,parts){var t=[],att=false;parts.forEach(function(x){if(x.text!==undefined)t.push(x.text);else if(x.doc)t.push('[ملف: '+x.doc.name+']\n'+x.doc.text);else att=true});
-      var last=s.messages[s.messages.length-1];if(last&&last.role==='user'){last.text+='\n'+t.join('\n');last.att=last.att||att;return}s.messages.push({role:'user',text:t.join('\n'),att:att})},
+      var last=s.messages[s.messages.length-1];if(last&&last.role==='user'){last.text+='\n'+t.join('\n');last.att=last.att||att;delete last.sent;return}s.messages.push({role:'user',text:t.join('\n'),att:att})},
     call:function(s,key,model){var N=natL(),M=s.messages,last=M[M.length-1];
       if(!N)return Promise.reject(lerr('الموديل على التليفون بيشتغل جوه تطبيق يومي على أندرويد بس.','nolocal'));
       if(!last||last.role!=='user')return Promise.reject(lerr('مفيش رسالة.','other'));
       if(last.att)return Promise.reject(lerr('الصور والصوت والفيديو لسه مش متاحين للموديل اللي على التليفون في التجربة دي.','localatt'));
       // اللي فات: آخر رسايل بس لحد حوالي 12 ألف حرف (الموديل بيشيل حوالي 8 آلاف كلمة)
-      var hist=[],n=last.text.length;for(var i=M.length-2;i>=0;i--){var t=String(M[i].text||'');n+=t.length;if(n>LBUDGET&&hist.length)break;hist.unshift({u:M[i].role==='user',t:t})}
-      if(hist.length&&!hist[0].u)hist.shift();
+      var sent=last.sent||(last.sent=stamp(last.text)),hist=lhist(M.slice(0,-1),sent.length);
       var shown='',run={stopped:false};LRUN=run;
       var clean=function(t){t=String(t||'');var x=t.replace(/^\s+/,'');return x.indexOf('[[')===0?'':t};
       var sub=N.on('localChunk',function(d){if(LRUN!==run||!LIVE)return;var t=clean(d.t);if(t!==shown){shown=t;LIVE(t)}});
       var sub2=N.on('localState',function(d){if(LRUN!==run)return;if(d.state==='loading')setL('loading');else if(d.state==='ready'){setL('');lsave(model,{be:d.backend})}});
       var end=function(){if(LRUN===run)LRUN=null;try{sub.remove();sub2.remove()}catch(e){}setL('')};
-      return N.chat({m:model,sys:sysLocal(),hist:hist,text:last.text}).then(function(r){end();
+      return N.chat({m:model,sys:sysLocal(),hist:hist,text:sent}).then(function(r){end();
         if(!r||!r.ok){var c=r&&r.code||'';
           if(c==='NO_MODEL'){lsave(model,{have:false});throw lerr('لسه ما حمّلتش الموديل على التليفون. حمّله من الإعدادات › المساعد.','nomodel')}
           if(c==='NO_MEMORY')throw lerr('التليفون ما فيهوش ذاكرة فاضية كفاية للموديل دلوقتي. اقفل تطبيقات تانية، أو اختار E2B الأخف من الإعدادات.','local',r&&r.error);
@@ -327,5 +330,5 @@
     return post('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(modelOf('gemini'))+':generateContent',{'content-type':'application/json','x-goog-api-key':key},
       {contents:[{role:'user',parts:[{inlineData:{mimeType:'audio/wav',data:b64}},{text:'اكتب الكلام اللي في التسجيل ده بالظبط زي ما اتقال (عامية مصرية أو أي لغة)، من غير أي إضافة أو شرح. لو مفيش كلام واضح اكتب: -'}]}]},'gemini').then(function(j){
         var c=j.candidates&&j.candidates[0],t=c&&c.content&&Array.isArray(c.content.parts)?c.content.parts.filter(function(p){return typeof p.text==='string'&&!p.thought}).map(function(p){return p.text}).join('').trim():'';return t==='-'?'':t})}
-  G.YAI={LOCM:LOCM,natL:natL,lcache:lcache,lsave:lsave,lstate:lstate,turn:function(){return TURN},transcribe:transcribe,live:live,hook:hook,Chat:Chat,abort:abort,TOOLS:TOOLS,tools:tools,addTools:addTools,MODELS:MODELS,KEY:KEY,LOG:LOG,getKey:getKey,setKey:setKey,conf:conf,modelOf:modelOf,readTool:readTool,propose:propose,apply:apply,record:record,log:log,undo:undo,test:test,system:system};
+  G.YAI={LOCM:LOCM,natL:natL,warm:warm,localReady:localReady,lcache:lcache,lsave:lsave,lstate:lstate,turn:function(){return TURN},transcribe:transcribe,live:live,hook:hook,Chat:Chat,abort:abort,TOOLS:TOOLS,tools:tools,addTools:addTools,MODELS:MODELS,KEY:KEY,LOG:LOG,getKey:getKey,setKey:setKey,conf:conf,modelOf:modelOf,readTool:readTool,propose:propose,apply:apply,record:record,log:log,undo:undo,test:test,system:system};
 })(window);

@@ -60,7 +60,7 @@
     // الصلاة: src gps = آخر موقع اتاخد من التليفون (lat/lng/fix)، وإلا المحافظة gov. العدّ في الرقم اليومي = علامة pray
     prayer:{on:true,src:'gps',gov:'cairo',lat:null,lng:null,fix:'',nt:{fajr:true,dhuhr:true,asr:true,maghrib:true,isha:true}},
     // المساعد: المزوّد والموديل والإرسال بالصوت. المفتاح نفسه في yawmi-ai-key لوحده (برّه النسخة الاحتياطية)
-    ai:{prov:'gemini',model:{claude:'claude-opus-5-5',or:'',local:'e4b'},auto:false,phone:{cal:false,contacts:false,call:false,sms:false,alarm:false,health:false,usage:false,dev:false},ctl:{on:false,apps:{},sens:{bank:false,pass:false,otp:false,sms:false,sec:false}}},
+    ai:{prov:'gemini',model:{claude:'claude-opus-5-5',or:'',local:'e4b'},auto:false,offLocal:true,phone:{cal:false,contacts:false,call:false,sms:false,alarm:false,health:false,usage:false,dev:false},ctl:{on:false,apps:{},sens:{bank:false,pass:false,otp:false,sms:false,sec:false}}},
     // ويدجت الإحصائيات: اللي يظهر فيها
     widget:{score:true,meals:true,block:true,course:true,prayer:true},
     dayEnd:180,exc:[],timer:{warn:10,ask:240,prompt:true},

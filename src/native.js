@@ -267,7 +267,7 @@ const screen = {};
 // الموديل على التليفون (LocalAIPlugin.java + ModelDownload.java + LocalLlm.java)
 const LocalAI = registerPlugin('LocalAI');
 const local = {};
-['status', 'download', 'pause', 'cancel', 'remove', 'chat', 'stop', 'bench'].forEach((m) => {
+['status', 'download', 'pause', 'cancel', 'remove', 'chat', 'warm', 'stop', 'bench'].forEach((m) => {
   local[m] = async (o) => {
     if (!native()) return { native: false };
     try {

@@ -2074,6 +2074,7 @@ LOCMOCK=r"""(()=>{function mk(){var L={st:{e4b:{name:'Gemma 4 E4B',total:3659530
   remove:function(o){L.calls.push(['remove',o.m]);Object.assign(L.st[o.m],{have:false,state:'none',done:0,at:0,tps:0,backend:''});return ok()},
   bench:function(o){L.calls.push(['bench',o.m]);L.st[o.m].tps=12.3;L.st[o.m].backend='gpu';return ok({tps:12.3,first:0.8,backend:'gpu',init:4})},
   stop:function(){L.calls.push(['stop']);L.stopped=true;return ok()},
+  warm:function(o){L.calls.push(['warm',JSON.parse(JSON.stringify(o))]);return ok({backend:'gpu'})},
   chat:function(o){L.calls.push(['chat',JSON.parse(JSON.stringify(o))]);L.stopped=false;var md=L.mode,sl=md==='slow';if(md==='nomodel')return bad('NO_MODEL');
    return new Promise(function(res){emit('localState',{state:'loading'});setTimeout(function(){emit('localState',{state:'ready',backend:'gpu',init:3});
     var text=md==='tool'?'[[أداة]]':'مثال: أهلًا يا صاحبي',parts=md==='tool'?[text]:['مثال: ','مثال: أهلًا','مثال: أهلًا يا صاحبي'],i=0;
@@ -2214,15 +2215,18 @@ async def t_local(b):
     # الشات
     await L("Object.assign(L.st.e4b,{have:true,state:'ok',done:L.st.e4b.total,at:Date.now()})"); await rd()
     await pg.click('#ai-fab'); await pg.wait_for_timeout(200)
+    w=await pg.evaluate("()=>window.__L.calls.filter(function(c){return c[0]==='warm'}).map(function(c){return c[1]})")
+    ok('local: فتح الشات بيجهّز الموديل على طول',len(w)==1 and w[0]['m']=='e4b' and w[0]['hist']==[] and 'مساعد يومي' in w[0]['sys'],w)
     ok('local: عنوان الشات','على التليفون · Gemma 4 E4B · من غير نت' in await pg.locator('#ai').inner_text(),(await pg.locator('#ai').inner_text())[:200])
     await pg.fill('#ai-q','إزيك 😀'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(500)
     c=await pg.evaluate("()=>window.__L.calls.filter(function(c){return c[0]==='chat'}).map(function(c){return c[1]})")
-    ok('local: الرسالة راحت للموديل اللي على التليفون',len(c)==1 and c[0]['m']=='e4b' and c[0]['text']=='إزيك 😀' and c[0]['hist']==[] and 'مساعد يومي' in c[0]['sys'],c)
+    ok('local: الرسالة راحت للموديل اللي على التليفون (والساعة معاها)',len(c)==1 and c[0]['m']=='e4b' and re.fullmatch(r'\[\d{1,2}:\d\d [صم]\] إزيك 😀',c[0]['text']) and c[0]['hist']==[] and 'مساعد يومي' in c[0]['sys'],c)
+    ok('local: التعليمات من غير الساعة (عشان المحادثة ما تتعادش كل دقيقة)',not re.search(r'\d{1,2}:\d\d',c[0]['sys']) and c[0]['sys']==w[0]['sys'],c[0]['sys'][:300])
     ok('local: الموديل عارف هو جوه يومي وإيه اللي المساعد الأونلاين يقدر يعمله',all(w in c[0]['sys'] for w in ['جوه تطبيق «يومي»','ما تقولش عن نفسك «نموذج لغة»','يبعت رسايل واتساب','من شركة Anthropic','ما تألّفش معلومات']),c[0]['sys'][-300:])
     ok('local: الرد ظهر','مثال: أهلًا يا صاحبي' in await pg.locator('#ai-chat').inner_text())
     await pg.fill('#ai-q','تاني'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(500)
     c=await pg.evaluate("()=>window.__L.calls.filter(function(c){return c[0]==='chat'}).map(function(c){return c[1]})")
-    ok('local: فاكر اللي فات',c[-1]['hist']==[{'u':True,'t':'إزيك 😀'},{'u':False,'t':'مثال: أهلًا يا صاحبي'}],c[-1]['hist'])
+    ok('local: فاكر اللي فات (بنفس اللي اتبعت بالظبط)',c[-1]['hist']==[{'u':True,'t':c[0]['text']},{'u':False,'t':'مثال: أهلًا يا صاحبي'}] and c[-1]['sys']==c[0]['sys'],c[-1]['hist'])
     ok('local: السرعة اتحفظت',(await ls(pg,'yawmi-ai-local'))['e4b'].get('tps')==14.2)
     await L("L.mode='slow'"); await pg.fill('#ai-q','سؤال طويل'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(200)
     ok('local: أول رسالة: «بيجهّز الموديل»','بيجهّز الموديل' in await pg.locator('#ai-chat').inner_text(),(await pg.locator('#ai-chat').inner_text())[-120:])
@@ -2232,8 +2236,9 @@ async def t_local(b):
     t=await pg.locator('.ai-err').last.inner_text()
     ok('local: طلب أداة: الكارت من غير «جرّب تاني»','الأداة دي لسه مش متاحة على التليفون' in t and await pg.locator('.ai-err').last.locator('[data-retry]').count()==0,t)
     ok('local: من غير مفتاح Gemini: مفيش «ابعتها لـ Gemini»',await pg.locator('[data-a=viagem]').count()==0)
-    seen=[]
+    seen=[]; OFF=[False]
     async def gr(route):
+        if OFF[0]: return await route.abort('internetdisconnected')
         seen.append(json.loads(route.request.post_data or '{}')); await route.fulfill(status=200,content_type='application/json',body=gem([{'text':'مثال: رد Gemini'}]))
     await ctx.route('**/generativelanguage.googleapis.com/**',gr)
     await pg.evaluate("()=>{YAI.setKey('gemini','K')}")
@@ -2252,6 +2257,24 @@ async def t_local(b):
     ok('local: الموديل مش موجود: كارت فيه الإعدادات','الموديل لسه ما اتحمّلش' in t and await pg.locator('.ai-err').last.locator('[data-a=set]').count()==1,t)
     ok('local: العنوان بيقول إنه مش متحمّل','الموديل لسه ما اتحمّلش' in await pg.locator('#ai .ai-sub, #ai header').first.inner_text() if await pg.locator('#ai .ai-sub, #ai header').count() else 'الموديل لسه ما اتحمّلش' in await pg.locator('#ai').inner_text())
     ok('local: مفتاح الحالة برّه النسخة الاحتياطية',await pg.evaluate("()=>!('yawmi-ai-local' in Y.exportAll().data)"))
+    # الأونلاين أساسي، ولو مفيش نت الموديل اللي على التليفون بيرد لوحده
+    await L("L.mode='ok';L.st.e4b.have=true"); await pg.evaluate("()=>{YAI.lsave('e4b',{have:true});var s=Y.settings();s.ai.prov='gemini';Y.store(Y.K.set,s)}")
+    ok('offline: مفعّل من الأول',await pg.evaluate("()=>Y.settings().ai.offLocal")==True)
+    n0=await pg.evaluate("()=>window.__L.calls.filter(function(c){return c[0]==='chat'}).length"); g0=len(seen)
+    await ctx.set_offline(True); await pg.fill('#ai-q','سؤال من غير نت'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(600)
+    t=await pg.locator('#ai-chat').inner_text(); c=await pg.evaluate("()=>window.__L.calls.filter(function(c){return c[0]==='chat'}).map(function(c){return c[1]})")
+    ok('offline: رد الموديل اللي على التليفون لوحده',len(c)==n0+1 and c[-1]['text'].endswith('سؤال من غير نت') and 'رد من الموديل اللي على التليفون، عشان مفيش نت' in t and len(seen)==g0,t[-200:])
+    await ctx.set_offline(False); await pg.fill('#ai-q','رجع النت'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(600)
+    us=[p.get('text') for x in (seen[-1].get('contents') if len(seen)>g0 else []) for p in x['parts']]
+    ok('offline: لما النت رجع Gemini رد وهو فاكر اللي اتقال من غير نت',len(seen)==g0+1 and any(u and 'سؤال من غير نت' in u for u in us) and any(u and 'مثال: أهلًا يا صاحبي' in u for u in us) and any(u and 'رجع النت' in u for u in us),us[-5:])
+    await pg.evaluate("()=>{var s=Y.settings();s.ai.offLocal=false;Y.store(Y.K.set,s)}"); await ctx.set_offline(True); OFF[0]=True
+    n1=await pg.evaluate("()=>window.__L.calls.filter(function(c){return c[0]==='chat'}).length")
+    await pg.fill('#ai-q','تاني من غير نت'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(600)
+    ok('offline: لو اتقفل من الإعدادات: رسالة «مفيش نت» بس',await pg.evaluate("()=>window.__L.calls.filter(function(c){return c[0]==='chat'}).length")==n1 and 'مفيش نت' in await pg.locator('.ai-err').last.inner_text(),[await pg.evaluate("()=>window.__L.calls.filter(function(c){return c[0]==='chat'}).length"),n1,(await pg.locator('#ai-chat').inner_text())[-400:]])
+    OFF[0]=False
+    await ctx.set_offline(False); await pg.evaluate("()=>{var s=Y.settings();s.ai.offLocal=true;Y.store(Y.K.set,s);document.getElementById('frame').src='about:blank'}"); await pg.wait_for_timeout(200); await pg.evaluate("()=>{document.getElementById('frame').src='settings.html#ai'}"); await pg.wait_for_timeout(700)
+    v=await pg.frame_locator('#frame').locator('#view').inner_text()
+    ok('offline: الإعداد ظاهر في المساعد','لو مفيش نت' in v and 'يرد الموديل اللي على التليفون' in v,v[:300])
     await ctx.close()
 
 async def main():
