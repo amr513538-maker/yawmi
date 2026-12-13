@@ -572,6 +572,9 @@ async def t_train(b):
     ok('train: أقصى تمرينين قياس',await f.locator('#tr-test').is_disabled())
     await f.locator('#head [data-ta=back]').click(); await f.locator('#head [data-ta=back]').click()
     await f.locator('#tr-deload').select_option('8'); ok('train: أسبوع التخفيف',(await tr(pg))['deload']==8)
+    w=await f.locator('#tr-deload').evaluate("e=>{var c=e.closest('.card').getBoundingClientRect(),r=e.getBoundingClientRect(),sp=e.parentNode.querySelector('span').getBoundingClientRect();return [r.width<c.width*.6,r.left>=c.left,sp.width>r.width]}")
+    ok('train: اختيار التخفيف مش بياخد السطر كله والكلام واخد مساحته',all(w),w)
+    ok('train: صياغة «أسلوب منتشر»','ده أسلوب منتشر بين المدربين' in await f.locator('#view').inner_text())
     # نظام جاهز: يتعمل حالي، والجاهز ما بيتعدلش
     await f.locator('#tr-plist .brow:has-text("Push / Pull")').click()
     ok('train: الجاهز ما بيتعدلش',await f.locator('[data-ta=edit]').count()==0 and await f.locator('[data-ta=copy]').count()==1)
@@ -1377,7 +1380,9 @@ async def t_p4(b):
         await route.fulfill(status=200,content_type='application/json',body=json.dumps({'choices':[{'message':{'role':'assistant','content':'أهلا'}}]}))
     await pg.route('**/openrouter.ai/**',orr)
     await pg.evaluate("()=>{var s=Y.settings();s.ai.prov='or';Y.store(Y.K.set,s);YAI.setKey('or','K3')}")
-    await pg.click('#ai-fab'); await pg.fill('#ai-q','ازيك'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(300)
+    await pg.click('#ai-fab'); await pg.fill('#ai-q','ازيك'); await pg.click('#ai-form [type=submit]')
+    ok('p4: الخانة بتفضى بعد «ابعت»',await pg.input_value('#ai-q')=='',await pg.input_value('#ai-q')); await pg.wait_for_timeout(300)
+    ok('p4: الخانة فاضية بعد الرد',await pg.input_value('#ai-q')=='')
     ok('p4: OpenRouter',os_ and os_[0][0].get('authorization')=='Bearer K3' and os_[0][1]['model']=='openrouter/free' and 'أهلا' in await pg.locator('#ai-chat').inner_text())
     # ملف قديم بيترفض
     await pg.click('[data-a=menu]'); await pg.set_input_files('#ai-file',files=[{'name':'x.doc','mimeType':'application/msword','buffer':b'abc'}]); await pg.wait_for_timeout(200)
@@ -1515,7 +1520,8 @@ async def t_p4b(b):
     ok('p4b: الشات الصغير مفتوح بنفس المحادثة',await pg2.locator('#ai .ai-sh').is_visible() and 'تمام، اتعلّم' in t,t[-80:])
     ok('p4b: الشات الصغير من غير زرار واقتراحات',not await pg2.locator('#ai-fab').is_visible() and await pg2.locator('.ai-chips').count()==0 and await pg2.locator('[data-a=full]').count()==1)
     ok('p4b: عنوان الشات الصغير','مساعد يومي' in await pg2.locator('#ai-t').inner_text() and 'فوق التطبيق اللي انت فيه' in await pg2.locator('.ai-shh').inner_text())
-    await pg2.close()
+    await pg2.fill('#ai-q','سؤال صغير'); await pg2.click('#ai-form [type=submit]'); ok('p4b: خانة الشات الصغير بتفضى بعد «ابعت»',await pg2.input_value('#ai-q')=='')
+    await pg2.wait_for_timeout(300); await pg2.close()
     # القفل بالرقم السري في الشات الصغير
     await pg.evaluate("()=>{var s=Y.settings();s.lock={on:true,pin:'1234',after:0};Y.store(Y.K.set,s)}")
     pg3=await ctx.new_page(); await pg3.clock.install(time=SAT_1830); await pg3.goto(URL+'mini.html'); await pg3.wait_for_timeout(400)

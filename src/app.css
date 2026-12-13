@@ -2,7 +2,7 @@
 html,body{height:auto}
 body{background:transparent!important;padding:0!important;margin:0}
 /* مسافة تحت آخر الصفحة عشان زرار «اسأل» العايم ما يغطّيش آخر حاجة */
-body::after{content:'';display:block;height:64px}
+body::after{content:'';display:block;height:88px}
 .pick,.pick2,.phone>.nav{display:none!important}
 .phone{max-width:none!important;margin:0!important;border:0!important;border-radius:0!important;min-height:100vh}
 .phone[data-font="s"]{font-size:14px}.phone[data-font="l"]{font-size:18px}

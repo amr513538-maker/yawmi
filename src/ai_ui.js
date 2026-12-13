@@ -103,7 +103,7 @@
     S.errs=[];var att=S.att.slice(),parts=[];S.att=[];att.forEach(function(x){parts.push(x.part)});parts.push({text:text||'شوف المرفق.'});
     // اقتراحات قديمة ما اتردش عليها بتتلغي
     S.msgs.forEach(function(m){if(m.t==='p'&&m.st==='wait'){m.st='no';m.pend.forEach(function(p){p.st='no'})}});
-    S.msgs.push({t:'u',x:text,att:att.map(function(x){return x.label})});S.busy=true;S.draft='';render();
+    S.msgs.push({t:'u',x:text,att:att.map(function(x){return x.label})});S.busy=true;S.draft='';var qe=document.getElementById('ai-q');if(qe)qe.value='';render();
     var ch;try{ch=chat();ch.send(parts).then(function(r){got(r,ch)},fail);persist(true)}catch(e){fail(e)}}
   function decide(m,yes){if(S.busy)return;if(newer()){restore();render();return}var ok={},edit={};m.pend.forEach(function(p){if(yes&&p.pick!==false)ok[p.id]=true;if(p.P.items)edit[p.id]=p.P});
     var ch=m.chat;m.st='run';S.busy=true;render();
