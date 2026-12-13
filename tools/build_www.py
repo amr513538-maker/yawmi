@@ -223,13 +223,14 @@ p.rep("function render(){var f={train:pTrain,","function render(){var f={prayer:
 p.rep("  function go(p){if(p==='train')","  function go(p){ui.pnote='';ui.snote='';if(p==='train')")
 i=p.js.rindex(END); p.js=p.js[:i]+'\n'+rd('src/prayer_set.js')+p.js[i:]
 # المساعد: صفحة في الإعدادات قبل الصلاة
-p.rep("['prayer','الصلاة',","['ai','المساعد','المزوّد، المفتاح، الصوت، واللي عمله المساعد','مساعد ذكي ذكاء اصطناعي ai جيميناي gemini claude كلود openrouter مفتاح شات صوت مايك مرفقات'],['prayer','الصلاة',")
+p.rep("['prayer','الصلاة',","['ai','المساعد','الخدمة، المفتاح، التليفون، واللي عمله المساعد','مساعد ذكي ذكاء اصطناعي ai جيميناي gemini claude كلود openrouter مفتاح شات صوت مايك مرفقات'],['prayer','الصلاة',")
 p.rep("function render(){var f={prayer:pPrayer,","function render(){var f={ai:pAI,prayer:pPrayer,")
 # المرحلة 4ب: المساعد على التليفون (الفقاعة والويدجت) بعد المساعد
 p.rep("['prayer','الصلاة',","['phoneai','المساعد على التليفون','الفقاعة فوق التطبيقات، والويدجت','فقاعة ويدجت widget الشاشة الرئيسية فوق التطبيقات إحصائيات شات صغير'],['prayer','الصلاة',")
 p.rep("function render(){var f={ai:pAI,","function render(){var f={phoneai:pPhoneAI,ai:pAI,")
 p.rep("  function go(p){ui.pnote='';","  function go(p){ui.ainote='';ui.aikey=null;ui.aiq='';ui.aiall=false;ui.aishow=false;ui.pnote='';")
 p.rep("  function go(p){ui.ainote='';","  function go(p){if(p==='phoneai'){ui.hbnote='';hbRead()}ui.ainote='';")
+p.rep("  function go(p){if(p==='phoneai'){","  function go(p){if(p==='ai'){ui.capnote='';psRead()}if(p==='phoneai'){")
 i=p.js.rindex(END); p.js=p.js[:i]+'\n'+rd('src/ai_set.js')+p.js[i:]
 i=p.js.rindex(END); p.js=p.js[:i]+'\n'+rd('src/home_set.js')+p.js[i:]
 shell('settings',p.js+rd('src/zoom.js'),'الإعدادات',css=('train.css','notif_days.css'))

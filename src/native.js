@@ -220,7 +220,7 @@ if (native()) App.addListener('backButton', () => { if (typeof window.yawmiBack 
 // المستوى 2: المساعد والتليفون (PhonePlugin.java). برّه التليفون كل حاجة بترجع {native:false}
 const YawmiPhone = registerPlugin('YawmiPhone');
 const phone = {};
-['status', 'ask', 'device', 'events', 'usage', 'health', 'alarm', 'timer', 'addEvent', 'sms', 'dial'].forEach((m) => {
+['status', 'ask', 'device', 'events', 'usage', 'health', 'alarm', 'timer', 'addEvent', 'contacts', 'callNow', 'waCall', 'sendSms', 'waText'].forEach((m) => {
   phone[m] = async (o) => {
     if (!native()) return { native: false };
     try {

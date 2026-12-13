@@ -38,14 +38,18 @@ import java.util.Map;
 import java.util.concurrent.Executor;
 
 /**
- * المستوى 2: المساعد والتليفون. كل حاجة هنا بتتطلب من الصفحة لما المستخدم يسأل بس،
- * وأي فعل (منبه، مؤقت، موعد، رسالة، اتصال) بيفتح التطبيق بتاعه والمستخدم هو اللي بيأكد.
- * مفيش قراية لرسايل ولا جهات اتصال.
+ * المستوى 2: المساعد والتليفون. كل حاجة هنا بتتطلب من الصفحة لما المستخدم يسأل بس.
+ * الأفعال (منبه، مؤقت، موعد، رسالة، مكالمة) بتتنفذ هنا مباشرة، بس بعد ما المستخدم يأكد الملخص في الشات («نفّذ»).
+ * جهات الاتصال قراية بس (عشان يلاقي الاسم)، ومفيش قراية للرسايل خالص.
+ * رسالة الواتساب الوحيدة اللي بتتفتح جاهزة والمستخدم يدوس «إرسال»: أندرويد ما بيسمحش لتطبيق يبعتها لوحده.
  */
 @CapacitorPlugin(
     name = "YawmiPhone",
     permissions = {
-        @Permission(alias = "calendar", strings = { Manifest.permission.READ_CALENDAR }),
+        @Permission(alias = "calendar", strings = { Manifest.permission.READ_CALENDAR, Manifest.permission.WRITE_CALENDAR }),
+        @Permission(alias = "contacts", strings = { Manifest.permission.READ_CONTACTS }),
+        @Permission(alias = "call", strings = { Manifest.permission.CALL_PHONE }),
+        @Permission(alias = "sms", strings = { Manifest.permission.SEND_SMS }),
         @Permission(
             alias = "health",
             strings = { "android.permission.health.READ_STEPS", "android.permission.health.READ_SLEEP", "android.permission.health.READ_WEIGHT" }
@@ -82,6 +86,10 @@ public class PhonePlugin extends Plugin {
         r.put("calendar", state("calendar"));
         r.put("health", healthSupported() ? state("health") : "unsupported");
         r.put("usage", usageAllowed() ? "granted" : "denied");
+        r.put("contacts", state("contacts"));
+        r.put("call", state("call"));
+        r.put("sms", state("sms"));
+        r.put("whatsapp", installed("com.whatsapp") || installed("com.whatsapp.w4b"));
         call.resolve(r);
     }
 
@@ -113,7 +121,7 @@ public class PhonePlugin extends Plugin {
             call.resolve(r);
             return;
         }
-        if (!"calendar".equals(what) && !"health".equals(what)) {
+        if (!"calendar".equals(what) && !"health".equals(what) && !"contacts".equals(what) && !"call".equals(what) && !"sms".equals(what)) {
             call.reject("UNKNOWN");
             return;
         }
@@ -271,7 +279,7 @@ public class PhonePlugin extends Plugin {
         i.putExtra(AlarmClock.EXTRA_MINUTES, call.getInt("minute", 0));
         String msg = call.getString("label", "");
         if (msg != null && !msg.isEmpty()) i.putExtra(AlarmClock.EXTRA_MESSAGE, msg);
-        i.putExtra(AlarmClock.EXTRA_SKIP_UI, false);
+        i.putExtra(AlarmClock.EXTRA_SKIP_UI, true); // المستخدم أكد في الشات: يتظبط من غير ما تطبيق الساعة يفتح
         open(call, i);
     }
 
@@ -281,34 +289,284 @@ public class PhonePlugin extends Plugin {
         i.putExtra(AlarmClock.EXTRA_LENGTH, Math.max(1, Math.min(86400, call.getInt("seconds", 60))));
         String msg = call.getString("label", "");
         if (msg != null && !msg.isEmpty()) i.putExtra(AlarmClock.EXTRA_MESSAGE, msg);
-        i.putExtra(AlarmClock.EXTRA_SKIP_UI, false);
+        i.putExtra(AlarmClock.EXTRA_SKIP_UI, true);
         open(call, i);
     }
 
+    /** موعد جديد في التقويم الأساسي مباشرة (بعد تأكيد المستخدم). بيرجّع id الموعد */
     @PluginMethod
     public void addEvent(PluginCall call) {
-        Intent i = new Intent(Intent.ACTION_INSERT).setData(CalendarContract.Events.CONTENT_URI);
-        i.putExtra(CalendarContract.Events.TITLE, call.getString("title", ""));
-        i.putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, call.getLong("start", System.currentTimeMillis()));
+        if (getPermissionState("calendar") != PermissionState.GRANTED) {
+            call.reject("NO_PERMISSION");
+            return;
+        }
+        long cal = writableCalendar();
+        if (cal < 0) {
+            call.reject("NO_CALENDAR");
+            return;
+        }
+        long start = call.getLong("start", System.currentTimeMillis());
         Long end = call.getLong("end");
-        if (end != null) i.putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end);
+        android.content.ContentValues v = new android.content.ContentValues();
+        v.put(CalendarContract.Events.CALENDAR_ID, cal);
+        v.put(CalendarContract.Events.TITLE, call.getString("title", ""));
+        v.put(CalendarContract.Events.DTSTART, start);
+        v.put(CalendarContract.Events.DTEND, end != null ? end : start + 3600000L);
+        v.put(CalendarContract.Events.EVENT_TIMEZONE, java.util.TimeZone.getDefault().getID());
         String place = call.getString("place");
-        if (place != null) i.putExtra(CalendarContract.Events.EVENT_LOCATION, place);
+        if (place != null) v.put(CalendarContract.Events.EVENT_LOCATION, place);
+        try {
+            Uri u = getContext().getContentResolver().insert(CalendarContract.Events.CONTENT_URI, v);
+            if (u == null) {
+                call.reject("FAILED");
+                return;
+            }
+            JSObject r = new JSObject();
+            r.put("id", u.getLastPathSegment());
+            call.resolve(r);
+        } catch (Exception e) {
+            call.reject("FAILED");
+        }
+    }
+
+    private long writableCalendar() {
+        String[] cols = { CalendarContract.Calendars._ID, CalendarContract.Calendars.IS_PRIMARY };
+        String sel = CalendarContract.Calendars.CALENDAR_ACCESS_LEVEL + ">=" + CalendarContract.Calendars.CAL_ACCESS_CONTRIBUTOR + " AND " + CalendarContract.Calendars.VISIBLE + "=1";
+        long first = -1;
+        try (Cursor c = getContext().getContentResolver().query(CalendarContract.Calendars.CONTENT_URI, cols, sel, null, null)) {
+            if (c == null) return -1;
+            while (c.moveToNext()) {
+                if (first < 0) first = c.getLong(0);
+                if (c.getInt(1) == 1) return c.getLong(0);
+            }
+        } catch (Exception ignored) {}
+        return first;
+    }
+
+    private boolean installed(String pkg) {
+        try {
+            getContext().getPackageManager().getPackageInfo(pkg, 0);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    static final String WA_CALL = "vnd.android.cursor.item/vnd.com.whatsapp.voip.call";
+
+    private static String digits(String s) {
+        return s == null ? "" : s.replaceAll("[^0-9]", "");
+    }
+
+    /** آخر 9 أرقام: بيطابق 0100… و+20100… و20100… */
+    private static String tail(String s) {
+        String d = digits(s);
+        return d.length() > 9 ? d.substring(d.length() - 9) : d;
+    }
+
+    /** كل جهات الاتصال (الاسم والأرقام، ومين عليه واتساب). البحث بالاسم بيحصل في الصفحة، واللي بيتبعت للمساعد أقرب كام اسم بس */
+    @PluginMethod
+    public void contacts(PluginCall call) {
+        if (getPermissionState("contacts") != PermissionState.GRANTED) {
+            call.reject("NO_PERMISSION");
+            return;
+        }
+        android.content.ContentResolver cr = getContext().getContentResolver();
+        java.util.HashMap<Long, JSObject> byId = new java.util.HashMap<>();
+        java.util.HashMap<Long, JSArray> nums = new java.util.HashMap<>();
+        java.util.HashSet<String> wa = new java.util.HashSet<>();
+        try (
+            Cursor c = cr.query(
+                android.provider.ContactsContract.Data.CONTENT_URI,
+                new String[] { android.provider.ContactsContract.Data.CONTACT_ID, android.provider.ContactsContract.Data.DATA1 },
+                android.provider.ContactsContract.Data.MIMETYPE + "=?",
+                new String[] { WA_CALL },
+                null
+            )
+        ) {
+            if (c != null) while (c.moveToNext()) wa.add(c.getLong(0) + ":" + tail(c.getString(1)));
+        } catch (Exception ignored) {}
+        String[] cols = {
+            android.provider.ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
+            android.provider.ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+            android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER,
+            android.provider.ContactsContract.CommonDataKinds.Phone.TYPE,
+            android.provider.ContactsContract.CommonDataKinds.Phone.LABEL
+        };
+        try (Cursor c = cr.query(android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI, cols, null, null, null)) {
+            if (c != null) while (c.moveToNext() && byId.size() < 5000) {
+                long id = c.getLong(0);
+                String num = c.getString(2);
+                if (num == null || digits(num).length() < 3) continue;
+                JSObject o = byId.get(id);
+                if (o == null) {
+                    o = new JSObject();
+                    o.put("id", id);
+                    o.put("name", c.getString(1) == null ? "" : c.getString(1));
+                    byId.put(id, o);
+                    nums.put(id, new JSArray());
+                }
+                JSArray ns = nums.get(id);
+                String norm = num.replaceAll("[^0-9+]", "");
+                boolean dup = false;
+                for (int i = 0; i < ns.length(); i++) {
+                    try {
+                        if (tail(ns.getJSONObject(i).getString("number")).equals(tail(norm))) dup = true;
+                    } catch (Exception ignored) {}
+                }
+                if (dup) continue;
+                JSObject n = new JSObject();
+                n.put("number", norm);
+                int type = c.getInt(3);
+                n.put("type", type == android.provider.ContactsContract.CommonDataKinds.Phone.TYPE_MOBILE ? "mobile"
+                    : type == android.provider.ContactsContract.CommonDataKinds.Phone.TYPE_HOME ? "home"
+                    : type == android.provider.ContactsContract.CommonDataKinds.Phone.TYPE_WORK ? "work" : "other");
+                if (c.getString(4) != null) n.put("label", c.getString(4));
+                n.put("wa", wa.contains(id + ":" + tail(norm)));
+                ns.put(n);
+            }
+        } catch (Exception e) {
+            call.reject("FAILED");
+            return;
+        }
+        JSArray out = new JSArray();
+        for (Long id : byId.keySet()) {
+            JSObject o = byId.get(id);
+            o.put("nums", nums.get(id));
+            out.put(o);
+        }
+        JSObject r = new JSObject();
+        r.put("list", out);
+        call.resolve(r);
+    }
+
+    /** مكالمة عادية بتبدأ على طول (بعد تأكيد المستخدم في الشات) */
+    @PluginMethod
+    public void callNow(PluginCall call) {
+        if (getPermissionState("call") != PermissionState.GRANTED) {
+            call.reject("NO_PERMISSION");
+            return;
+        }
+        String to = call.getString("to", "").replaceAll("[^0-9+]", "");
+        if (to.length() < 3) {
+            call.reject("BAD_NUMBER");
+            return;
+        }
+        Intent i = new Intent(Intent.ACTION_CALL, Uri.parse("tel:" + Uri.encode(to)));
         open(call, i);
     }
 
+    /** مكالمة واتساب بتبدأ على طول: من سطر واتساب بتاع جهة الاتصال (لازم الرقم يكون متسجل وعليه واتساب) */
     @PluginMethod
-    public void sms(PluginCall call) {
-        String to = call.getString("to", "").replaceAll("[^0-9+]", "");
-        Intent i = new Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + to));
-        i.putExtra("sms_body", call.getString("body", ""));
+    public void waCall(PluginCall call) {
+        if (getPermissionState("contacts") != PermissionState.GRANTED) {
+            call.reject("NO_PERMISSION");
+            return;
+        }
+        long cid = call.getLong("contactId", -1L);
+        String t = tail(call.getString("to", ""));
+        long dataId = -1;
+        try (
+            Cursor c = getContext().getContentResolver().query(
+                android.provider.ContactsContract.Data.CONTENT_URI,
+                new String[] { android.provider.ContactsContract.Data._ID, android.provider.ContactsContract.Data.DATA1 },
+                android.provider.ContactsContract.Data.MIMETYPE + "=? AND " + android.provider.ContactsContract.Data.CONTACT_ID + "=?",
+                new String[] { WA_CALL, String.valueOf(cid) },
+                null
+            )
+        ) {
+            if (c != null) while (c.moveToNext()) if (tail(c.getString(1)).equals(t)) dataId = c.getLong(0);
+        } catch (Exception ignored) {}
+        if (dataId < 0) {
+            call.reject("NO_WA");
+            return;
+        }
+        Intent i = new Intent(Intent.ACTION_VIEW);
+        i.setDataAndType(Uri.parse("content://com.android.contacts/data/" + dataId), WA_CALL);
+        i.setPackage(installed("com.whatsapp") ? "com.whatsapp" : "com.whatsapp.w4b");
         open(call, i);
     }
 
+    /** SMS بتتبعت على طول، وبنستنى رد الشبكة لحد 20 ثانية عشان نقول اتبعتت ولا لأ */
     @PluginMethod
-    public void dial(PluginCall call) {
-        String to = call.getString("to", "").replaceAll("[^0-9+]", "");
-        open(call, new Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + to)));
+    public void sendSms(PluginCall call) {
+        if (getPermissionState("sms") != PermissionState.GRANTED) {
+            call.reject("NO_PERMISSION");
+            return;
+        }
+        final String to = call.getString("to", "").replaceAll("[^0-9+]", ""), body = call.getString("body", "");
+        if (to.length() < 3 || body.isEmpty()) {
+            call.reject("BAD_NUMBER");
+            return;
+        }
+        final Context ctx = getContext();
+        android.telephony.SmsManager sm = Build.VERSION.SDK_INT >= 31 ? ctx.getSystemService(android.telephony.SmsManager.class) : android.telephony.SmsManager.getDefault();
+        if (sm == null) {
+            call.reject("UNSUPPORTED");
+            return;
+        }
+        final String action = "com.mazen.yawmi.SMS_SENT." + System.nanoTime();
+        final ArrayList<String> parts = sm.divideMessage(body);
+        final int[] left = { parts.size() };
+        final boolean[] failed = { false }, done = { false };
+        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        final android.content.BroadcastReceiver[] rx = new android.content.BroadcastReceiver[1];
+        final Runnable finish = () -> {
+            if (done[0]) return;
+            done[0] = true;
+            try {
+                ctx.unregisterReceiver(rx[0]);
+            } catch (Exception ignored) {}
+            JSObject r = new JSObject();
+            r.put("status", failed[0] ? "failed" : left[0] <= 0 ? "sent" : "unknown");
+            call.resolve(r);
+        };
+        rx[0] = new android.content.BroadcastReceiver() {
+            @Override
+            public void onReceive(Context c, Intent i) {
+                if (getResultCode() != android.app.Activity.RESULT_OK) failed[0] = true;
+                left[0]--;
+                if (left[0] <= 0 || failed[0]) finish.run();
+            }
+        };
+        IntentFilter f = new IntentFilter(action);
+        if (Build.VERSION.SDK_INT >= 33) ctx.registerReceiver(rx[0], f, Context.RECEIVER_NOT_EXPORTED);
+        else ctx.registerReceiver(rx[0], f);
+        ArrayList<android.app.PendingIntent> sent = new ArrayList<>();
+        for (int k = 0; k < parts.size(); k++) {
+            Intent si = new Intent(action).setPackage(ctx.getPackageName());
+            sent.add(android.app.PendingIntent.getBroadcast(ctx, k, si, android.app.PendingIntent.FLAG_IMMUTABLE | android.app.PendingIntent.FLAG_ONE_SHOT));
+        }
+        try {
+            sm.sendMultipartTextMessage(to, null, parts, sent, null);
+        } catch (Exception e) {
+            done[0] = true;
+            try {
+                ctx.unregisterReceiver(rx[0]);
+            } catch (Exception ignored) {}
+            call.reject("FAILED");
+            return;
+        }
+        h.postDelayed(finish, 20000);
+    }
+
+    /** رسالة واتساب: المحادثة بتتفتح والرسالة مكتوبة، والمستخدم يدوس «إرسال» (أندرويد ما بيسمحش بغير كده) */
+    @PluginMethod
+    public void waText(PluginCall call) {
+        String to = digits(call.getString("to", ""));
+        String iso = "";
+        try {
+            android.telephony.TelephonyManager tm = (android.telephony.TelephonyManager) getContext().getSystemService(Context.TELEPHONY_SERVICE);
+            if (tm != null) iso = tm.getSimCountryIso();
+            if ((iso == null || iso.isEmpty()) && tm != null) iso = tm.getNetworkCountryIso();
+        } catch (Exception ignored) {}
+        String raw = call.getString("to", "");
+        String e164 = android.telephony.PhoneNumberUtils.formatNumberToE164(raw, (iso == null || iso.isEmpty() ? "EG" : iso).toUpperCase(java.util.Locale.US));
+        String num = e164 != null ? digits(e164) : to;
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse("https://api.whatsapp.com/send?phone=" + num + "&text=" + Uri.encode(call.getString("body", ""))));
+        if (installed("com.whatsapp")) i.setPackage("com.whatsapp");
+        else if (installed("com.whatsapp.w4b")) i.setPackage("com.whatsapp.w4b");
+        open(call, i);
     }
 
     /** Health Connect الخاص بأندرويد 14+ (من غير مكتبات إضافية). في كلاس لوحده عشان ما يتحمّلش على الأجهزة الأقدم. */

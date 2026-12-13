@@ -27,7 +27,7 @@
     if(!o&&S.rev>0){S.rev=0;S.msgs=[];S.chat=null;return}
     var msgs=S.msgs.slice(-60).map(function(m){if(m.t!=='p')return{t:m.t,x:m.x,att:m.att,key:m.key};
       var cur=m.st==='wait'&&S.chat&&m.chat===S.chat&&S.chat.wait&&m.pend===S.chat.wait.pend;
-      return cur?{t:'p',id:m.id,w:1}:{t:'p',id:m.id,st:m.st==='wait'||m.st==='run'?'end':m.st,pend:m.pend.map(function(p){return{id:p.id,P:{h:p.P.h,l:p.P.l,items:p.P.items},st:m.st==='wait'&&p.st==='wait'?'no':m.st==='run'&&p.st==='wait'?'run':p.st,log:p.log,u:p.u,ext:p.ext,err:p.err}})}});
+      return cur?{t:'p',id:m.id,w:1}:{t:'p',id:m.id,st:m.st==='wait'||m.st==='run'?'end':m.st,pend:m.pend.map(function(p){return{id:p.id,P:{h:p.P.h,l:p.P.l,items:p.P.items,rows:p.P.rows,note:p.P.note,go:p.P.go},st:m.st==='wait'&&p.st==='wait'?'no':m.st==='run'&&p.st==='wait'?'run':p.st,log:p.log,u:p.u,ext:p.ext,note:p.note,err:p.err}})}});
     var d={rev:Date.now(),seq:seq,msgs:msgs,chat:S.chat?S.chat.dump():null},j=JSON.stringify(d);if(j.length>1500000){d.chat=null;j=JSON.stringify(d)}
     localStorage.setItem(CK,j);S.rev=d.rev;if(window.YHome)window.YHome.soon()}catch(e){}}
   function newer(){try{var o=JSON.parse(localStorage.getItem(CK)||'null');return !!o&&o.rev>S.rev}catch(e){return false}}
@@ -46,9 +46,9 @@
     h+='<b class="h">'+head(m)+'</b>';
     h+='<ul class="ai-pl">'+m.pend.map(function(p,i){var P=p.P;return '<li>'+(wait?'<label class="ai-ck"><input type="checkbox" data-pick="'+i+'"'+(p.pick!==false?' checked':'')+'> ':'<span>')+esc(P.h)+(P.l?'<small>'+esc(P.l)+'</small>':'')+(wait?'</label>':'</span>')
       +(P.items?'<ul class="ai-det">'+P.items.map(function(x,j){return '<li><span class="nm" dir="auto">'+esc(x.name)+'<small>'+x.p+' جم بروتين · '+x.kc+' سعرة للـ'+esc(x.unit)+(x.fid?' · من مكتبتك':'')+'</small></span>'+(wait?'<span class="ai-stp"><button type="button" data-q="'+i+':'+j+':-0.5" aria-label="نقّص '+esc(x.name)+'"'+(x.qty<=0.5?' disabled':'')+'>−</button><b aria-live="polite">'+x.qty+'</b><button type="button" data-q="'+i+':'+j+':0.5" aria-label="زوّد '+esc(x.name)+'">+</button></span>':'<b>'+x.qty+'</b>')+'</li>'}).join('')+'</ul>':'')
-      +(p.st==='done'&&p.ext?'<small>اتفتح في تطبيقه، أكّد هناك</small>':'')+(p.st==='run'&&m.st!=='run'?'<small>النافذة اتقفلت وهو بينفّذ. شوف «اللي عمله المساعد» في الإعدادات.</small>':'')+(p.st==='fail'?'<small>ما اتنفّذش'+(p.err?': '+esc(p.err):'')+'</small>':'')+(!wait&&m.st!=='run'&&p.st==='no'?'<small>ما اتنفّذش</small>':'')
+      +(P.rows&&P.rows.length?'<dl class="ai-sum">'+P.rows.map(function(r){return '<div><dt>'+esc(r[0])+'</dt><dd dir="auto">'+esc(r[1])+'</dd></div>'}).join('')+'</dl>':'')+(wait&&P.note?'<small>'+esc(P.note)+'</small>':'')+(p.st==='done'&&p.ext?'<small>'+esc(p.note||'اتعمل على التليفون.')+'</small>':'')+(p.st==='run'&&m.st!=='run'?'<small>النافذة اتقفلت وهو بينفّذ. شوف «اللي عمله المساعد» في الإعدادات.</small>':'')+(p.st==='fail'?'<small>ما اتنفّذش'+(p.err?': '+esc(p.err):'')+'</small>':'')+(!wait&&m.st!=='run'&&p.st==='no'?'<small>ما اتنفّذش</small>':'')
       +(p.st==='done'&&p.log&&!p.ext&&!p.u?'<button type="button" class="ai-btn sm" data-undo="'+esc(p.log)+'">ارجع فيه</button>':'')+(p.u?'<small>اترجع فيه</small>':'')+'</li>'}).join('')+'</ul>';
-    if(wait)h+='<div class="ai-row"><button type="button" class="ai-btn p" data-do="'+m.id+'"'+(S.busy?' disabled':'')+'>نفّذ</button><button type="button" class="ai-btn" data-no="'+m.id+'"'+(S.busy?' disabled':'')+'>لأ</button></div>';
+    if(wait)h+='<div class="ai-row"><button type="button" class="ai-btn p" data-do="'+m.id+'"'+(S.busy?' disabled':'')+'>'+esc(m.pend.length===1&&m.pend[0].P.go||'نفّذ')+'</button><button type="button" class="ai-btn" data-no="'+m.id+'"'+(S.busy?' disabled':'')+'>لأ</button></div>';
     return h+'</div>'}
   function chatHtml(){var h='';
     if(!S.msgs.length)h+='<div class="ai-b a">أهلًا! أقدر أقرا يومك وأكلك وكورساتك وتقدّمك، وأسجّل أو أعدّل حاجة بعد ما توافق بـ«نفّذ». اكتب، أو دوس 🎤 واتكلم، أو 📎 لصورة أو ملف.</div>';

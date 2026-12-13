@@ -40,3 +40,6 @@
 /* نافذة الشات الصغيرة (فوق التطبيقات أو الشاشة الرئيسية) */
 .ai-full{margin:0 12px 12px;min-height:44px;border:0;background:none;color:var(--accent);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
 .mini-ph .ai-sh{height:62%}
+
+/* ملخص قبل التأكيد (مكالمة، رسالة، منبه، موعد) */
+.ai-sum{margin:6px 0 2px;display:flex;flex-direction:column;gap:3px;font-size:14px}.ai-sum div{display:flex;gap:8px}.ai-sum dt{color:var(--muted);min-width:52px;flex:none}.ai-sum dd{margin:0;font-weight:700;overflow-wrap:anywhere}
