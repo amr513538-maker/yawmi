@@ -28,7 +28,7 @@ public class HomePlugin extends Plugin {
     }
 
     private static JSObject launchOf(Intent intent) {
-        if (intent == null) return null;
+        if (intent == null || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return null;
         String to = intent.getStringExtra(EXTRA_TO), from = intent.getStringExtra(EXTRA_FROM);
         if (to == null && from == null) return null;
         intent.removeExtra(EXTRA_TO);
@@ -53,7 +53,7 @@ public class HomePlugin extends Plugin {
     public void bubbleStatus(PluginCall call) {
         JSObject r = new JSObject();
         r.put("perm", canOverlay());
-        r.put("on", BubbleService.wanted(getContext()));
+        r.put("on", BubbleService.wanted(getContext()) && BubbleService.running());
         r.put("running", BubbleService.running());
         call.resolve(r);
     }

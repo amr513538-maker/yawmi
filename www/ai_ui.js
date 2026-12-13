@@ -22,12 +22,15 @@
   function err(t){if(S.errs.indexOf(t)<0)S.errs.push(t)}
 
   // ---- حفظ المحادثة: بتكمل بين الشات الصغير والتطبيق، وبعد ما التطبيق يتقفل. برّه النسخة الاحتياطية
-  function persist(){if(S.busy)return;try{var o=JSON.parse(localStorage.getItem(CK)||'null');if(o&&o.rev>S.rev)return;
+  function persist(force){if(S.busy&&!force)return;try{var o=JSON.parse(localStorage.getItem(CK)||'null');if(o&&o.rev>S.rev)return;
+    // اتمسحت من برّه (مسح كل البيانات): ما نرجّعهاش
+    if(!o&&S.rev>0){S.rev=0;S.msgs=[];S.chat=null;return}
     var msgs=S.msgs.slice(-60).map(function(m){if(m.t!=='p')return{t:m.t,x:m.x,att:m.att,key:m.key};
       var cur=m.st==='wait'&&S.chat&&m.chat===S.chat&&S.chat.wait&&m.pend===S.chat.wait.pend;
-      return cur?{t:'p',id:m.id,w:1}:{t:'p',id:m.id,st:m.st==='wait'||m.st==='run'?'end':m.st,pend:m.pend.map(function(p){return{id:p.id,P:{h:p.P.h,l:p.P.l,items:p.P.items},st:m.st==='wait'&&p.st==='wait'?'no':p.st,log:p.log,u:p.u,ext:p.ext,err:p.err}})}});
+      return cur?{t:'p',id:m.id,w:1}:{t:'p',id:m.id,st:m.st==='wait'||m.st==='run'?'end':m.st,pend:m.pend.map(function(p){return{id:p.id,P:{h:p.P.h,l:p.P.l,items:p.P.items},st:m.st==='wait'&&p.st==='wait'?'no':m.st==='run'&&p.st==='wait'?'run':p.st,log:p.log,u:p.u,ext:p.ext,err:p.err}})}});
     var d={rev:Date.now(),seq:seq,msgs:msgs,chat:S.chat?S.chat.dump():null},j=JSON.stringify(d);if(j.length>1500000){d.chat=null;j=JSON.stringify(d)}
     localStorage.setItem(CK,j);S.rev=d.rev;if(window.YHome)window.YHome.soon()}catch(e){}}
+  function newer(){try{var o=JSON.parse(localStorage.getItem(CK)||'null');return !!o&&o.rev>S.rev}catch(e){return false}}
   function restore(){var o;try{o=JSON.parse(localStorage.getItem(CK)||'null')}catch(e){}if(!o||!Array.isArray(o.msgs)||!(o.rev>S.rev))return false;
     var ch=o.chat?A.Chat.load(o.chat):null;S.chat=ch;seq=Math.max(seq,+o.seq||0);S.rev=o.rev;
     S.msgs=o.msgs.filter(function(m){return m&&typeof m==='object'}).map(function(m){if(m.t!=='p')return m;
@@ -36,14 +39,14 @@
     return true}
 
   // ---- الرسم
-  function head(m){if(m.st==='wait')return 'محتاج موافقتك';if(m.st==='run')return 'بينفّذ…';
+  function head(m){if(m.st==='wait')return 'محتاج موافقتك';if(m.st==='run')return 'بينفّذ…';if(m.pend.some(function(p){return p.st==='run'}))return 'مش معروف اتنفّذ ولا لأ';
     var d=m.pend.filter(function(p){return p.st==='done'}).length,u=m.pend.filter(function(p){return p.u}).length;
     if(d&&u===d)return 'اترجع فيه';if(d===m.pend.length)return 'اتنفّذ ✓';if(d)return 'اتنفّذ '+d+' من '+m.pend.length;return 'ما اتنفّذش'}
   function card(m){var wait=m.st==='wait',h='<div class="ai-act'+(wait?'':' '+(m.pend.some(function(p){return p.st==='done'})?'done':'no'))+'" data-m="'+m.id+'">';
     h+='<b class="h">'+head(m)+'</b>';
     h+='<ul class="ai-pl">'+m.pend.map(function(p,i){var P=p.P;return '<li>'+(wait?'<label class="ai-ck"><input type="checkbox" data-pick="'+i+'"'+(p.pick!==false?' checked':'')+'> ':'<span>')+esc(P.h)+(P.l?'<small>'+esc(P.l)+'</small>':'')+(wait?'</label>':'</span>')
       +(P.items?'<ul class="ai-det">'+P.items.map(function(x,j){return '<li><span class="nm" dir="auto">'+esc(x.name)+'<small>'+x.p+' جم بروتين · '+x.kc+' سعرة للـ'+esc(x.unit)+(x.fid?' · من مكتبتك':'')+'</small></span>'+(wait?'<span class="ai-stp"><button type="button" data-q="'+i+':'+j+':-0.5" aria-label="نقّص '+esc(x.name)+'"'+(x.qty<=0.5?' disabled':'')+'>−</button><b aria-live="polite">'+x.qty+'</b><button type="button" data-q="'+i+':'+j+':0.5" aria-label="زوّد '+esc(x.name)+'">+</button></span>':'<b>'+x.qty+'</b>')+'</li>'}).join('')+'</ul>':'')
-      +(p.st==='done'&&p.ext?'<small>اتفتح في تطبيقه، أكّد هناك</small>':'')+(p.st==='fail'?'<small>ما اتنفّذش'+(p.err?': '+esc(p.err):'')+'</small>':'')+(!wait&&m.st!=='run'&&p.st==='no'?'<small>ما اتنفّذش</small>':'')
+      +(p.st==='done'&&p.ext?'<small>اتفتح في تطبيقه، أكّد هناك</small>':'')+(p.st==='run'&&m.st!=='run'?'<small>النافذة اتقفلت وهو بينفّذ. شوف «اللي عمله المساعد» في الإعدادات.</small>':'')+(p.st==='fail'?'<small>ما اتنفّذش'+(p.err?': '+esc(p.err):'')+'</small>':'')+(!wait&&m.st!=='run'&&p.st==='no'?'<small>ما اتنفّذش</small>':'')
       +(p.st==='done'&&p.log&&!p.ext&&!p.u?'<button type="button" class="ai-btn sm" data-undo="'+esc(p.log)+'">ارجع فيه</button>':'')+(p.u?'<small>اترجع فيه</small>':'')+'</li>'}).join('')+'</ul>';
     if(wait)h+='<div class="ai-row"><button type="button" class="ai-btn p" data-do="'+m.id+'"'+(S.busy?' disabled':'')+'>نفّذ</button><button type="button" class="ai-btn" data-no="'+m.id+'"'+(S.busy?' disabled':'')+'>لأ</button></div>';
     return h+'</div>'}
@@ -90,12 +93,14 @@
     // اقتراحات قديمة ما اتردش عليها بتتلغي
     S.msgs.forEach(function(m){if(m.t==='p'&&m.st==='wait'){m.st='no';m.pend.forEach(function(p){p.st='no'})}});
     S.msgs.push({t:'u',x:text,att:att.map(function(x){return x.label})});S.busy=true;S.draft='';render();
-    var ch;try{ch=chat();ch.send(parts).then(function(r){got(r,ch)},fail)}catch(e){fail(e)}}
-  function decide(m,yes){if(S.busy)return;var ok={},edit={};m.pend.forEach(function(p){if(yes&&p.pick!==false)ok[p.id]=true;if(p.P.items)edit[p.id]=p.P});
+    var ch;try{ch=chat();ch.send(parts).then(function(r){got(r,ch)},fail);persist(true)}catch(e){fail(e)}}
+  function decide(m,yes){if(S.busy)return;if(newer()){restore();render();return}var ok={},edit={};m.pend.forEach(function(p){if(yes&&p.pick!==false)ok[p.id]=true;if(p.P.items)edit[p.id]=p.P});
     var ch=m.chat;m.st='run';S.busy=true;render();
     // الاقتراح بيتنفّذ في نفس المحادثة اللي طلعته (حتى لو الخدمة اتغيرت من الإعدادات)
     var fin=function(){m.st='end'};
-    (ch?ch.decide(ok,edit):Promise.resolve({text:'',stale:true})).then(function(r){fin();if(r.stale)S.msgs.push({t:'e',x:'الاقتراح ده قديم وما اتنفّذش. اسأل تاني.'});if((r.done||[]).length)refresh();got(r,ch)},function(e){fin();if((e&&e.done||[]).length)refresh();fail(e)})}
+    // بيتحفظ قبل التنفيذ: لو النافذة اتقفلت في النص، الكارت ما يرجعش يطلب «نفّذ» تاني (والمحرك بيلغي الطلب المستني لما تبعت رسالة جديدة)
+    persist(true);var job=ch?ch.decide(ok,edit):Promise.resolve({text:'',stale:true});
+    job.then(function(r){fin();if(r.stale)S.msgs.push({t:'e',x:'الاقتراح ده قديم وما اتنفّذش. اسأل تاني.'});if((r.done||[]).length)refresh();got(r,ch)},function(e){fin();if((e&&e.done||[]).length)refresh();fail(e)})}
   function undo(id){Y.confirm('ترجع في التعديل ده؟','هيرجع الجزء اللي المساعد عمله بس.',function(){run(false)},'ارجع فيه','لأ');
     function run(force){var r=A.undo(id,force);
       if(r==='changed'){Y.confirm('ترجع فيه برضه؟','البيانات دي اتغيرت تاني بعد ما المساعد عدّلها. لو رجعت فيه، اللي المساعد عمله بس هو اللي هيتشال.',function(){run(true)},'ارجع فيه','لأ');return}
@@ -188,7 +193,10 @@
   if(frame)frame.addEventListener('load',function(){fab.classList.remove('up')});
   // رجعت للتطبيق بعد الشات الصغير: المحادثة الأحدث
   document.addEventListener('visibilitychange',function(){if(!document.hidden&&!S.busy&&restore())render()});
+  window.addEventListener('storage',function(e){if(e.key===CK&&!S.busy&&restore())render()});
+  window.addEventListener('focus',function(){if(!S.busy&&restore())render()});
   restore();if(MINI){S.open=!document.getElementById('lock');render();if(H)H.onLaunch(function(d){if(d.from)MINI.from=d.from;if(!S.busy)restore();render()})}
   // القفل برقم سري: الشات والزرار بيختفوا تمامًا لحد ما يتفتح
-  if(window.MutationObserver)new MutationObserver(function(){var L=!!document.getElementById('lock');if(L&&S.open&&!MINI)close();if(!L&&MINI&&!S.open){S.open=true;render()}fab.hidden=L||S.open;box.hidden=L;if(L){fab.setAttribute('inert','');box.setAttribute('inert','')}else{fab.removeAttribute('inert');box.removeAttribute('inert')}}).observe(phone,{childList:true});
+  function lockSync(){var L=!!document.getElementById('lock');if(L&&S.open&&!MINI)close();if(!L&&MINI&&!S.open){S.open=true;render()}fab.hidden=L||S.open;box.hidden=L;if(L){fab.setAttribute('inert','');box.setAttribute('inert','')}else{fab.removeAttribute('inert');box.removeAttribute('inert')}}
+  if(window.MutationObserver)new MutationObserver(lockSync).observe(phone,{childList:true});lockSync();
 })();

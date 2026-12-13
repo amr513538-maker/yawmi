@@ -40,10 +40,13 @@ final class WidgetData {
     static void updateAll(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         if (m == null) return;
-        update(c, m, m.getAppWidgetIds(new ComponentName(c, ChatWidget.class)), "chat");
-        update(c, m, m.getAppWidgetIds(new ComponentName(c, StatsWidget.class)), "stats");
-        update(c, m, m.getAppWidgetIds(new ComponentName(c, ScoreWidget.class)), "score");
-        schedule(c);
+        int[] a = m.getAppWidgetIds(new ComponentName(c, ChatWidget.class)), b = m.getAppWidgetIds(new ComponentName(c, StatsWidget.class)),
+            d = m.getAppWidgetIds(new ComponentName(c, ScoreWidget.class));
+        update(c, m, a, "chat");
+        update(c, m, b, "stats");
+        update(c, m, d, "score");
+        // من غير ويدجت على الشاشة مفيش داعي نصحّي التليفون
+        if ((b != null && b.length > 0) || (d != null && d.length > 0)) schedule(c);
     }
 
     static void update(Context c, AppWidgetManager m, int[] ids, String kind) {
@@ -99,7 +102,8 @@ final class WidgetData {
         JSONObject d = load(c);
         RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.widget_chat);
         String last = d == null ? "" : d.optString("last", "");
-        v.setTextViewText(R.id.w_last, last.isEmpty() ? "أهلًا. اسألني عن يومك أو أي حاجة." : last);
+        boolean locked = d != null && d.optBoolean("locked", false);
+        v.setTextViewText(R.id.w_last, locked ? "يومي مقفول برقم سري. افتحه تشوف المحادثة." : last.isEmpty() ? "أهلًا. اسألني عن يومك أو أي حاجة." : last);
         Intent mini = new Intent(c, MiniActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra(HomePlugin.EXTRA_FROM, "home");
         v.setOnClickPendingIntent(R.id.w_ask, PendingIntent.getActivity(c, 20, mini, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         v.setOnClickPendingIntent(R.id.w_last, openMain(c, "chat", 21));
@@ -175,9 +179,8 @@ final class WidgetData {
         JSONObject p = nextPrayer(n);
         if (p != null) pv = p.optString("n") + " " + fmt(p.optInt("min"));
         cell(v, R.id.c_pray, R.id.v_pray, R.id.s_pray, sPray, pv, null);
-        v.setViewVisibility(R.id.r1, sScore || sMeals ? View.VISIBLE : View.GONE);
+        v.setViewVisibility(R.id.r1, sScore || sMeals || sPray ? View.VISIBLE : View.GONE);
         v.setViewVisibility(R.id.r2, sBlock || sCourse ? View.VISIBLE : View.GONE);
-        v.setViewVisibility(R.id.r3, sPray ? View.VISIBLE : View.GONE);
         v.setViewVisibility(R.id.w_empty, sScore || sMeals || sBlock || sCourse || sPray ? View.GONE : View.VISIBLE);
         v.setOnClickPendingIntent(R.id.c_score, openMain(c, "today", 40));
         v.setOnClickPendingIntent(R.id.c_meals, openMain(c, "food", 41));

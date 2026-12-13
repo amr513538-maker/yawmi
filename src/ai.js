@@ -210,10 +210,10 @@
   Chat.prototype.cancel=function(){var W=this.wait;if(!W)return;this.wait=null;W.pend.forEach(function(p){p.st='no';W.out[p.i]=slot(p,{rejected:true,note:'المستخدم بعت رسالة جديدة من غير ما يرد'})});this.P.results(this.s,W.out)};
   Chat.prototype.size=function(){return hist(this.s).length};
   // حفظ المحادثة عشان تكمل بين الشات الصغير (الفقاعة/الويدجت) والتطبيق: المرفقات بتتشال (كبيرة) والنصوص الطويلة بتتقص
-  function lite(x){if(Array.isArray(x))return x.map(lite);if(!isObj(x))return x;
+  function lite(x,keep){if(Array.isArray(x))return x.map(function(y){return lite(y,keep)});if(!isObj(x))return x;
     if(x.inlineData||x.fileData||x.image_url||x.input_audio||x.file||(x.source&&(x.type==='image'||x.type==='document')))return x.type?{type:'text',text:'[مرفق]'}:{text:'[مرفق]'};
-    var o={};Object.keys(x).forEach(function(k){var v=x[k];o[k]=k==='text'&&typeof v==='string'&&v.length>4000?v.slice(0,4000)+' […]':lite(v)});return o}
-  Chat.prototype.dump=function(){return{prov:this.prov,model:this.model,s:lite(this.s),wait:this.wait?lite(this.wait):null}};
+    var o={};Object.keys(x).forEach(function(k){var v=x[k];o[k]=!keep&&k==='text'&&typeof v==='string'&&v.length>4000?v.slice(0,4000)+' […]':lite(v,keep)});return o}
+  Chat.prototype.dump=function(){return{prov:this.prov,model:this.model,s:lite(this.s),wait:this.wait?lite(this.wait,true):null}};
   Chat.load=function(o){var c=new Chat();if(isObj(o)&&o.prov===c.prov&&o.model===c.model&&isObj(o.s)&&Array.isArray(hist(o.s))){c.s=o.s;if(isObj(o.wait)&&Array.isArray(o.wait.pend)&&Array.isArray(o.wait.out))c.wait=o.wait}return c};
 
   // جرّب المفتاح: طلب صغير من غير أدوات

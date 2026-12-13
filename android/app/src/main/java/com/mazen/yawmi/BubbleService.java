@@ -79,6 +79,12 @@ public class BubbleService extends Service {
     static void appShown(Context c, boolean shown) {
         appCount = Math.max(0, appCount + (shown ? 1 : -1));
         if (self != null) self.refreshVisible();
+        // أندرويد ممكن يقفل الخدمة: لما التطبيق يبقى قدامك بترجع (ده الوقت اللي مسموح فيه تبدأ)
+        else if (shown && wanted(c) && canOverlay(c)) {
+            try {
+                c.startForegroundService(new Intent(c, BubbleService.class).setAction(prefs(c).getBoolean("hidden", false) ? A_HIDE : A_SHOW));
+            } catch (Exception ignored) {}
+        }
     }
 
     private int dp(float v) {
@@ -99,15 +105,15 @@ public class BubbleService extends Service {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        String a = intent != null && intent.getAction() != null ? intent.getAction() : A_SHOW;
+        // intent فاضي = أندرويد رجّع الخدمة بعد ما قفلها: نفس الحالة اللي كانت (ظاهرة أو مستخبية)
+        String a = intent != null && intent.getAction() != null ? intent.getAction() : null;
         if (A_STOP.equals(a)) {
             prefs(this).edit().putBoolean("on", false).apply();
             Toast.makeText(this, "المساعد وقف. شغّله تاني من الإعدادات.", Toast.LENGTH_LONG).show();
             stopSelf();
             return START_NOT_STICKY;
         }
-        hidden = A_HIDE.equals(a) || (intent == null && prefs(this).getBoolean("hidden", false));
-        if (A_SHOW.equals(a)) hidden = false;
+        hidden = a == null ? prefs(this).getBoolean("hidden", false) : A_HIDE.equals(a);
         prefs(this).edit().putBoolean("hidden", hidden).apply();
         try {
             int type = Build.VERSION.SDK_INT >= 34 ? ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE : 0;
@@ -183,10 +189,11 @@ public class BubbleService extends Service {
         bub.setContentDescription("مساعد يومي: دوس تفتح الشات، أو اسحبها على ✕ تخفيها");
         lp = new WindowManager.LayoutParams(dp(56), dp(56), overlayType(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT);
-        lp.gravity = Gravity.TOP | Gravity.START;
+        lp.gravity = Gravity.TOP | Gravity.LEFT; // LEFT مش START: في العربي START بيبقى يمين والسحب يتعكس
         int sw = getResources().getDisplayMetrics().widthPixels, sh = getResources().getDisplayMetrics().heightPixels;
         lp.x = p.getInt("x", sw - dp(56) - dp(8));
         lp.y = p.getInt("y", sh / 3);
+        clamp();
 
         trash = new TextView(this);
         trash.setText("✕");
@@ -242,7 +249,7 @@ public class BubbleService extends Service {
                         }
                         int w = getResources().getDisplayMetrics().widthPixels;
                         lp.x = lp.x + dp(28) < w / 2 ? dp(8) : w - dp(56) - dp(8);
-                        lp.y = Math.max(dp(24), Math.min(getResources().getDisplayMetrics().heightPixels - dp(120), lp.y));
+                        clamp();
                         safeUpdate(bub, lp);
                         prefs(BubbleService.this).edit().putInt("x", lp.x).putInt("y", lp.y).apply();
                         return true;
@@ -258,6 +265,23 @@ public class BubbleService extends Service {
             trash = null;
             stopSelf();
         }
+    }
+
+    /** الفقاعة جوه الشاشة دايمًا (بعد اللف أو تغيير المقاس) */
+    private void clamp() {
+        int sw = getResources().getDisplayMetrics().widthPixels, sh = getResources().getDisplayMetrics().heightPixels;
+        lp.x = Math.max(0, Math.min(sw - dp(56), lp.x));
+        lp.y = Math.max(dp(24), Math.min(sh - dp(120), lp.y));
+    }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) {
+        super.onConfigurationChanged(c);
+        if (bub == null) return;
+        int sw = getResources().getDisplayMetrics().widthPixels;
+        lp.x = lp.x + dp(28) < sw / 2 ? dp(8) : sw - dp(56) - dp(8);
+        clamp();
+        safeUpdate(bub, lp);
     }
 
     private boolean overTrash(MotionEvent e) {

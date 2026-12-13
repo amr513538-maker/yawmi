@@ -1522,10 +1522,34 @@ async def t_p4b(b):
     await pg3.fill('#lock-in','1234'); await pg3.click('#lock button'); await pg3.wait_for_timeout(200)
     ok('p4b: بعد الرقم الشات بيفتح',await pg3.locator('#ai-chat').is_visible())
     await pg3.close()
+    # القفل: آخر رد ما يظهرش في ويدجت الشات
+    sn=await pg.evaluate("()=>YHome.snap()"); ok('p4b: مع القفل آخر رد مستخبي',sn['locked']==True and sn['last']=='',[sn['locked'],sn['last']])
+    # الشات الصغير بيطلب الرقم تاني بعد ما يستخبى
+    pg4=await ctx.new_page(); await pg4.clock.install(time=SAT_1830); await pg4.goto(URL+'mini.html'); await pg4.wait_for_timeout(300)
+    await pg4.fill('#lock-in','1234'); await pg4.click('#lock button'); await pg4.wait_for_timeout(150)
+    await pg4.evaluate("()=>{var h=true;Object.defineProperty(document,'hidden',{configurable:true,get:function(){return h}});document.dispatchEvent(new Event('visibilitychange'));h=false;document.dispatchEvent(new Event('visibilitychange'))}")
+    await pg4.wait_for_timeout(150)
+    ok('p4b: الشات الصغير بيتقفل تاني',await pg4.locator('#lock').is_visible() and not await pg4.locator('#ai').is_visible())
+    await pg4.close()
     await pg.evaluate("()=>{var s=Y.settings();s.lock={on:false,pin:'',after:0};Y.store(Y.K.set,s)}")
     # «محادثة جديدة» بتمسح المحفوظ
     await pg.click('[data-a="new"]'); await pg.click('#dlg-yes'); await pg.wait_for_timeout(100)
     sv=await ls(pg,'yawmi-ai-chat'); ok('p4b: محادثة جديدة بتمسح المحفوظ',not sv or not sv['msgs'],sv)
+    # «نفّذ» بيتحفظ قبل التنفيذ: لو النافذة اتقفلت في النص الكارت ما يرجعش يطلب «نفّذ»
+    st2={'n':0}
+    async def slow(route):
+        st2['n']+=1
+        if st2['n']==1: await route.fulfill(status=200,content_type='application/json',body=gem([{'functionCall':{'name':'set_done','args':{'item_id':'meal:m4','done':True}}}]))
+        else:
+            await asyncio.sleep(1.5)
+            try: await route.fulfill(status=200,content_type='application/json',body=gem([{'text':'خلاص.'}]))
+            except Exception: pass
+    await pg.unroute('**/generativelanguage.googleapis.com/**'); await pg.route('**/generativelanguage.googleapis.com/**',slow)
+    await pg.fill('#ai-q','علّم العشا'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(300)
+    await pg.click('[data-do]'); await pg.wait_for_timeout(200)
+    sv=await ls(pg,'yawmi-ai-chat'); card=[m for m in sv['msgs'] if m['t']=='p'][-1]
+    ok('p4b: «نفّذ» اتحفظ قبل ما يخلص',not card.get('w') and card['pend'][0]['st']=='run' and sv['chat']['wait'] is not None,card)
+    await pg.wait_for_timeout(1600)
     await pg.click('[data-a="close"]')
     # الإعدادات › المساعد على التليفون
     f=await go(pg,'prefs'); await f.locator('[data-p=phoneai]').click(); await pg.wait_for_timeout(150)

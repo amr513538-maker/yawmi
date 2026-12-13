@@ -40,11 +40,14 @@ body{font:400 16px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif}
   // زرار الرجوع لو مفيش حاجة مفتوحة: يقفل النافذة
   window.yawmiBack=function(){if(H)H.closeMini();return 'mini'};
   // القفل بالرقم السري بيتطلب هنا كمان قبل الشات
-  var L=Y.settings().lock;if(L&&L.on&&L.pin){var o=document.createElement('div');o.className='lock';o.id='lock';
+  function lockNow(){var L=Y.settings().lock;if(!L||!L.on||!L.pin||document.getElementById('lock'))return;var o=document.createElement('div');o.className='lock';o.id='lock';
     o.innerHTML='<h1>يومي</h1><p>اكتب الرقم السري</p><form><input id="lock-in" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="الرقم السري"><p class="err" id="lock-err" role="alert"></p><button type="submit">افتح</button></form>';
     p.appendChild(o);var inp=o.querySelector('input');
     o.querySelector('form').addEventListener('submit',function(e){e.preventDefault();if(inp.value===Y.settings().lock.pin)o.remove();else{o.querySelector('#lock-err').textContent='الرقم غلط';inp.value='';inp.focus()}});
     setTimeout(function(){inp.focus()},50)}
+  lockNow();
+  // زي التطبيق: بعد ما النافذة تستخبى المدة اللي في الإعدادات، الرقم بيتطلب تاني
+  var hidAt=0;document.addEventListener('visibilitychange',function(){var L=Y.settings().lock;if(document.hidden){hidAt=Date.now();return}if(hidAt&&Date.now()-hidAt>=((L&&L.after)||0)*60000)lockNow();hidAt=0});
   if(H)H.launch().then(function(d){if(d&&d.from){window.YAI_MINI.from=d.from;if(window.YAIUI&&window.YAIUI.state.open)window.YAIUI.open()}})})();
 </script>
 <script src="ai.js"></script>
