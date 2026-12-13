@@ -92,7 +92,7 @@
       var at=' (خطوة '+Math.min((+r.done||0)+1,+r.of||1)+' من '+(+r.of||p.steps.length)+')';
       if(r.status==='done')return{note:'✓ خلصت '+Y.plural(+r.of||p.steps.length,'خطوة واحدة','الخطوتين','خطوات','خطوة')+'.'};
       if(r.status==='stopped')return{error:'وقّفت'+at+'، وما كمّلتش.'};
-      if(r.status==='wrong_chat')return{error:'وقفت قبل الإرسال: المحادثة اللي اتفتحت مش هي اللي في الخطة. ما اتبعتش حاجة.'};
+      if(r.status==='wrong_chat')return{error:'وقفت قبل الإرسال: مالقيتش اسم «'+((p.steps.filter(function(x){return x.op==='send'||x.expect})[0]||{}).expect||'').split('|')[0]+'» فوق المحادثة اللي اتفتحت، فما بعتش حاجة.',code:'WRONG_CHAT'};
       if(r.status==='blocked')return{error:'وقفت'+at+': '+(BLK[r.reason]||'التطبيق ده مقفول.'),early:!r.done};
       return{error:'وقفت'+at+(r.reason?': '+clip(r.reason,80):'')+'.',early:!r.done}},function(){return{error:'حصلت مشكلة في التليفون.'}})}
 
@@ -109,7 +109,7 @@
   A.addTools([
     {name:'list_apps',on:on,d:'التطبيقات اللي المستخدم سمح للمساعد يشتغل فيها (اسم الحزمة pkg والاسم). استخدمها قبل phone_task أو remind_when.',p:S({}),
       read:function(){var a=apps();return{allowed:Object.keys(a).map(function(k){return{pkg:k,name:a[k]}}),note:Object.keys(a).length?'':'مفيش تطبيقات مسموحة. قول للمستخدم يختار من الإعدادات › المساعد يتحكم في الشاشة.'}}},
-    {name:'phone_task',w:1,on:on,d:'مهمة في تطبيق مسموح على التليفون: الخطة كلها مرة واحدة (افتح، دوس، اكتب، ابعت…)، والمستخدم بيوافق بدوسة واحدة وبعدها بتتنفّذ لوحدها. قبلها اسأل المستخدم لحد ما كل التفاصيل تبقى معروفة (مين، النص بالظبط). أي «send» لازم معاه expect = اسم المحادثة زي ما هيظهر فوق، وأي «tap» أو «wait» بالكلام اللي على الزرار بالظبط. ما تكتبش كلمات سر أبدًا، وزراير الدفع والتحويل بتستنى المستخدم.',
+    {name:'phone_task',w:1,on:on,d:'مهمة في تطبيق مسموح على التليفون: الخطة كلها مرة واحدة (افتح، دوس، اكتب، ابعت…)، والمستخدم بيوافق بدوسة واحدة وبعدها بتتنفّذ لوحدها. لو الطلب واضح اعرض الخطة على طول (الكارت هو التأكيد)، واسأل سؤال واحد بس لو حاجة ناقصة فعلًا. لرسايل واتساب لشخص من جهات الاتصال استخدم send_message بدل كده. أي «send» لازم معاه expect = اسم المحادثة زي ما هيظهر فوق، وأي «tap» أو «wait» بالكلام اللي على الزرار بالظبط. ما تكتبش كلمات سر أبدًا، وزراير الدفع والتحويل بتستنى المستخدم.',
       p:S({app:str('pkg من list_apps'),title:str('وصف قصير للمهمة'),steps:{type:'array',description:'الخطوات بالترتيب (لحد 12)',items:S({op:{type:'string',enum:OPS},text:str('للـtap/wait: الكلام اللي على الزرار. للـtype: النص'),field:str('للـtype: اسم الخانة (اختياري)'),url:str('للـopen_url: رابط https رسمي للتطبيق'),expect:str('للـsend: اسم المحادثة'),dir:{type:'string',enum:['down','up']}},['op'])}},['app','steps']),
       pr:function(a){var p=plan(a);return p.error?p:card(p)},act:function(a){var p=plan(a);return p.error?Promise.resolve(p):run(p)}},
     {name:'run_routine',w:1,on:function(){return on()&&routines().length>0},d:'تشغيل روتين محفوظ (المستخدم حفظه بعد مهمة خلصت). الروتينات بتظهر في list_routines.',p:S({routine_id:str('من list_routines')},['routine_id']),
@@ -137,7 +137,7 @@
   // واتساب: لو التحكم مفتوح وواتساب مسموح، الرسالة بتتبعت لوحدها بعد ما يتأكد من المحادثة
   function waPkg(){var a=apps();return on()&&N()?['com.whatsapp','com.whatsapp.w4b'].filter(function(k){return a[k]})[0]||null:null}
   // بيرجع null لو مش هينفع (والمحادثة تتفتح بالطريقة القديمة)، أو {fallback:true} لو الخدمة مش شغالة أو وقف قبل ما يعمل أي حاجة
-  function waSend(name,wa,text){var k=waPkg();if(!k)return null;return run({app:k,steps:[{op:'open_url',pkg:k,url:'https://api.whatsapp.com/send?phone='+String(wa).replace(/[^0-9]/g,'')+'&text='+encodeURIComponent(text)},{op:'send',expect:name}]}).then(function(r){return r.error&&(/NO_PERMISSION|NOT_CONNECTED/.test(r.code||'')||r.early)?{fallback:true,why:r.error}:r})}
+  function waSend(name,wa,text){var k=waPkg();if(!k)return null;return run({app:k,steps:[{op:'open_url',pkg:k,url:'https://api.whatsapp.com/send?phone='+String(wa).replace(/[^0-9]/g,'')+'&text='+encodeURIComponent(text)},{op:'send',expect:name+'|'+String(wa).replace(/[^0-9]/g,'')}]}).then(function(r){return r.error&&(/NO_PERMISSION|NOT_CONNECTED|WRONG_CHAT/.test(r.code||'')||r.early)?{fallback:true,why:r.code==='WRONG_CHAT'?'ما قدرتش أتأكد من اسم المحادثة':r.error}:r})}
 
   G.YSCR={on:on,native:function(){return !!N()},grab:grab,reset:reset,unmask:unmask,redact:redact,routines:routines,saveRoutines:saveRoutines,addRoutine:addRoutine,waPkg:waPkg,waSend:waSend,push:push,cfg:cfg,why:why,BLK:BLK,stepText:stepText,plan:plan,run:run,watches:watchList};
   push();

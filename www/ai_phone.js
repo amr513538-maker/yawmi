@@ -46,7 +46,8 @@
   function numOf(c,n){var t=tail(n);return c?(c.nums||[]).filter(function(x){return t.length>=6?tail(x.number)===t:dig(x.number)===dig(n)&&t.length>=3})[0]||null:null}
   // الأشخاص اللي طلعوا في البحث، ورقم دور المستخدم وقتها
   var FOUND={};
-  function asked(c){var t=FOUND[String(c.id)];return t!==undefined&&t<A.turn()?null:{error:'لسه المستخدم ما أكدش. اسأله «تقصد '+c.name+'؟» وكمّل بعد ما يرد.'}}
+  // لو البحث طلع اسم واحد واضح، الكارت نفسه هو التأكيد (مفيش «تقصد مين؟»)؛ غير كده لازم المستخدم يختار الأول
+  function asked(c){var f=FOUND[String(c.id)];return f!==undefined&&(f.sure||f.t<A.turn())?null:{error:'فيه أكتر من اسم قريب، والمستخدم لسه ما اختارش. اسأله «تقصد '+c.name+'؟» وكمّل بعد ما يرد.'}}
   // نفس الشخص والرقم: لازم يكونوا من نتيجة البحث (المساعد ما يألّفش رقم)
   function who(a,wa){var c=byId(a.contact_id),to=phoneNo(a.number);if(!c)return{error:'دوّر على الاسم بـ find_contact الأول، واسأل المستخدم «تقصد مين؟»'};
     if(!to)return{error:'محتاج رقم من أرقام '+c.name};var x=numOf(c,to);if(!x)return{error:'الرقم ده مش من أرقام '+c.name+'. اسأل المستخدم أنهي رقم.'};
@@ -77,20 +78,20 @@
       pr:function(a){var m=hhmm(a.time),k=dateOf(a);if(m<0)return{error:'الوقت لازم HH:MM'};if(!clip(a.title,80))return{error:'العنوان مطلوب'};if(ms(k,m)<Date.now())return{error:'الميعاد ده فات. اتأكد من اليوم والوقت مع المستخدم.'};
         var d=Math.max(5,Math.min(1440,Math.round(+a.minutes||60)));return{h:'📅 «'+clip(a.title,80)+'» '+Y.dmy(k)+' '+Y.fmt(m),l:'',rows:[['الموعد',clip(a.title,80)],['اليوم',Y.dmy(k)],['الوقت',Y.fmt(m)+' لـ '+Y.fmt((m+d)%1440)]].concat(a.place?[['المكان',clip(a.place,60)]]:[]),go:'ضيفه للتقويم'}},
       act:function(a){var k=dateOf(a),s=ms(k,hhmm(a.time)),d=Math.max(5,Math.min(1440,Math.round(+a.minutes||60)));return call('addEvent',{title:clip(a.title,80),start:s,end:s+d*60000,place:clip(a.place,60)||undefined}).then(function(x){return x.error?x:{note:'✓ اتضاف للتقويم'+(x.calendar?' «'+clip(x.calendar,40)+'»':'')+'.'}})}},
-    {name:'find_contact',on:on('contacts'),d:'تدوير في جهات الاتصال بالاسم، حتى لو المستخدم مش فاكره بالظبط أو قال كذا اسم قريب. بيرجّع أقرب الأسامي بأرقامها ومين عليه واتساب. بعدها لازم تسأل المستخدم «تقصد مين؟» حتى لو طلع اسم واحد، ولو ليه أكتر من رقم اسأله أنهي رقم.',
+    {name:'find_contact',on:on('contacts'),d:'تدوير في جهات الاتصال بالاسم، حتى لو المستخدم مش فاكره بالظبط أو قال كذا اسم قريب. بيرجّع أقرب الأسامي بأرقامها ومين عليه واتساب. لو طلع اسم واحد واضح كمّل على طول بالكارت؛ لو أكتر من اسم اسأل «تقصد مين؟» في سؤال واحد. لو ليه أكتر من رقم موبايل اسأل أنهي رقم.',
       p:S({names:{type:'array',items:str('اسم أو جزء من اسم'),description:'كل الأسامي اللي المستخدم قالها أو اللي ممكن يقصدها'}},['names']),
       read:function(a){var qs=(Array.isArray(a.names)?a.names:[a.names]).map(function(x){return clip(x,40)}).filter(Boolean).slice(0,5);if(!qs.length)return{error:'محتاج اسم'};
         return contacts().then(function(L){if(L.error)return L;var out=L.map(function(c){var sc=0;qs.forEach(function(q){sc=Math.max(sc,score(q,c.name))});return{c:c,sc:sc}}).filter(function(x){return x.sc>=0.55}).sort(function(x,y){return y.sc-x.sc}).slice(0,5);
-          out.forEach(function(x){FOUND[String(x.c.id)]=A.turn()});
+          var sure=out.length===1&&out[0].sc>=0.8||out.length>1&&out[0].sc>=0.99&&out[1].sc<0.7;out.forEach(function(x,i){FOUND[String(x.c.id)]={t:A.turn(),sure:sure&&i===0}});
           return{matches:out.map(function(x){return{contact_id:String(x.c.id),name:x.c.name,numbers:(x.c.nums||[]).map(function(n){return{number:n.number,type:TYPE(n.type),whatsapp:!!n.wa}})}}),
-            note:out.length?'اسأل المستخدم «تقصد مين؟» واعرض الأسامي دي، وما تكملش غير لما يأكد.':'مفيش اسم قريب. اسأل المستخدم عن اسم تاني أو اسم الشهرة.'}})}},
-    {name:'make_call',w:1,on:function(){var p=P();return !!(p.call&&p.contacts)},d:'مكالمة تبدأ على طول: عادية أو واتساب. قبلها لازم: المستخدم أكد الشخص (من find_contact)، والرقم لو ليه أكتر من رقم، وعادي ولا واتساب (اسأله دايمًا). '+DONE,
+            note:sure?'الاسم واضح («'+out[0].c.name+'»): كمّل على طول بالكارت من غير ما تسأل «تقصد مين؟»، الكارت هو التأكيد. لو ليه رقم واحد بس عليه واتساب أو رقم موبايل واحد، استخدمه من غير سؤال.':out.length?'فيه أكتر من اسم قريب: اسأل المستخدم «تقصد مين؟» واعرض الأسامي دي في سؤال واحد، وما تكملش غير لما يرد.':'مفيش اسم قريب. اسأل المستخدم عن اسم تاني أو اسم الشهرة.'}})}},
+    {name:'make_call',w:1,on:function(){var p=P();return !!(p.call&&p.contacts)},d:'مكالمة تبدأ على طول: عادية أو واتساب. قبلها لازم: المستخدم أكد الشخص (من find_contact)، والرقم لو ليه أكتر من رقم موبايل. لو المستخدم ما قالش عادي ولا واتساب، اختار اللي قاله قبل كده أو عادي، والكارت بيوضح. '+DONE,
       p:S({contact_id:str('من find_contact'),number:str('الرقم اللي المستخدم اختاره'),via:{type:'string',enum:['phone','whatsapp'],description:'phone مكالمة عادية، whatsapp مكالمة واتساب'}},['contact_id','number','via']),
       pr:function(a){var w=a.via==='whatsapp',r=who(a,w);if(r.error)return r;var q=asked(r.c);if(q)return q;var via=w?'مكالمة واتساب':'مكالمة عادية';
         return{h:(w?'🟢':'📞')+' '+via+' مع '+r.c.name,l:'',rows:[['مين',r.c.name]].concat(rowNum(r.x)).concat([['إزاي',via]]),go:'اتصل دلوقتي'}},
       act:function(a){return fresh().then(function(e){if(e)return e;var w=a.via==='whatsapp',r=who(a,w);if(r.error)return r;
         return call(w?'waCall':'callNow',w?{contactId:+r.c.id,to:r.x.number}:{to:r.x.number}).then(function(x){if(x.error)return x;return{note:'✓ بدأت '+(w?'مكالمة الواتساب':'المكالمة')+' مع '+r.c.name+'.'}})})}},
-    {name:'send_message',w:1,on:function(){var p=P();return !!(p.sms&&p.contacts)},d:'رسالة لشخص من جهات الاتصال: SMS بتتبعت على طول، وواتساب بتتفتح المحادثة والرسالة مكتوبة (ولو «التحكم في الشاشة» مفتوح وواتساب مسموح، بيدوس «إرسال» لوحده بعد ما يتأكد إن المحادثة صح). قبلها لازم: المستخدم أكد الشخص، والرقم، وSMS ولا واتساب (اسأله دايمًا)، والنص بالظبط. '+DONE,
+    {name:'send_message',w:1,on:function(){var p=P();return !!(p.sms&&p.contacts)},d:'رسالة لشخص من جهات الاتصال: SMS بتتبعت على طول، وواتساب بتتفتح المحادثة والرسالة مكتوبة (ولو «التحكم في الشاشة» مفتوح وواتساب مسموح، بيدوس «إرسال» لوحده بعد ما يتأكد إن المحادثة صح). الشخص من find_contact، والنص زي ما المستخدم قاله بالظبط (ما تسألوش يأكده، الكارت فيه النص). لو ما قالش SMS ولا واتساب، اختار واتساب لو الرقم عليه واتساب. '+DONE,
       p:S({contact_id:str('من find_contact'),number:str('الرقم اللي المستخدم اختاره'),via:{type:'string',enum:['sms','whatsapp']},text:str('نص الرسالة بالظبط زي ما هيتبعت')},['contact_id','number','via','text']),
       pr:function(a){var w=a.via==='whatsapp',r=who(a,w),t=clip(a.text,1000);if(r.error)return r;if(!t)return{error:'نص الرسالة فاضي'};if(w&&!r.x.waNum)return{error:'مش لاقي رقم الواتساب بتاع '+r.c.name+'. اسأل المستخدم: SMS؟'};var q=asked(r.c);if(q)return q;
         var g=/^[\x00-\x7f]*$/.test(t),np=t.length<=(g?160:70)?1:Math.ceil(t.length/(g?153:67));
