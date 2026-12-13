@@ -264,4 +264,25 @@ const screen = {};
   };
 });
 
-window.YawmiNative = { phone, home, screen, listen, unlisten, locate, sync, test, plan, timer, timerAction, backup, backupDue, status, ask, exit, isNative: native };
+// الموديل على التليفون (LocalAIPlugin.java + ModelDownload.java + LocalLlm.java)
+const LocalAI = registerPlugin('LocalAI');
+const local = {};
+['status', 'download', 'pause', 'cancel', 'remove', 'chat', 'stop', 'bench'].forEach((m) => {
+  local[m] = async (o) => {
+    if (!native()) return { native: false };
+    try {
+      return Object.assign({ native: true, ok: true }, await LocalAI[m](o || {}));
+    } catch (e) {
+      return { native: true, ok: false, error: String((e && e.message) || e), code: String((e && e.code) || '') };
+    }
+  };
+});
+// localChunk (الرد لحد دلوقتي) وlocalState (بيجهّز الموديل) وlocalDl (تقدّم التحميل)
+local.on = (ev, cb) => {
+  if (!native()) return { remove() {} };
+  let sub = null, gone = false;
+  LocalAI.addListener(ev, (d) => { try { cb(d || {}); } catch (e) {} }).then((s) => { if (gone) s.remove(); else sub = s; });
+  return { remove() { gone = true; if (sub) sub.remove(); } };
+};
+
+window.YawmiNative = { phone, home, screen, local, listen, unlisten, locate, sync, test, plan, timer, timerAction, backup, backupDue, status, ask, exit, isNative: native };

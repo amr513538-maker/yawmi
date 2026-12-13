@@ -88,3 +88,5 @@
 /* خانة الكتابة: الإطار بيتلوّن بدل الخط حوالين الخانة */
 .ai-box textarea:focus,.ai-box textarea:focus-visible{outline:none!important;box-shadow:none!important}
 .ai-box:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px var(--soft)}
+
+.ai-via{display:block;font-size:11px;color:var(--muted);margin-bottom:2px}

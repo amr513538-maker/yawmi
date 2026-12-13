@@ -1,6 +1,7 @@
   // ---- الإعدادات › المساعد: المزوّد والمفتاح (برّه النسخة الاحتياطية)، الموديل، الصوت، واللي عمله المساعد مع «ارجع فيه»
   var AIP={gemini:['Gemini من جوجل (فيه مجاني)','المفتاح من aistudio.google.com ← Get API key. المجاني ليه حد طلبات في اليوم، وجوجل ممكن تستخدم الرسايل في تحسين خدماتها.'],
     claude:['Claude من Anthropic (مدفوع)','المفتاح من console.anthropic.com، والدفع بالاستهلاك من رصيدك. حط حد صرف شهري من هناك.'],
+    local:['على التليفون (مجاني، من غير نت)','مجاني بالكامل، من غير نت ومن غير مفتاح. رسايلك ما بتخرجش من التليفون.'],
     or:['OpenRouter (فيه موديلات مجانية)','المفتاح من openrouter.ai. الموديل المجاني بيختار لوحده من الموديلات المجانية، وليه حد طلبات في اليوم.']};
   var CLM=[['claude-opus-5-5','Claude Opus 5.5 (الأقوى)'],['claude-sonnet-5-5','Claude Sonnet 5.5 (أسرع وأرخص)'],['claude-haiku-5-5','Claude Haiku 5.5 (الأرخص)']];
   function aiT(ts){var d=new Date(ts),h=d.getHours(),p2=function(n){return ('0'+n).slice(-2)};return Y.dmy(d.getFullYear()+'-'+p2(d.getMonth()+1)+'-'+p2(d.getDate()))+' '+(h%12||12)+':'+p2(d.getMinutes())+(h<12?' ص':' م')}
@@ -9,11 +10,13 @@
     h+='<section class="card"><h2>الخدمة</h2>'+gsel('اختار الخدمة','ai.prov',Object.keys(AIP).map(function(k){return[k,AIP[k][0]]}),1);
     if(p==='claude')h+=gsel('الموديل','ai.model.claude',CLM,1);
     if(p==='or')h+='<label class="f" for="ai-orm">الموديل<input class="field" id="ai-orm" dir="ltr" maxlength="80" value="'+esc(a.model.or||'')+'" placeholder="'+A.MODELS.or+'"></label><p class="hint">سيبه فاضي للمجاني. أي موديل آخره :free مجاني.</p>';
+    if(p==='local')h+='</section>'+pLocal();else{
     h+='<form data-form="aikey" style="display:flex;flex-direction:column;gap:8px"><label class="f" for="ai-key">المفتاح<input class="field" id="ai-key" dir="ltr" type="'+(ui.aishow?'text':'password')+'" autocomplete="off" spellcheck="false" value="'+esc(ui.aikey!=null?ui.aikey:key)+'" placeholder="الصق المفتاح هنا"></label>'
       +'<div class="two2"><button type="submit" class="btn primary">احفظ المفتاح</button><button type="button" class="btn" data-act="aishow">'+(ui.aishow?'اخفي':'اظهر')+'</button></div>'
       +'<div class="two2"><button type="button" class="btn" data-act="aitest">جرّب المفتاح</button>'+(key?'<button type="button" class="btn del" data-act="aidel">امسح المفتاح</button>':'<span></span>')+'</div></form>'
       +(ui.ainote?'<div class="msg'+(ui.aiwarn?' warn':'')+'" role="status">'+esc(ui.ainote)+'</div>':'')
       +'<p class="hint">'+AIP[p][1]+'</p><p class="hint">المفتاح بيتحفظ على التليفون بس، في مكان لوحده: مش بيدخل في نسخة يومي الاحتياطية ولا في أي ملف تصدير. بس لو نسخ جوجل الاحتياطي للتليفون شغال، أندرويد ممكن ينسخ بيانات التطبيقات كلها ومعاها المفتاح لحسابك على جوجل.</p></section>';
+    }
     h+='<section class="card"><h2>الصوت والمرفقات</h2>'+gtg('ابعت لوحده لما أسكت<small>بعد ما تخلص كلام بالمايك، الرسالة بتتبعت من غير ما تدوس «ابعت»</small>','ai.auto')
       +'<p class="hint">🎤 تحويل كلامك لكتابة بيحصل على التليفون (عربي مصري)، والصوت نفسه مش بيتبعت. 🎙️ الفويس المسجّل بيتبعت كصوت. الملفات: صور، فيديو، فويسات، PDF، وWord وExcel وPowerPoint (بتتحول لنص على التليفون الأول). doc وxls القديمة: احفظها docx أو PDF. الصوت والفيديو مع Gemini بس.</p></section>';
     h+='<section class="card"><h2>بيتبعت إيه؟</h2><p class="hint">مع كل سؤال بيتبعت: رسالتك، والمرفقات لو فيه، والبيانات اللي المساعد بيطلبها من يومك عشان يجاوب (البلوكات، الأكل، الكورسات، التقدّم). ولو «جهات الاتصال» مفتوحة: أسامي وأرقام أقرب 5 نتايج للاسم اللي طلبته بس، مش كل جهات الاتصال. مفيش حاجة بتتبعت من غير ما تسأل، وأي تعديل بيستنى «نفّذ». الملفات الكبيرة اللي بتترفع لجوجل بتتمسح من عندهم بعد يومين، والمرفقات مش بتدخل النسخة الاحتياطية.</p></section>';
@@ -79,7 +82,65 @@
       st=Y.settings();keep(function(){ui.ainote=r==='ok'?'اترجع فيه.':'التعديل ده اترجع فيه قبل كده أو مش موجود في السجل.';ui.aiwarn=false})};
       confirmDel('ترجع في التعديل ده؟','هيرجع الجزء اللي المساعد عمله بس.',function(){run(false)},'ارجع فيه')}});
   $('view').addEventListener('input',function(ev){if(ev.target.id==='ai-key'){ui.aikey=ev.target.value;return}if(ev.target.id==='aiq'){ui.aiq=ev.target.value;var p=ev.target.selectionStart;render();var x=$('aiq');if(x){x.focus();try{x.setSelectionRange(p,p)}catch(e){}}}});
-  $('view').addEventListener('change',function(ev){if(ev.target.id==='g-ai.prov')ui.aikey=null;if(ev.target.id==='ai-orm'){st.ai.model.or=ev.target.value.trim();save()}});
+  $('view').addEventListener('change',function(ev){if(ev.target.id==='g-ai.prov'){ui.aikey=null;LS.r=null;LS.msg=''}if(ev.target.id==='ai-orm'){st.ai.model.or=ev.target.value.trim();save()}});
   // المساعد ممكن يغيّر حاجات وإنت فاتح الإعدادات: نقرا الإعدادات من التخزين تاني عشان أي حفظ بعدها ما يمسحش تعديله
   window.addEventListener('message',function(ev){if(ev.data&&ev.data.yawmiRefresh){st=Y.settings();render()}});
+  // ---- الموديل على التليفون (Gemma 4): اختيار، تحميل بإشعار، قياس السرعة، مسح بتأكيد
+  var LS={r:null,busy:false,msg:'',warn:false,wifi:false,sp:null,poll:null};
+  function lN(){var N=natN();return N&&N.local?N.local:null}
+  function gb(b){return (Math.round((+b||0)/1e7)/100).toFixed(2)}
+  (function(){if(document.getElementById('loc-css'))return;var c=document.createElement('style');c.id='loc-css';
+    c.textContent='.lopt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:8px;cursor:pointer}.lopt input{margin-top:4px;width:18px;height:18px;accent-color:var(--accent);flex:none}.lopt b{display:block}.lopt small{display:block;color:var(--muted);font-size:12.5px}.lopt.sel{border-color:var(--accent)}'
+      +'.ltag{display:inline-block;font-size:11px;border:1px solid var(--accent);color:var(--accent);border-radius:999px;padding:0 8px;margin-inline-start:6px;font-weight:700}'
+      +'.lbar{height:10px;background:var(--line);border-radius:999px;overflow:hidden;margin:10px 0 4px}.lbar i{display:block;height:100%;background:var(--accent)}.lrow{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:6px 0;border-top:1px solid var(--line)}.lrow:first-child{border-top:0}';
+    document.head.appendChild(c)})();
+  // حالة التحميل بتتحدّث كل ثانية وهو شغال (أو أول ما تفتح الصفحة)
+  function lRead(){var L=lN();if(!L)return;L.status().then(function(r){if(!r||!r.ok)return;var old=LS.r;LS.r=r;var A=window.YAI;
+    Object.keys(r.models||{}).forEach(function(k){var m=r.models[k];if(A)A.lsave(k,{have:!!m.have,tps:m.tps,be:m.backend,at:m.at})});
+    var id=lId(),m=r.models&&r.models[id],now=Date.now();
+    if(m&&(m.state==='dl'||m.state==='retry')){if(LS.sp&&LS.sp.id===id&&m.done>LS.sp.b){var v=(m.done-LS.sp.b)/((now-LS.sp.t)/1000);LS.sp.v=LS.sp.v?LS.sp.v*0.7+v*0.3:v}if(!LS.sp||LS.sp.id!==id||now-LS.sp.t>3000)LS.sp={id:id,b:m.done,t:now,v:LS.sp&&LS.sp.id===id?LS.sp.v:0}}else LS.sp=null;
+    var live=m&&['dl','retry','check'].indexOf(m.state)>-1;if(live&&!LS.poll)LS.poll=setInterval(function(){if(ui.page!=='ai'||st.ai.prov!=='local'){clearInterval(LS.poll);LS.poll=null;return}lRead()},1000);
+    if(!live&&LS.poll){clearInterval(LS.poll);LS.poll=null}
+    if(ui.page==='ai'&&JSON.stringify(old)!==JSON.stringify(r))keep(function(){})})}
+  function lId(){var m=st.ai.model&&st.ai.model.local;return m==='e2b'?'e2b':'e4b'}
+  function pLocal(){var L=lN(),id=lId(),r=LS.r,m=r&&r.models?r.models[id]:null,h='<section class="card"><h2>الموديل على التليفون</h2>';
+    [['e4b','Gemma 4 E4B','3.66 جيجا · أذكى · محتاج رامات 8 جيجا أو أكتر',1],['e2b','Gemma 4 E2B','2.59 جيجا · أسرع وأخف · أضعف شوية',0]].forEach(function(x){var on=x[0]===id,mm=r&&r.models?r.models[x[0]]:null;
+      h+='<label class="lopt'+(on?' sel':'')+'"><input type="radio" name="lm" data-lm="'+x[0]+'"'+(on?' checked':'')+'><span><b>'+x[1]+(x[3]?'<span class="ltag">مقترح</span>':'')+(mm&&mm.have?'<span class="ltag">متحمّل</span>':'')+'</b><small>'+x[2]+'</small></span></label>'});
+    if(!L){if(!LS.r)h+='<p class="hint" style="margin-top:10px">التحميل والتشغيل بيحصلوا في تطبيق يومي على التليفون الأندرويد بس.</p>';return h+lMsg()+'</section>'+lTrial()}
+    if(!r){lRead();return h+'<p class="hint" style="margin-top:10px">بيشوف حالة الموديل…</p></section>'+lTrial()}
+    var tot=m?m.total:0,done=m?m.done:0,pct=tot?Math.floor(done*100/tot):0,other=r.downloading&&r.downloading!==id;
+    if(m&&m.have){h+='<div class="msg" style="margin-top:10px">✓ الموديل جاهز على التليفون.</div><div style="margin-top:6px"><div class="lrow"><span>الموديل</span><b>'+(id==='e2b'?'Gemma 4 E2B':'Gemma 4 E4B')+'</b></div><div class="lrow"><span>المساحة</span><b>'+gb(tot)+' جيجا</b></div>'
+        +(m.at?'<div class="lrow"><span>اتحمّل يوم</span><b>'+aiT(m.at).split(' ')[0]+'</b></div>':'')
+        +'<div class="lrow"><span>السرعة على تليفونك</span><b>'+(m.tps?(Math.round(m.tps*10)/10)+' كلمة في الثانية تقريبًا':'لسه ما اتقاستش')+'</b></div>'
+        +(m.backend?'<div class="lrow"><span>شغال على</span><b>'+(m.backend==='gpu'?'كارت الشاشة':'المعالج')+'</b></div>':'')+'</div>'
+        +'<div class="two2"><button type="button" class="btn" data-act="lbench"'+(LS.busy?' disabled':'')+'>'+(LS.busy==='bench'?'بيقيس… (أول مرة بتاخد وقت)':'⚡ قيس السرعة')+'</button><button type="button" class="btn del" data-act="ldel"'+(LS.busy?' disabled':'')+'>🗑 امسح الموديل</button></div>'}
+    else if(m&&['dl','retry','check'].indexOf(m.state)>-1){var sp=LS.sp&&LS.sp.v>0?LS.sp.v:0,eta=sp?Math.ceil((tot-done)/sp/60):0;
+      h+='<div class="lbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="'+pct+'"><i style="width:'+pct+'%"></i></div><div class="lrow"><span>'+pct+'%</span><span>'+gb(done)+' من '+gb(tot)+' جيجا</span></div>'
+        +(m.state==='check'?'<p class="hint">بيتأكد إن الملف سليم…</p>':m.state==='retry'?'<p class="hint">النت فصل… بيحاول تاني لوحده.</p>':'<div class="lrow"><span>الوقت الباقي</span><span>'+(eta?'حوالي '+Y.plural(eta,'دقيقة','دقيقتين','دقايق','دقيقة'):'بيحسب…')+'</span></div>')
+        +(m.state==='check'?'':'<div class="two2"><button type="button" class="btn" data-act="lpause">⏸ وقّف مؤقت</button><button type="button" class="btn del" data-act="lcancel">✕ الغي</button></div>')}
+    else if(m&&m.state==='paused'){h+='<div class="lbar"><i style="width:'+pct+'%"></i></div><div class="lrow"><span>واقف مؤقت عند '+pct+'%</span><span>'+gb(done)+' من '+gb(tot)+' جيجا</span></div>'
+        +'<div class="two2"><button type="button" class="btn primary" data-act="ldl"'+(other?' disabled':'')+'>▶ كمّل</button><button type="button" class="btn del" data-act="lcancel">✕ الغي</button></div>'}
+    else if(m&&m.state==='fail'){h+='<div class="msg warn" style="margin-top:10px">التحميل وقف'+(done?' عند '+pct+'%':'')+'.<br>السبب: '+esc(m.err||'مش معروف')+(done?'<br>اللي اتحمّل محفوظ، ومش هيتحمّل تاني من الأول.':'')+'</div>'
+        +'<button type="button" class="btn primary" data-act="ldl" style="margin-top:10px;width:100%"'+(other?' disabled':'')+'>↻ كمّل التحميل</button>'}
+    else{h+='<div style="margin-top:10px"><div class="lrow"><span>المساحة الفاضية على التليفون</span><b>'+gb(r.free)+' جيجا</b></div><div class="lrow"><span>هيحتاج</span><b>'+gb(tot)+' جيجا</b></div></div>'
+        +'<button type="button" class="btn primary" data-act="ldl" style="margin-top:10px;width:100%"'+(other?' disabled':'')+'>⬇ حمّل الموديل</button>'
+        +'<p class="hint" style="margin-top:8px">بيتحمّل مرة واحدة بس من Hugging Face (المصدر الرسمي للموديل)، وبعدها بيشتغل من غير نت. التحميل بيكمّل لو قفلت التطبيق، وبيظهر في الإشعارات.</p>'}
+    if(other)h+='<p class="hint">فيه موديل تاني بيتحمّل دلوقتي. استنى لحد ما يخلص أو الغيه.</p>';
+    if(LS.wifi)h+='<div class="msg warn" style="margin-top:10px">إنت مش على واي فاي.<br>التحميل '+gb(tot)+' جيجا هياكل من باقة الموبايل.<div class="two2" style="margin-top:8px"><button type="button" class="btn" data-act="lwait">استنى الواي فاي</button><button type="button" class="btn" data-act="lany">حمّل برضه</button></div></div>';
+    return h+lMsg()+'</section>'+lTrial()}
+  function lMsg(){return LS.msg?'<div class="msg'+(LS.warn?' warn':'')+'" role="status" style="margin-top:10px">'+esc(LS.msg)+'</div>':''}
+  function lTrial(){return '<section class="card"><h2>في التجربة دي</h2><div class="lrow"><span>الشات والأسئلة</span><b style="color:var(--accent)">✓ شغال</b></div><div class="lrow"><span>الأدوات (مكالمات، واتساب، مهام، تعديل يومك)</span><span>بعدين</span></div><div class="lrow"><span>الصور والصوت</span><span>بعدين</span></div>'
+    +'<p class="hint" style="margin-top:8px">لو طلبت حاجة محتاجة أداة وإنت على «على التليفون»، المساعد هيقولك إنها لسه مش متاحة، ولو فيه مفتاح Gemini هيعرض يبعتها ليه المرة دي.</p><p class="hint">🎤 تحويل كلامك لكتابة بيحصل على التليفون نفسه.</p></section>'}
+  function lDl(any){var L=lN(),id=lId();if(!L)return;LS.msg='';LS.warn=false;
+    if(any)LS.anyOk=true;if(!LS.anyOk&&LS.r&&LS.r.metered){keep(function(){LS.wifi=true});return}LS.wifi=false;
+    L.download({m:id}).then(function(x){if(x&&x.ok){LS.sp=null;lRead();return}
+      keep(function(){LS.warn=true;LS.msg=x&&x.code==='NO_SPACE'?'المساحة مش كفاية: الفاضي '+gb(LS.r&&LS.r.free)+' جيجا، والموديل محتاج حوالي '+gb((LS.r&&LS.r.models[id].total)||0)+' جيجا. فضّي مساحة'+(id==='e4b'?' أو اختار E2B (2.59 جيجا).':'.'):x&&x.code==='BUSY'?'فيه موديل تاني بيتحمّل دلوقتي.':'ما قدرتش أبدأ التحميل: '+((x&&x.error)||'')})})}
+  $('view').addEventListener('change',function(ev){var t=ev.target;if(!t.dataset||!t.dataset.lm)return;if(!st.ai.model||typeof st.ai.model!=='object')st.ai.model={};st.ai.model.local=t.dataset.lm;save();LS.msg='';LS.wifi=false;LS.sp=null;keep(function(){});lRead()});
+  $('view').addEventListener('click',function(ev){var b=ev.target.closest('[data-act]');if(!b)return;var a=b.dataset.act,L=lN(),id=lId();if(a.charAt(0)!=='l'||!L)return;
+    if(a==='ldl')lDl(false);else if(a==='lany')lDl(true);else if(a==='lwait')keep(function(){LS.wifi=false;LS.msg='تمام. افتح الصفحة دي تاني لما تبقى على واي فاي ودوس «حمّل الموديل».';LS.warn=false});
+    else if(a==='lpause')L.pause().then(function(){setTimeout(lRead,800)});
+    else if(a==='lcancel')confirmDel('تلغي التحميل؟','اللي اتحمّل لحد دلوقتي هيتمسح، ولو حبيت تحمّله تاني هيبدأ من الأول.',function(){L.cancel({m:id}).then(function(){setTimeout(lRead,800)})},'الغي التحميل');
+    else if(a==='ldel'){var mm=LS.r&&LS.r.models[id];confirmDel('تمسح الموديل؟','هيفضى '+gb(mm&&mm.total)+' جيجا. لو حبيت ترجعه هتحتاج تحمّله تاني.',function(){LS.busy='del';L.remove({m:id}).then(function(x){LS.busy=false;var A=window.YAI;if(A)A.lsave(id,{have:false});LS.msg=x&&x.ok?'اتمسح الموديل.':'ما قدرتش أمسحه: '+((x&&x.error)||'');LS.warn=!(x&&x.ok);lRead();keep(function(){})})},'امسح')}
+    else if(a==='lbench'){LS.busy='bench';keep(function(){LS.msg='';});L.bench({m:id}).then(function(x){LS.busy=false;if(x&&x.ok)LS.msg='السرعة: حوالي '+(Math.round(x.tps*10)/10)+' كلمة في الثانية على '+(x.backend==='gpu'?'كارت الشاشة':'المعالج')+'، وأول كلمة بعد '+(Math.round(x.first*10)/10)+' ثانية.';else{LS.msg=x&&x.code==='NO_MEMORY'?'التليفون ما فيهوش ذاكرة فاضية كفاية دلوقتي. اقفل تطبيقات تانية وجرّب تاني.':'ما قدرتش أشغّل الموديل: '+((x&&x.error)||'');LS.warn=true}if(x&&x.ok)LS.warn=false;lRead();keep(function(){})})}});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden&&ui.page==='ai'&&st.ai.prov==='local')lRead()});
   if(location.hash==='#ai')setTimeout(function(){go('ai')},0);

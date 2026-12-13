@@ -54,7 +54,7 @@
     // الصلاة: src gps = آخر موقع اتاخد من التليفون (lat/lng/fix)، وإلا المحافظة gov. العدّ في الرقم اليومي = علامة pray
     prayer:{on:true,src:'gps',gov:'cairo',lat:null,lng:null,fix:'',nt:{fajr:true,dhuhr:true,asr:true,maghrib:true,isha:true}},
     // المساعد: المزوّد والموديل والإرسال بالصوت. المفتاح نفسه في yawmi-ai-key لوحده (برّه النسخة الاحتياطية)
-    ai:{prov:'gemini',model:{claude:'claude-opus-5-5',or:''},auto:false,phone:{cal:false,contacts:false,call:false,sms:false,alarm:false,health:false,usage:false,dev:false},ctl:{on:false,apps:{},sens:{bank:false,pass:false,otp:false,sms:false,sec:false}}},
+    ai:{prov:'gemini',model:{claude:'claude-opus-5-5',or:'',local:'e4b'},auto:false,phone:{cal:false,contacts:false,call:false,sms:false,alarm:false,health:false,usage:false,dev:false},ctl:{on:false,apps:{},sens:{bank:false,pass:false,otp:false,sms:false,sec:false}}},
     // ويدجت الإحصائيات: اللي يظهر فيها
     widget:{score:true,meals:true,block:true,course:true,prayer:true},
     dayEnd:180,exc:[],timer:{warn:10,ask:240,prompt:true},
@@ -335,7 +335,7 @@
   function e1rm(w,r){return w*(1+r/30)}
   function trainVol(s){var v={},f={};MUO.forEach(function(m){v[m]=0;f[m]=0});s.week.forEach(function(di){var d=s.days[di];if(!d)return;var seen={};d.ex.forEach(function(e){var x=EXDB[e.id];if(!x)return;v[x.m]+=+e.s||0;seen[x.m]=1});Object.keys(seen).forEach(function(m){f[m]++})});return{v:v,f:f}}
   // برّه النسخة الاحتياطية: مفتاح المساعد، المحادثة، الروتينات، وأسامي الشاشة المستخبية
-  var NOEXP=['yawmi-ai-key','yawmi-ai-chat','yawmi-ai-chats','yawmi-ai-routines','yawmi-ai-masks'];
+  var NOEXP=['yawmi-ai-key','yawmi-ai-local','yawmi-ai-chat','yawmi-ai-chats','yawmi-ai-routines','yawmi-ai-masks'];
   function exportAll(){var data={};try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yawmi')===0&&k!=='yawmi-bk'&&NOEXP.indexOf(k)<0)data[k]=localStorage.getItem(k)}}catch(e){}return{yawmiBackup:1,at:new Date().toISOString(),data:data}}
   function validBackup(o){return !!(o&&o.yawmiBackup===1&&o.data&&typeof o.data==='object'&&typeof o.data[K.set]==='string')}
   function wipe(keepKey){var ks=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yawmi')===0&&!(keepKey&&k==='yawmi-ai-key'))ks.push(k)}ks.forEach(function(k){localStorage.removeItem(k)})}catch(e){}changed('all')}
