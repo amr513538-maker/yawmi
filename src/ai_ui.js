@@ -85,8 +85,8 @@
     var ch=document.getElementById('ai-chat');ch.scrollTop=ch.scrollHeight;var q2=document.getElementById('ai-q');if(q2)q2.value=S.draft;
     if(fk){var nf=box.querySelector(fk);if(nf&&nf.disabled)nf=nf.parentNode.querySelector('button:not([disabled])');if(nf)nf.focus()}}
   // معاينة نص الشاشة قبل ما يتبعت: بعد إخفاء الأسامي والأرقام
-  function scrHtml(){var c=S.scr;return '<div class="ai-scr" role="group" aria-label="نص الشاشة"><b>ده اللي هيتبعت من شاشة '+esc(c.app)+':</b><div class="ai-scrt" dir="auto" tabindex="0">'+c.lines.slice(0,80).map(esc).join('<br>')+(c.lines.length>80?'<br>…':'')+'</div>'
-    +'<small>نص بس، من غير صورة. الأسامي اللي في جهات الاتصال بقت «شخص 1، 2…»، والأرقام والروابط والإيميلات اتخبت.'+(c.password?' خانة كلمة السر ما اتقريتش.':'')+'</small><div class="ai-row"><button type="button" class="ai-btn p" data-a="scrok">ضيفه للرسالة</button><button type="button" class="ai-btn" data-a="scrno">لأ</button></div></div>'}
+  function scrHtml(){var c=S.scr;return '<div class="ai-scr" role="group" aria-label="نص الشاشة"><b>ده اللي هيتبعت من شاشة '+esc(c.app)+':</b><div class="ai-scrt" dir="auto" tabindex="0">'+c.lines.map(esc).join('<br>')+'</div>'
+    +'<small>نص بس، من غير صورة. '+(c.named?'الأسامي اللي في جهات الاتصال بقت «شخص 1، 2…»، ':'الأسامي ما اتخبتش (جهات الاتصال مقفولة للمساعد)، ')+'والأرقام والروابط والإيميلات اتخبت.'+(c.cut?' الشاشة أطول، والباقي مش هيتبعت.':'')+(c.password?' خانة كلمة السر ما اتقريتش.':'')+'</small><div class="ai-row"><button type="button" class="ai-btn p" data-a="scrok">ضيفه للرسالة</button><button type="button" class="ai-btn" data-a="scrno">لأ</button></div></div>'}
   function grab(region){var x=X();if(!x||S.grab)return;S.grab=true;S.errs=[];render();
     x.grab(region).then(function(r){S.grab=false;if(r.cancel)return render();if(r.error){err(r.error);return render()}S.scr=r;render()},function(){S.grab=false;err('ما قدرتش أقرا الشاشة.');render()})}
   function tm(s){return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}

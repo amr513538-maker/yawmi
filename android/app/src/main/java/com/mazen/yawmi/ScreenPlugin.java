@@ -126,12 +126,23 @@ public class ScreenPlugin extends Plugin {
         final YawmiAccess s = svc(call);
         if (s == null) return;
         final android.app.Activity act = getActivity();
+        final java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean(false);
         try {
             act.moveTaskToBack(true);
         } catch (Exception ignored) {}
-        new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(
+        final android.os.Handler h = new android.os.Handler(android.os.Looper.getMainLooper());
+        // لو الخدمة وقفت والاختيار مفتوح: بعد دقيقتين بنعتبره اتلغى
+        h.postDelayed(() -> {
+            if (done.compareAndSet(false, true)) {
+                JSObject o = new JSObject();
+                o.put("cancelled", true);
+                call.resolve(o);
+            }
+        }, 120000);
+        h.postDelayed(
             () ->
                 s.pickRegion(rect -> {
+                    if (!done.compareAndSet(false, true)) return;
                     JSONObject o = rect == null ? new JSONObject() : s.read(rect);
                     try {
                         if (rect == null) o.put("cancelled", true);
@@ -151,21 +162,21 @@ public class ScreenPlugin extends Plugin {
     public void run(final PluginCall call) {
         YawmiAccess s = svc(call);
         if (s == null) return;
-        if (s.busy()) {
-            call.reject("BUSY");
-            return;
-        }
         JSArray steps = call.getArray("steps", new JSArray());
         if (steps.length() == 0 || steps.length() > 20) {
             call.reject("BAD_PLAN");
             return;
         }
         call.setKeepAlive(true);
-        s.run(steps, call.getString("app", ""), r -> {
+        boolean started = s.tryRun(steps, call.getString("app", ""), r -> {
             call.resolve(js(r));
             call.setKeepAlive(false);
             bridge.releaseCall(call);
         });
+        if (!started) {
+            call.setKeepAlive(false);
+            call.reject("BUSY");
+        }
     }
 
     @PluginMethod
@@ -207,7 +218,8 @@ public class ScreenPlugin extends Plugin {
             call.reject("BLOCK:" + b);
             return;
         }
-        try {
+        synchronized (YawmiAccess.Watches.class) {
+          try {
             JSONArray a = YawmiAccess.Watches.all(getContext());
             if (a.length() >= 30) {
                 call.reject("TOO_MANY");
@@ -221,17 +233,23 @@ public class ScreenPlugin extends Plugin {
             JSObject r = new JSObject();
             r.put("id", o.getString("id"));
             call.resolve(r);
-        } catch (Exception e) {
+          } catch (Exception e) {
             call.reject("FAILED");
+          }
         }
     }
 
     @PluginMethod
     public void watchDel(PluginCall call) {
         String id = call.getString("id", "");
-        JSONArray a = YawmiAccess.Watches.all(getContext()), keep = new JSONArray();
-        for (int i = 0; i < a.length(); i++) if (!id.equals(a.optJSONObject(i).optString("id"))) keep.put(a.opt(i));
-        YawmiAccess.Watches.save(getContext(), keep);
+        synchronized (YawmiAccess.Watches.class) {
+            JSONArray a = YawmiAccess.Watches.all(getContext()), keep = new JSONArray();
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject w = a.optJSONObject(i);
+                if (w != null && !id.equals(w.optString("id"))) keep.put(w);
+            }
+            YawmiAccess.Watches.save(getContext(), keep);
+        }
         call.resolve();
     }
 }

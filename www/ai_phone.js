@@ -97,7 +97,7 @@
         return{h:(w?'🟢 واتساب':'💬 رسالة SMS')+' لـ '+r.c.name,l:'',rows:[['لمين',r.c.name]].concat(rowNum(r.x)).concat([['إزاي',w?'واتساب':'SMS'],['النص','«'+t+'»']]),
           note:w&&auto()?'هيفتح محادثة '+r.c.name+' في واتساب ويدوس «إرسال» لوحده. قبل الإرسال بيتأكد إن المحادثة هي «'+r.c.name+'»، وفوق الشاشة شريط «وقّف».':w?'واتساب: هتتفتح المحادثة والرسالة مكتوبة، ودوس «إرسال» هناك (أندرويد ما بيسمحش بغير كده).':np>1?'رسالة طويلة: هتتبعت على '+np+' رسايل SMS.':'',go:w&&!auto()?'افتح واتساب':'ابعت'}},
       act:function(a){return fresh().then(function(e){if(e)return e;var w=a.via==='whatsapp',r=who(a,w),t=clip(a.text,1000);if(r.error)return r;
-        var job=w&&auto()?G.YSCR.waSend(r.c.name,r.x.waNum,t):null;if(job)return job.then(function(x){return x.error?x:{note:'✓ اتبعتت لـ '+r.c.name+' على واتساب.'}});
+        var job=w&&auto()?G.YSCR.waSend(r.c.name,r.x.waNum,t):null;if(job)return job.then(function(x){if(x.fallback)return call('waText',{to:r.x.number,wa:r.x.waNum,body:t}).then(function(y){if(y.error)return y;return{note:'ما قدرتش أبعتها لوحدي ('+x.why.replace(/\.$/,'')+')، فاتفتحت محادثة '+r.c.name+' والرسالة مكتوبة. دوس «إرسال».'}});return x.error?x:{note:'✓ اتبعتت لـ '+r.c.name+' على واتساب.'}});
         if(w)return call('waText',{to:r.x.number,wa:r.x.waNum,body:t}).then(function(x){if(x.error)return x;return{note:'✓ اتفتحت محادثة '+r.c.name+' في واتساب والرسالة مكتوبة. دوس «إرسال».'}});
         return call('sendSms',{to:r.x.number,body:t}).then(function(x){if(x.error)return x;if(x.status==='failed')return{error:'الرسالة ما اتبعتتش (الشبكة رفضتها).'};
           return{note:x.status==='sent'?'✓ اتبعتت لـ '+r.c.name+'.':'اتبعتت، ولسه ما جاش تأكيد من الشبكة.'}})})}}]);

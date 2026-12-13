@@ -1748,6 +1748,14 @@ async def t_l3(b):
     await pg.evaluate("()=>{var s=Y.settings();s.ai.ctl.sens.otp=true;Y.store(Y.K.set,s)}")
     ok('l3: الأكواد بتتبعت لو «أكواد التحقق» مفتوحة',(await pg.evaluate("()=>YSCR.redact(['الكود 482913 للتحقق'],[])"))[0]=='الكود 482913 للتحقق')
     await pg.evaluate("()=>{var s=Y.settings();s.ai.ctl.sens.otp=false;Y.store(Y.K.set,s)}")
+    red=await pg.evaluate("()=>YSCR.redact(['رمز التحقق بتاعك','123-456','484 912','الميعاد 2026-12-13','السلام عليكم يا حمدي','ولسامي سلام','عليكم'],['حمدي عبد الله','سامي','علي'])")
+    ok('l3: الكود في سطر لوحده وبالشرطة والمسافة',red[1]=='[كود]' and red[2]=='[كود]',red)
+    ok('l3: التاريخ ما بيستخباش',red[3]=='الميعاد 2026-12-13',red[3])
+    ok('l3: أول اسم لوحده بيستخبى، و«علي» مش جوه «عليكم»',red[4].startswith('السلام عليكم يا شخص') and 'حمدي' not in red[4] and red[6]=='عليكم',red)
+    ok('l3: الاسم مع حرف الجر',red[5].startswith('ولشخص ') and 'سامي' not in red[5],red[5])
+    ok('l3: الأرقام العربي في «شخص N»',await pg.evaluate("()=>YSCR.unmask('شخص ١')")=='حمدي عبد الله')
+    r=await pg.evaluate("a=>YAI.propose('phone_task',a)",{'app':'com.whatsapp','steps':[{'op':'tap','text':'إرسال'}]}); ok('l3: الإرسال بـtap مرفوض','مش tap' in r.get('error',''),r)
+    r=await pg.evaluate("a=>YAI.propose('phone_task',a)",{'app':'com.whatsapp','steps':[{'op':'open_url','url':'https://wa.me/send?text=x'}]}); ok('l3: الرابط ظاهر في الكارت','wa.me/send' in r['rows'][0][1] and 'بيانات في الرابط' in r['rows'][0][1],r)
     # المهمة كاملة: الكارت، «نفّذ الكل»، والاسم بيرجع على التليفون بس
     script[:]=[[{'text':'دي الخطة.'},{'functionCall':{'name':'phone_task','args':{'app':'com.whatsapp','title':'رسالة لشخص 1','steps':[{'op':'tap','text':'بحث'},{'op':'type','text':'شخص 1'},{'op':'tap','text':'شخص 1'},{'op':'type','text':'أنا جاي'},{'op':'send','expect':'شخص 1'}]}}}],[{'text':'خلصت، وبعتها لشخص 1.'}]]
     await pg.click('#ai-fab'); await pg.fill('#ai-q','ابعت لشخص 1 أنا جاي'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(400)
@@ -1785,6 +1793,9 @@ async def t_l3(b):
     x=await pg.evaluate("()=>{YawmiNative.screen.watchAdd=()=>Promise.resolve({native:true,ok:false,error:'BLOCK:NOT_ALLOWED'});return YAI.tools().filter(t=>t.name==='remind_when')[0].act({app:'com.whatsapp',label:'x',from:'y'})}")
     ok('l3: رفض التليفون بيترجم','المسموحة' in x.get('error',''),x)
     x=await pg.evaluate("()=>YAI.readTool('list_reminders',{})"); ok('l3: list_reminders',x['reminders'][0]['label']=='مثال: رد ماما' and x['reminders'][0]['until']=='19/12/2026',x)
+    # الخدمة مش شغالة: واتساب بيرجع للطريقة القديمة
+    x=await pg.evaluate("()=>{var s=YawmiNative.screen.run;YawmiNative.screen.run=()=>Promise.resolve({native:true,ok:false,error:'NO_PERMISSION'});var n=CALLS.length;return YAI.tools().filter(t=>t.name==='send_message')[0].act({contact_id:'1',number:'+20 100 000 0001',via:'whatsapp',text:'أهلًا'}).then(r=>{YawmiNative.screen.run=s;return [r,CALLS.slice(n).map(c=>c[0])]})}")
+    ok('l3: واتساب: لو الخدمة مقفولة بيفتح المحادثة جاهزة',x[1]==['contacts','waText'] and 'دوس «إرسال»' in x[0].get('note',''),x)
     # واتساب: الإرسال لوحده لو مسموح
     await pg.evaluate("()=>{FOUND_T=YAI.turn()}")
     sm=await pg.evaluate("()=>YAI.readTool('find_contact',{names:['حمدي']})"); await pg.fill('#ai-q','أيوه هو'); script[:]=[[{'text':'تمام'}]]; await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(300)
@@ -1792,7 +1803,8 @@ async def t_l3(b):
     r=await pg.evaluate("()=>YAI.propose('send_message',{contact_id:'1',number:'+20 100 000 0001',via:'whatsapp',text:'أنا جاي'})")
     ok('l3: واتساب بيبعت لوحده: الكارت',r.get('go')=='ابعت' and 'يدوس «إرسال» لوحده' in r.get('note',''),r)
     n0=await pg.evaluate("()=>SC.length")
-    x=await pg.evaluate("()=>YAI.tools().filter(t=>t.name==='send_message')[0].act({contact_id:'1',number:'+20 100 000 0001',via:'whatsapp',text:'أنا جاي'}).then(r=>[r,SC.slice(%d),CALLS.filter(c=>c[0]==='waText').length])"%n0)
+    w0=await pg.evaluate("()=>CALLS.filter(c=>c[0]==='waText').length")
+    x=await pg.evaluate("()=>YAI.tools().filter(t=>t.name==='send_message')[0].act({contact_id:'1',number:'+20 100 000 0001',via:'whatsapp',text:'أنا جاي'}).then(r=>[r,SC.slice(%d),CALLS.filter(c=>c[0]==='waText').length-%d])"%(n0,w0))
     st=x[1][-1][1]['steps'] if x[1] else []
     ok('l3: واتساب: فتح المحادثة وإرسال بعد التأكد',x[0].get('note')=='✓ اتبعتت لـ حمدي عبد الله على واتساب.' and st==[{'op':'open_url','pkg':'com.whatsapp','url':'https://api.whatsapp.com/send?phone=201000000001&text=%D8%A3%D9%86%D8%A7%20%D8%AC%D8%A7%D9%8A'},{'op':'send','expect':'حمدي عبد الله'}] and x[2]==0,x)
     await pg.evaluate("()=>{var s=Y.settings();delete s.ai.ctl.apps['com.whatsapp'];Y.store(Y.K.set,s)}")
@@ -1804,6 +1816,8 @@ async def t_l3(b):
     await pg.fill('#ai-q','دوّر'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(400)
     j=json.dumps(seen[-1]['contents'][-1],ensure_ascii=False)
     ok('l3: نتيجة البحث بالاسم المستخبي','شخص 1' in j and 'حمدي عبد الله' not in j,j[:300])
+    imp=await pg.evaluate("()=>{var e=Y.exportAll(),d=JSON.parse(e.data['yawmi-set2']);d.ai.ctl.sens.bank=true;e.data['yawmi-set2']=JSON.stringify(d);Y.importAll(e);return Y.settings().ai.ctl}")
+    ok('l3: الاستيراد ما بيشغّلش التحكم ولا الصلاحيات',imp['on'] is False and imp['sens']['bank'] is False and 'com.whatsapp' in imp['apps'],imp)
     await ctx.close()
     # النافذة الصغيرة: «اسأل عن الشاشة» و«حدّد جزء»
     ctx,pg=await newctx(b); await ctx.route('**/generativelanguage.googleapis.com/**',gr); seen.clear()

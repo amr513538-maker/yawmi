@@ -35,7 +35,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
-import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -84,7 +83,7 @@ public class YawmiAccess extends AccessibilityService {
     }
 
     private static final Pattern BANK = Pattern.compile(
-        "bank|banque|wallet|pay|cash|fawry|instapay|valu|nbe|cib|qnb|banquemisr|alexbank|emeint|etisalat\\.cash|orange\\.cash|wepay|meeza|paypal|revolut|wise\\.|binance|crypto",
+        "bank|banque|wallet|pay|cash|fawry|instapay|valu|nbe|cib|qnb|banquemisr|alexbank|emeint|etisalat\\.cash|orange\\.cash|wepay|meeza|paypal|revolut|wise\\.|binance|crypto|telda|khazna|halan|sympl|contactnow|souhoola|aman|mylo|forsa|money|finance|fintech|stc|ahly|banquemisr|adib|hsbc|nbk|saib|ebank|wallet|vodafone\\.(eg\\.)?(ana|cash)|myvodafone|myorange|myetisalat|myweb|we\\.eg",
         Pattern.CASE_INSENSITIVE
     );
     private static final Set<String> SEC = new HashSet<>();
@@ -155,14 +154,17 @@ public class YawmiAccess extends AccessibilityService {
     }
 
     private static final Pattern CODE_WORD = Pattern.compile("code|otp|pin|verification|كود|رمز|تحقق|التحقق|كلمة المرور المؤقتة", Pattern.CASE_INSENSITIVE);
-    private static final Pattern DIGITS = Pattern.compile("(?<![\\d])[\\d٠-٩]{4,8}(?![\\d])");
+    private static final Pattern DIGITS = Pattern.compile("(?<![\\d٠-٩])[\\d٠-٩](?:[ \\-]?[\\d٠-٩]){3,7}(?![\\d٠-٩])");
 
     /** أكواد التحقق بتتخفى هنا الأول (لو «أكواد التحقق» مقفولة) */
     static String maskCodes(Context c, String t) {
         if (t == null || sens(c, "otp")) return t;
         if (!CODE_WORD.matcher(t).find()) return t;
-        Matcher m = DIGITS.matcher(t);
-        return m.replaceAll("[كود مخفي]");
+        return maskDigits(t);
+    }
+
+    static String maskDigits(String t) {
+        return DIGITS.matcher(t).replaceAll("[كود مخفي]");
     }
 
     // ---------- الخدمة
@@ -261,7 +263,21 @@ public class YawmiAccess extends AccessibilityService {
             }
             JSONArray lines = new JSONArray();
             boolean[] pass = { false };
+            if (!sens(this, "pass") && hasPassword(r, 0)) {
+                o.put("blocked", "PASS");
+                return o;
+            }
             walk(r, lines, region, 0, new int[] { 0 }, pass);
+            // كلمة «كود» في سطر والأرقام في سطر تاني: لو فيه كلمة كود في الشاشة، كل مجموعات الأرقام القصيرة بتستخبى
+            if (!sens(this, "otp")) {
+                boolean code = false;
+                for (int i = 0; i < lines.length() && !code; i++) code = CODE_WORD.matcher(lines.optString(i)).find();
+                if (code) {
+                    JSONArray m = new JSONArray();
+                    for (int i = 0; i < lines.length(); i++) m.put(maskDigits(lines.optString(i)));
+                    lines = m;
+                }
+            }
             o.put("lines", lines);
             o.put("password", pass[0]);
         } catch (Exception ignored) {}
@@ -345,6 +361,8 @@ public class YawmiAccess extends AccessibilityService {
                         PixelFormat.TRANSLUCENT
                     );
                     p.gravity = Gravity.TOP;
+                    int sb = getResources().getIdentifier("status_bar_height", "dimen", "android");
+                    p.y = sb > 0 ? getResources().getDimensionPixelSize(sb) : dp(24);
                     wm().addView(l, p);
                     barView = l;
                 }
@@ -491,7 +509,14 @@ public class YawmiAccess extends AccessibilityService {
         }
     }
 
-    void run(JSONArray steps, String app, RunCb cb) {
+    /** false = فيه مهمة شغالة (من الشات الصغير أو التطبيق) */
+    synchronized boolean tryRun(JSONArray steps, String app, RunCb cb) {
+        if (busy()) return false;
+        run(steps, app, cb);
+        return true;
+    }
+
+    private void run(JSONArray steps, String app, RunCb cb) {
         final Run r = new Run();
         r.steps = steps;
         r.app = app;
@@ -629,6 +654,8 @@ public class YawmiAccess extends AccessibilityService {
             String pkg = root.getPackageName() == null ? "" : root.getPackageName().toString();
             String b = block(this, pkg);
             if (b != null) return "!BLOCK:" + b;
+            boolean passScreen = hasPassword(root, 0);
+            if (passScreen && !sens(this, "pass")) return "!BLOCK:PASS";
             if (op.equals("back")) {
                 performGlobalAction(GLOBAL_ACTION_BACK);
                 sleep(r, 700);
@@ -649,6 +676,11 @@ public class YawmiAccess extends AccessibilityService {
                 if (n == null) return "مش لاقي «" + s.optString("text") + "»";
                 if (isBank(pkg) && payWord(n)) return "!PAUSE:زرار دفع أو تحويل: دوسه إنت لو موافق، وبعدين «كمّل»";
                 if (n.isPassword()) return "!PAUSE:خانة كلمة سر: اكتبها إنت، وبعدين «كمّل»";
+                // زرار إرسال بـtap: نفس شروط «send» (لازم اسم المحادثة)
+                if (isSendNode(n)) {
+                    String expect = s.optString("expect");
+                    if (expect.isEmpty() || !titleHas(root, expect)) return "!WRONG_CHAT";
+                }
                 if (!click(n)) return "ما عرفتش أدوس";
                 sleep(r, 900);
                 return null;
@@ -670,10 +702,12 @@ public class YawmiAccess extends AccessibilityService {
             if (op.equals("send")) {
                 // قبل الإرسال: اسم المحادثة على الشاشة لازم يكون هو اللي في الخطة
                 String expect = s.optString("expect");
-                if (!expect.isEmpty() && !titleHas(root, expect)) return "!WRONG_CHAT";
+                if (expect.isEmpty() || !titleHas(root, expect)) return "!WRONG_CHAT";
                 if (!sendable(root)) return "الرسالة مش مكتوبة";
                 AccessibilityNodeInfo n = sendButton(root);
                 if (n == null) return "مش لاقي زرار الإرسال";
+                // في البنوك والمحافظ «إرسال» غالبًا تحويل: إنت اللي تدوسه
+                if (isBank(pkg)) return "!PAUSE:زرار إرسال في تطبيق فلوس: دوسه إنت لو موافق، وبعدين «كمّل»";
                 if (!click(n)) return "ما عرفتش أدوس إرسال";
                 sleep(r, 1200);
                 return null;
@@ -684,7 +718,7 @@ public class YawmiAccess extends AccessibilityService {
         }
     }
 
-    private static final Pattern PAY = Pattern.compile("تحويل|حوّل|حول|ادفع|إدفع|دفع|اشتر|شراء|تأكيد|confirm|pay|transfer|send money|buy|checkout|withdraw|سحب", Pattern.CASE_INSENSITIVE);
+    private static final Pattern PAY = Pattern.compile("تحويل|حوّل|حول|ادفع|إدفع|دفع|اشتر|شراء|تأكيد|أكد|اكد|إرسال|ارسال|ابعت|متابعة|استمرار|التالي|موافق|سحب|شحن|\\b(confirm|pay|transfer|send|buy|checkout|withdraw|continue|next|proceed|submit|ok|done|top ?up)\\b", Pattern.CASE_INSENSITIVE);
 
     private boolean payWord(AccessibilityNodeInfo n) {
         CharSequence t = n.getText() != null ? n.getText() : n.getContentDescription();
@@ -764,13 +798,24 @@ public class YawmiAccess extends AccessibilityService {
         List<AccessibilityNodeInfo> all = new ArrayList<>();
         flat(root, all, 0);
         for (AccessibilityNodeInfo n : all) {
+            if (!n.isVisibleToUser() || n.isEditable()) continue;
             Rect b = new Rect();
             n.getBoundsInScreen(b);
-            if (b.top > h / 4 || n.isEditable()) continue;
-            String id = n.getViewIdResourceName() == null ? "" : n.getViewIdResourceName();
+            if (b.top > h / 4) continue;
             String t = norm(n.getText() == null ? null : n.getText().toString());
-            if (t.isEmpty()) continue;
-            if (t.equals(q) || (id.contains("contact_name") || id.contains("title") || id.contains("name")) && t.contains(q)) return true;
+            // الاسم لازم يطابق بالظبط (مش جزء منه: «علي» مش «علياء»)، وفي شريط العنوان
+            if (!t.equals(q)) continue;
+            if (b.top < h / 8 || inToolbar(n)) return true;
+        }
+        return false;
+    }
+
+    private boolean inToolbar(AccessibilityNodeInfo n) {
+        AccessibilityNodeInfo x = n;
+        for (int i = 0; i < 6 && x != null; i++, x = x.getParent()) {
+            String id = x.getViewIdResourceName() == null ? "" : x.getViewIdResourceName().toLowerCase(Locale.ROOT);
+            String cl = x.getClassName() == null ? "" : x.getClassName().toString().toLowerCase(Locale.ROOT);
+            if (id.contains("toolbar") || id.contains("action_bar") || id.contains("conversation_contact_name") || id.contains("contact_name") || id.endsWith("/title") || cl.contains("toolbar")) return true;
         }
         return false;
     }
@@ -781,6 +826,16 @@ public class YawmiAccess extends AccessibilityService {
     }
 
     private static final Pattern SEND = Pattern.compile("^(send|إرسال|ارسال|ابعت|إرسال الرسالة|send message)$", Pattern.CASE_INSENSITIVE);
+
+    private boolean isSendNode(AccessibilityNodeInfo n) {
+        for (AccessibilityNodeInfo x = n; x != null; x = x.getParent()) {
+            String id = x.getViewIdResourceName() == null ? "" : x.getViewIdResourceName();
+            CharSequence d = x.getContentDescription() != null ? x.getContentDescription() : x.getText();
+            if (id.endsWith(":id/send") || id.endsWith(":id/send_btn") || id.endsWith(":id/send_button") || (d != null && SEND.matcher(d.toString().trim()).find())) return true;
+            if (x.isClickable()) break;
+        }
+        return false;
+    }
 
     private AccessibilityNodeInfo sendButton(AccessibilityNodeInfo root) {
         List<AccessibilityNodeInfo> all = new ArrayList<>();
@@ -823,14 +878,26 @@ public class YawmiAccess extends AccessibilityService {
             }
         }
 
-        static void save(Context c, JSONArray a) {
+        static synchronized void save(Context c, JSONArray a) {
             prefs(c).edit().putString("watches", a.toString()).apply();
+            pkgs = null;
         }
 
+        /** التطبيقات المتراقبة في الذاكرة (عشان أي حدث على الشاشة ما يقراش التخزين) */
+        private static volatile Set<String> pkgs;
+
         static boolean watching(Context c, String pkg) {
-            JSONArray a = all(c);
-            for (int i = 0; i < a.length(); i++) if (pkg.equals(a.optJSONObject(i).optString("pkg"))) return true;
-            return false;
+            Set<String> p = pkgs;
+            if (p == null) {
+                p = new HashSet<>();
+                JSONArray a = all(c);
+                for (int i = 0; i < a.length(); i++) {
+                    JSONObject w = a.optJSONObject(i);
+                    if (w != null) p.add(w.optString("pkg"));
+                }
+                pkgs = p;
+            }
+            return p.contains(pkg);
         }
 
         static synchronized void check(Context c, String pkg, String title, String body, boolean notif) {
@@ -854,6 +921,7 @@ public class YawmiAccess extends AccessibilityService {
                 JSONArray words = w.optJSONArray("words");
                 if (hit && words != null) for (int k = 0; k < words.length(); k++) if (!both.contains(norm(words.optString(k)))) hit = false;
                 if (hit && !notif && now - w.optLong("last", 0) < 10 * 60000) hit = false;
+                if (hit && !canNotify(c)) hit = false;
                 if (hit) {
                     notify(c, w);
                     changed = true;
@@ -865,6 +933,16 @@ public class YawmiAccess extends AccessibilityService {
                 keep.put(w);
             }
             if (changed) save(c, keep);
+        }
+
+        static boolean canNotify(Context c) {
+            NotificationManager nm = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
+            if (nm == null || !nm.areNotificationsEnabled()) return false;
+            if (Build.VERSION.SDK_INT >= 26) {
+                NotificationChannel ch = nm.getNotificationChannel(CH_WATCH);
+                if (ch != null && ch.getImportance() == NotificationManager.IMPORTANCE_NONE) return false;
+            }
+            return true;
         }
 
         static void notify(Context c, JSONObject w) {

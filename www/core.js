@@ -339,7 +339,9 @@
   function exportAll(){var data={};try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yawmi')===0&&k!=='yawmi-bk'&&NOEXP.indexOf(k)<0)data[k]=localStorage.getItem(k)}}catch(e){}return{yawmiBackup:1,at:new Date().toISOString(),data:data}}
   function validBackup(o){return !!(o&&o.yawmiBackup===1&&o.data&&typeof o.data==='object'&&typeof o.data[K.set]==='string')}
   function wipe(keepKey){var ks=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yawmi')===0&&!(keepKey&&k==='yawmi-ai-key'))ks.push(k)}ks.forEach(function(k){localStorage.removeItem(k)})}catch(e){}changed('all')}
-  function importAll(o){if(!validBackup(o))return false;wipe(true);try{Object.keys(o.data).forEach(function(k){if(k.indexOf('yawmi')===0&&NOEXP.indexOf(k)<0)localStorage.setItem(k,o.data[k])})}catch(e){return false}changed('all');return true}
+  function importAll(o){if(!validBackup(o))return false;wipe(true);try{Object.keys(o.data).forEach(function(k){if(k.indexOf('yawmi')===0&&NOEXP.indexOf(k)<0)localStorage.setItem(k,o.data[k])})}catch(e){return false}
+    // التحكم في الشاشة والصلاحيات الحساسة ما بيرجعوش من ملف: بيتفتحوا من الإعدادات بس (بتأكيد ورقم سري)
+    try{var st=JSON.parse(localStorage.getItem(K.set)||'null');if(st&&st.ai&&st.ai.ctl&&typeof st.ai.ctl==='object'){st.ai.ctl.on=false;st.ai.ctl.sens={bank:false,pass:false,otp:false,sms:false,sec:false};localStorage.setItem(K.set,JSON.stringify(st))}}catch(e){}changed('all');return true}
 
   // ---- الشكل: كل شاشة بتنادي ده أول ما تفتح
   function applyLook(){var st=settings(),p=document.getElementById('phone');if(p){p.dataset.look=st.look||'1';p.dataset.font=st.font||'m'}return st}
