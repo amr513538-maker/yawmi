@@ -14,9 +14,9 @@
       else if(isObj(d)&&k!=='sched'&&k!=='days'&&fill(v,d))dirty=true});return dirty}
   function load(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?v:d}catch(e){return d}}
   // جمع العدد بالعربي: 1 «يوم واحد»، 2 «يومين»، 3–10 «3 أيام»، 11+ «11 يوم». الصفر بالمفرد
-  function plural(n,one,two,few,many){n=+n||0;many=many||String(one).split(' ')[0];var a=Math.abs(n)%100;return n===1?one:(n===2?two:n+' '+(a>=3&&a<=10?few:many))}
+  function plural(n,one,two,few,many){n=typeof n==='string'?num(n):+n;n=n||0;many=many||String(one).split(' ')[0];var a=Math.abs(n)%100;return n===1?one:(n===2?two:n+' '+(a>=3&&a<=10?few:many))}
   // رقم من كتابة المستخدم: الأرقام العربي والفارسي، والفاصلة العشرية (٫ أو ,). غير كده NaN
-  function num(v){v=String(v==null?'':v).trim().replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).replace(/[\u06F0-\u06F9]/g,function(c){return c.charCodeAt(0)-0x6F0}).replace(/\u066B/g,'.');v=/^\d{1,3}(,\d{3})+$/.test(v)?v.replace(/,/g,''):v.replace(/,/g,'.');return /^\d+(\.\d+)?$|^\.\d+$/.test(v)?+v:NaN}
+  function num(v){v=String(v==null?'':v).trim().replace(/[\u0660-\u0669]/g,function(c){return c.charCodeAt(0)-0x660}).replace(/[\u06F0-\u06F9]/g,function(c){return c.charCodeAt(0)-0x6F0}).replace(/\u066B/g,'.').replace(/[\u060C\u066C]/g,',');v=/^\d{1,3}(,\d{3})+$/.test(v)?v.replace(/,/g,''):v.replace(/,/g,'.');return /^\d+(\.\d*)?$|^\.\d+$/.test(v)?+v:NaN}
   function store(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}changed(k)}
   var nt=null;
   function changed(k){try{if(window.parent&&window.parent!==window)window.parent.postMessage({yawmiChanged:k},'*')}catch(e){}}

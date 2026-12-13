@@ -212,6 +212,11 @@ backstep(p,"\n    if(ui.page==='blocks'&&ui.ed!==null&&ui.draft&&edSnap.d===ui.d
 # التنبيهات بالتاريخ: «الأيام الجاية» و«إيقاف مؤقت» فوق أنواع التنبيهات
 p.rep("var h='<section class=\"card\"><h2>الأنواع</h2>'+tg('n-all'","var h=nDays()+nPause()+'<section class=\"card\"><h2>الأنواع</h2>'+tg('n-all'")
 i=p.js.rindex(END); p.js=p.js[:i]+'\n'+rd('src/notif_days.js')+p.js[i:]
+# هدف الوزن بالأرقام العربي والفاصلة زي المتابعة
+p.rep('id="me-goal" type="number" inputmode="decimal" step="0.5" min="40" max="150"','id="me-goal" type="text" inputmode="decimal" maxlength="6"')
+p.rep("g=$('me-goal').value,s=","g=$('me-goal').value.trim(),gv=Y.num(g),s=")
+p.rep("else if(g!==''&&!(+g>=40&&+g<=150))","else if(g!==''&&!(gv>=40&&gv<=150))")
+p.rep("st.me={name:nm,height:h,goal:g,","st.me={name:nm,height:h,goal:g===''?'':String(gv),")
 shell('settings',p.js+rd('src/zoom.js'),'الإعدادات',css=('train.css','notif_days.css'))
 print('built today, food, settings')
 
@@ -436,7 +441,7 @@ p.rep("if($('in-goal').value===''){st.goal=0;save()}","if($('in-goal').value==='
 # المرحلة 2: كل قراءات الوزن بزرار «عرض الكل»، وخانات الوزن بتقبل الأرقام العربي
 p.rep("+'<ul class=\"log\">'+st.w.slice().reverse().slice(0,5).map(","+'<ul class=\"log\">'+st.w.slice().reverse().slice(0,ui.wall?st.w.length:5).map(")
 p.rep("(st.w.length>1?'<button type=\"button\" class=\"x\" data-act=\"wdel\" data-d=\"'+x.d+'\" aria-label=\"احذف وزن '+nice(x.d)+'\">×</button>':'<span></span>')+'</li>'}).join('')+'</ul>';",
-"(st.w.length>1?'<button type=\"button\" class=\"x\" data-act=\"wdel\" data-d=\"'+x.d+'\" aria-label=\"احذف وزن '+nice(x.d)+'\">×</button>':'<span></span>')+'</li>'}).join('')+'</ul>'+(st.w.length>5?'<button type=\"button\" class=\"btn\" data-act=\"wall\">'+(ui.wall?'اعرض آخر 5 بس':'عرض الكل ('+st.w.length+' قراءة)')+'</button>':'');")
+"(st.w.length>1?'<button type=\"button\" class=\"x\" data-act=\"wdel\" data-d=\"'+x.d+'\" aria-label=\"احذف وزن '+nice(x.d)+'\">×</button>':'<span></span>')+'</li>'}).join('')+'</ul>'+(st.w.length>5?'<button type=\"button\" class=\"btn\" data-act=\"wall\">'+(ui.wall?'اعرض آخر 5 بس':'عرض الكل ('+YW.plural(st.w.length,'قراءة واحدة','قراءتين','قراءات','قراءة')+')')+'</button>':'');")
 p.rep("    else if(a==='wdel')","    else if(a==='wall')keep(function(){ui.wall=!ui.wall});\n    else if(a==='wdel')")
 p.rep("<input class=\"field\" id=\"in-w\" type=\"number\" inputmode=\"decimal\" step=\"0.1\" min=\"40\" max=\"150\"","<input class=\"field\" id=\"in-w\" type=\"text\" inputmode=\"decimal\" autocomplete=\"off\"")
 p.rep("id=\"in-goal\" type=\"number\" inputmode=\"decimal\" step=\"0.5\" min=\"40\" max=\"150\"","id=\"in-goal\" type=\"text\" inputmode=\"decimal\" autocomplete=\"off\"")

@@ -323,7 +323,7 @@ textarea.field{padding:10px 12px;font-family:inherit}
     return h}
 
   function pMe(){head('بياناتي');var m=st.me;return '<section class="card"><form data-form="me" style="display:flex;flex-direction:column;gap:10px"><label class="f" for="me-name">الاسم<input class="field" id="me-name" maxlength="30" value="'+esc(m.name)+'" placeholder="هيظهر في تحية شاشة اليوم، والمساعد هيناديك بيه"></label>'
-      +'<div class="two2"><label class="f" for="me-h">الطول (سم)<input class="field" id="me-h" type="number" inputmode="numeric" min="120" max="230" value="'+m.height+'"></label><label class="f" for="me-goal">هدف الوزن (كجم)<input class="field" id="me-goal" type="number" inputmode="decimal" step="0.5" min="40" max="150" value="'+esc(m.goal)+'" placeholder="اختياري"></label></div>'
+      +'<div class="two2"><label class="f" for="me-h">الطول (سم)<input class="field" id="me-h" type="number" inputmode="numeric" min="120" max="230" value="'+m.height+'"></label><label class="f" for="me-goal">هدف الوزن (كجم)<input class="field" id="me-goal" type="text" inputmode="decimal" maxlength="6" value="'+esc(m.goal)+'" placeholder="اختياري"></label></div>'
       +'<div class="two2"><label class="f" for="me-s">بداية خطة الجيم<input class="field" id="me-s" type="date" value="'+m.start+'"></label><label class="f" for="me-e">نهاية الخطة<input class="field" id="me-e" type="date" value="'+m.end+'"></label></div>'
       +(ui.perr?'<div class="msg warn" role="alert">'+ui.perr+'</div>':'')+(ui.note?'<div class="msg" role="status">'+ui.note+'</div>':'')+'<button type="submit" class="btn primary">حفظ</button></form><p class="hint">هدف الوزن بيتحدد من هنا بس، ولوحة المتابعة بتقراه. الوزن نفسه بيتسجل من المتابعة.</p></section>'
       +'<section class="card"><h2>معدل الزيادة المستهدف</h2>'+(function(){var W=Y.weight(),g=Y.gainBand(W).kg,f=function(v){return (Math.round(v*100)/100).toString()};return '<p>من 0.25% إلى 0.5% من وزنك في الأسبوع. على وزنك الحالي ('+f(W)+' كجم) يعني من '+f(g[0])+' إلى '+f(g[1])+' كجم في الأسبوع.</p>'})()+'<p class="hint">ده المعدل العلمي لزيادة العضل بأقل دهون (Iraki وزملاؤه 2019)، وبيكبر مع وزنك. لوحة المتابعة ومراجعة الأكل بيقارنوا معدلك بيه.</p></section>'}
@@ -533,9 +533,9 @@ textarea.field{padding:10px 12px;font-family:inherit}
       if(d.some(function(m){return !m.n}))ui.perr='كل علامة لازم يكون لها اسم.';else if(d.some(function(m){return m.p<0||m.p>100}))ui.perr='النقط من 0 لـ100.';else if(tot!==100)ui.perr='مجموع العلامات الشغالة '+tot+'، ولازم 100. '+(tot>100?'نقّص '+(tot-100)+'.':'زوّد '+(100-tot)+'.');
       else{st.marks=clone(d);ui.mdraft=null;save();ui.note='اتحفظت العلامات. الرقم اليومي هيتحسب بيها.'}});
     if(k==='me'&&!ui.goalOk&&$('me-goal').value===''&&String(st.me.goal||'')!==''){var fm=ev.target;confirmDel('تمسح هدف الوزن؟','هدف '+esc(st.me.goal)+' كجم هيتشال من هنا ومن المتابعة.',function(){ui.goalOk=true;try{fm.requestSubmit()}finally{ui.goalOk=false}},'امسح');return}
-    if(k==='me')keep(function(){var h=+$('me-h').value,g=$('me-goal').value,s=$('me-s').value,e=$('me-e').value;
-      if(!(h>=120&&h<=230))ui.perr='الطول من 120 لـ230 سم.';else if(g!==''&&!(+g>=40&&+g<=150))ui.perr='هدف الوزن من 40 لـ150 كجم.';else if(!s||!e||e<=s)ui.perr='نهاية الخطة لازم تكون بعد بدايتها.';
-      else{var nm=$('me-name').value.trim(),sv=function(){st.me={name:nm,height:h,goal:g,start:s,end:e,rate:st.me.rate};save();ui.note='اتحفظت بياناتك.'};sv()}})});
+    if(k==='me')keep(function(){var h=+$('me-h').value,g=$('me-goal').value.trim(),gv=Y.num(g),s=$('me-s').value,e=$('me-e').value;
+      if(!(h>=120&&h<=230))ui.perr='الطول من 120 لـ230 سم.';else if(g!==''&&!(gv>=40&&gv<=150))ui.perr='هدف الوزن من 40 لـ150 كجم.';else if(!s||!e||e<=s)ui.perr='نهاية الخطة لازم تكون بعد بدايتها.';
+      else{var nm=$('me-name').value.trim(),sv=function(){st.me={name:nm,height:h,goal:g===''?'':String(gv),start:s,end:e,rate:st.me.rate};save();ui.note='اتحفظت بياناتك.'};sv()}})});
   [].forEach.call(document.querySelectorAll('.nav a'),function(a){a.addEventListener('click',function(e){e.preventDefault();if(a.classList.contains('on'))go('home')})});
   var edSnap={},render0=render;
   render=function(){render0();if(ui.page==='blocks'&&ui.ed!==null&&ui.draft&&edSnap.d!==ui.draft){var o=ui.draft;ui.draft=clone(o);readEd();edSnap={d:o,j:JSON.stringify(ui.draft)};ui.draft=o}};

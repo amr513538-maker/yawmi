@@ -112,3 +112,4 @@ body{background:transparent!important;padding:0!important;margin:0}
 h1,h2,h3,.card.hero,.bk-h,.mh,.brow,.brow b,.brow small,.tile2 b,.tile2 small{overflow-wrap:anywhere;min-width:0}
 /* المفتاح المقفول باين على أي شكل */
 .switch:not(:checked){background:var(--muted)}
+.list li>span:first-child,.log li>span:first-child{min-width:0;flex:1 1 auto;overflow-wrap:anywhere}.list li>span+span,.log li>span+span{flex:none}
