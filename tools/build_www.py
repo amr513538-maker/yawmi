@@ -225,8 +225,13 @@ i=p.js.rindex(END); p.js=p.js[:i]+'\n'+rd('src/prayer_set.js')+p.js[i:]
 # المساعد: صفحة في الإعدادات قبل الصلاة
 p.rep("['prayer','الصلاة',","['ai','المساعد','المزوّد، المفتاح، الصوت، واللي عمله المساعد','مساعد ذكي ذكاء اصطناعي ai جيميناي gemini claude كلود openrouter مفتاح شات صوت مايك مرفقات'],['prayer','الصلاة',")
 p.rep("function render(){var f={prayer:pPrayer,","function render(){var f={ai:pAI,prayer:pPrayer,")
+# المرحلة 4ب: المساعد على التليفون (الفقاعة والويدجت) بعد المساعد
+p.rep("['prayer','الصلاة',","['phoneai','المساعد على التليفون','الفقاعة فوق التطبيقات، والويدجت','فقاعة ويدجت widget الشاشة الرئيسية فوق التطبيقات إحصائيات شات صغير'],['prayer','الصلاة',")
+p.rep("function render(){var f={ai:pAI,","function render(){var f={phoneai:pPhoneAI,ai:pAI,")
 p.rep("  function go(p){ui.pnote='';","  function go(p){ui.ainote='';ui.aikey=null;ui.aiq='';ui.aiall=false;ui.aishow=false;ui.pnote='';")
+p.rep("  function go(p){ui.ainote='';","  function go(p){if(p==='phoneai'){ui.hbnote='';hbRead()}ui.ainote='';")
 i=p.js.rindex(END); p.js=p.js[:i]+'\n'+rd('src/ai_set.js')+p.js[i:]
+i=p.js.rindex(END); p.js=p.js[:i]+'\n'+rd('src/home_set.js')+p.js[i:]
 shell('settings',p.js+rd('src/zoom.js'),'الإعدادات',css=('train.css','notif_days.css'))
 print('built today, food, settings')
 
@@ -464,7 +469,7 @@ p.sub(r"\n    else if\(a==='fix'\)keep\(function\(\)\{st\.fixes\[k\]=true;save\(
 p.rep("  $('view').addEventListener('change',function(ev){var t=ev.target;if(!t.dataset.pic||!t.files||!t.files[0])return;try{ui.pics[t.dataset.pic]=URL.createObjectURL(t.files[0])}catch(e){}keep(function(){})});\n","")
 p.rep(",merr:'',pics:{}};",",merr:''};")
 shell('progress','var YW=window.Y;\n'+p.js,'المتابعة',css=('progress_train.css',))
-for f in ['core.js','prayer.js','ai.js','ai_phone.js','ai_ui.js','ai.css','office.js','app.css','train.css','progress_train.css','food_prov.css','food_protein.css','food_lib.css','notif_days.css','foodlib.js']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
+for f in ['core.js','prayer.js','ai.js','ai_phone.js','ai_ui.js','home.js','ai.css','office.js','app.css','train.css','progress_train.css','food_prov.css','food_protein.css','food_lib.css','notif_days.css','foodlib.js']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
 # صور التمارين (Free Exercise DB، ملكية عامة): src/ex → www/ex
 os.makedirs(os.path.join(R,'www','ex'),exist_ok=True)
 for f in sorted(os.listdir(os.path.join(R,'src','ex'))):

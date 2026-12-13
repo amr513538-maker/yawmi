@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+<title>مساعد يومي</title>
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="ai.css">
+<style>
+/* نافذة الشات الصغيرة: بتفتح فوق أي تطبيق (الفقاعة) أو فوق الشاشة الرئيسية (ويدجت الشات). الخلفية شفافة والتطبيق اللي تحت باين */
+html,body{height:100%;margin:0;background:transparent}
+body{font:400 16px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif}
+*{box-sizing:border-box}
+.phone[data-look="1"]{color-scheme:light;--bg:#f2f5f1;--surface:#fff;--ink:#14231f;--muted:#5c6b66;--line:#dde4df;--accent:#0f7a5c;--on:#fff;--soft:#dcefe7;--now:#c77d0a;--r:14px;--r-s:8px;--shadow:none;--head-bg:transparent;--head-ink:#14231f;--head-muted:#5c6b66;--display:"Readex Pro",Tahoma,sans-serif;--body:"IBM Plex Sans Arabic",Tahoma,sans-serif;--w:500}
+.phone[data-look="2"]{color-scheme:dark;--bg:#0d1424;--surface:#161f33;--ink:#eef2fa;--muted:#93a0b8;--line:#263250;--accent:#ff8a3d;--on:#1a0f05;--soft:#33261d;--now:#5cc8ff;--r:6px;--r-s:4px;--shadow:none;--head-bg:transparent;--head-ink:#eef2fa;--head-muted:#93a0b8;--display:"Cairo",Tahoma,sans-serif;--body:"Cairo",Tahoma,sans-serif;--w:800}
+.phone[data-look="3"]{color-scheme:light;--bg:#f3f2fb;--surface:#fff;--ink:#1d1b3a;--muted:#676489;--line:#e3e1f3;--accent:#4338ca;--on:#fff;--soft:#e6e3fb;--now:#e8456b;--r:22px;--r-s:999px;--shadow:0 6px 18px rgba(67,56,202,.10);--head-bg:#4338ca;--head-ink:#fff;--head-muted:#cfcbf7;--display:"Tajawal",Tahoma,sans-serif;--body:"Tajawal",Tahoma,sans-serif;--w:800}
+.phone[data-look="3"] .nav a.on{background:var(--soft)}
+.phone[data-look="2"] .nav a.on{box-shadow:inset 0 -3px 0 var(--accent)}
+.phone{position:relative;width:100%;height:100%;color:var(--ink);font-family:var(--body);overflow:hidden;background:transparent}
+.phone :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.lock{position:absolute;inset:0;background:var(--bg);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center}
+.lock h1{margin:0;font:var(--w) 26px var(--display)}.lock p{margin:0;color:var(--muted);font-size:14px}
+.lock form{display:flex;flex-direction:column;align-items:center;gap:10px}
+.lock input{width:180px;min-height:52px;text-align:center;font-size:26px;letter-spacing:10px;border:1px solid var(--line);border-radius:var(--r);background:var(--surface);color:var(--ink)}
+.lock button{min-height:48px;padding:0 28px;border:0;border-radius:var(--r-s);background:var(--accent);color:var(--on);font:inherit;font-weight:700;cursor:pointer}
+.lock .err{color:var(--now);font-weight:700;min-height:22px}
+</style>
+</head>
+<body>
+<main class="phone mini-ph" id="phone" data-look="1"></main>
+<script>window.YAI_MINI={from:'bubble'};</script>
+<script src="prayer.js"></script>
+<script src="core.js"></script>
+<script src="build.js"></script>
+<script src="native.js"></script>
+<script>
+(function(){var p=document.getElementById('phone'),n=String(Y.settings().look||'1');if(n==='1'||n==='2'||n==='3')p.dataset.look=n;
+  // مصدر الفتح (الفقاعة أو الشاشة الرئيسية) بيغيّر سطر العنوان بس
+  var H=window.YawmiNative&&window.YawmiNative.home;
+  // زرار الرجوع لو مفيش حاجة مفتوحة: يقفل النافذة
+  window.yawmiBack=function(){if(H)H.closeMini();return 'mini'};
+  // القفل بالرقم السري بيتطلب هنا كمان قبل الشات
+  var L=Y.settings().lock;if(L&&L.on&&L.pin){var o=document.createElement('div');o.className='lock';o.id='lock';
+    o.innerHTML='<h1>يومي</h1><p>اكتب الرقم السري</p><form><input id="lock-in" type="password" inputmode="numeric" maxlength="4" autocomplete="off" aria-label="الرقم السري"><p class="err" id="lock-err" role="alert"></p><button type="submit">افتح</button></form>';
+    p.appendChild(o);var inp=o.querySelector('input');
+    o.querySelector('form').addEventListener('submit',function(e){e.preventDefault();if(inp.value===Y.settings().lock.pin)o.remove();else{o.querySelector('#lock-err').textContent='الرقم غلط';inp.value='';inp.focus()}});
+    setTimeout(function(){inp.focus()},50)}
+  if(H)H.launch().then(function(d){if(d&&d.from){window.YAI_MINI.from=d.from;if(window.YAIUI&&window.YAIUI.state.open)window.YAIUI.open()}})})();
+</script>
+<script src="ai.js"></script>
+<script src="ai_phone.js"></script>
+<script src="office.js"></script>
+<script src="ai_ui.js"></script>
+<script src="home.js"></script>
+</body>
+</html>

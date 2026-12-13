@@ -108,7 +108,7 @@ async def t_food(b):
 
 async def t_settings(b):
     ctx,pg=await newctx(b); f=await go(pg,'prefs')
-    ok('settings: 15 قسم',await f.locator('.tile2').count()==15)
+    ok('settings: 16 قسم',await f.locator('.tile2').count()==16)
     # الشكل بيتطبق على الإطار وباقي الشاشات
     await f.locator('[data-p=look]').click(); await f.locator('[data-act=look][data-v="2"]').click()
     ok('settings: الشكل اتطبق على شريط التنقل',await waitattr(pg,'#phone','data-look','2'),await pg.get_attribute('#phone','data-look'))
@@ -1482,6 +1482,63 @@ async def t_p4r(b):
     ok('p4r: الإعدادات بتتحدث',await fr.locator('#g-ai\\.auto').is_checked())
     await ctx.close()
 
+async def t_p4b(b):
+    # المرحلة 4ب: ملخص الويدجت، حفظ المحادثة، نافذة الشات الصغيرة، وصفحة «المساعد على التليفون»
+    ctx,pg=await newctx(b)
+    await pg.evaluate("()=>{var x=Y.day('2026-12-12');x.ate.m1=true;x.ate.m2=true;Y.saveDay('2026-12-12',x)}")
+    f=await go(pg,'today'); await pg.wait_for_timeout(200)
+    hero=await f.locator('.sum-h b').inner_text(); sn=await pg.evaluate("()=>YHome.snap()")
+    ok('p4b: رقم الويدجت هو رقم شاشة اليوم',hero==sn['days'][0]['score']+' من 100',[hero,sn['days'][0]['score']])
+    ok('p4b: الوجبات «2 من N»',sn['days'][0]['meals'].startswith('2 من '),sn['days'][0]['meals'])
+    ok('p4b: النهارده وبكره',[d['date'] for d in sn['days']]==['2026-12-12','2026-12-13'] and sn['days'][0]['label']=='12/12/2026')
+    ok('p4b: البلوكات بمواعيدها',len(sn['days'][0]['blocks'])>3 and all('n' in x and x['e']>x['s'] for x in sn['days'][0]['blocks']))
+    ok('p4b: الصلاة بالدقايق',len(sn['days'][0]['prayers'])==5 and sn['prayOn']==True,sn['days'][0]['prayers'][:2])
+    ok('p4b: نهاية اليوم',sn['cut']==180)
+    # المحادثة بتتحفظ وترجع بعد ما الصفحة تتقفل، والاقتراح المستني بيفضل يتنفّذ
+    script=[[{'text':'هعلّم الفطار.'},{'functionCall':{'name':'set_done','args':{'item_id':'meal:m3','done':True}}}],[{'text':'تمام، اتعلّم.'}]]; n=[0]
+    async def gr(route):
+        n[0]+=1; await route.fulfill(status=200,content_type='application/json',body=gem(script[min(n[0]-1,len(script)-1)]))
+    await pg.route('**/generativelanguage.googleapis.com/**',gr)
+    await pg.evaluate("()=>YAI.setKey('gemini','K1')")
+    await pg.click('#ai-fab'); await pg.fill('#ai-q','علّم السناك'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(400)
+    sv=await ls(pg,'yawmi-ai-chat'); ok('p4b: المحادثة اتحفظت',sv and len(sv['msgs'])==3 and sv['msgs'][2].get('w')==1,sv and sv['msgs'])
+    await pg.reload(); await pg.wait_for_timeout(500); await pg.click('#ai-fab')
+    t=await pg.locator('#ai-chat').inner_text(); ok('p4b: رجعت بعد إعادة الفتح','علّم السناك' in t and 'هعلّم الفطار' in t and await pg.locator('[data-do]').count()==1,t[-120:])
+    await pg.click('[data-do]'); await pg.wait_for_timeout(500)
+    ok('p4b: الاقتراح المحفوظ اتنفّذ',await pg.evaluate("()=>Y.day('2026-12-12').ate.m3===true") and 'تمام، اتعلّم' in await pg.locator('#ai-chat').inner_text())
+    sn=await pg.evaluate("()=>YHome.snap()"); ok('p4b: آخر رد في ويدجت الشات',sn['last']=='تمام، اتعلّم.',sn['last'])
+    ex=await pg.evaluate("()=>JSON.stringify(Y.exportAll())"); ok('p4b: المحادثة برّه النسخة الاحتياطية','yawmi-ai-chat' not in ex)
+    # الشات الصغير: نفس المحادثة، من غير زرار ولا اقتراحات، وفيه «افتح المحادثة كاملة»
+    pg2=await ctx.new_page(); await pg2.clock.install(time=SAT_1830); await pg2.goto(URL+'mini.html'); await pg2.wait_for_timeout(500)
+    t=await pg2.locator('#ai-chat').inner_text()
+    ok('p4b: الشات الصغير مفتوح بنفس المحادثة',await pg2.locator('#ai .ai-sh').is_visible() and 'تمام، اتعلّم' in t,t[-80:])
+    ok('p4b: الشات الصغير من غير زرار واقتراحات',not await pg2.locator('#ai-fab').is_visible() and await pg2.locator('.ai-chips').count()==0 and await pg2.locator('[data-a=full]').count()==1)
+    ok('p4b: عنوان الشات الصغير','مساعد يومي' in await pg2.locator('#ai-t').inner_text() and 'فوق التطبيق اللي انت فيه' in await pg2.locator('.ai-shh').inner_text())
+    await pg2.close()
+    # القفل بالرقم السري في الشات الصغير
+    await pg.evaluate("()=>{var s=Y.settings();s.lock={on:true,pin:'1234',after:0};Y.store(Y.K.set,s)}")
+    pg3=await ctx.new_page(); await pg3.clock.install(time=SAT_1830); await pg3.goto(URL+'mini.html'); await pg3.wait_for_timeout(400)
+    ok('p4b: القفل قبل الشات الصغير',await pg3.locator('#lock').is_visible() and not await pg3.locator('#ai-chat').count())
+    await pg3.fill('#lock-in','1234'); await pg3.click('#lock button'); await pg3.wait_for_timeout(200)
+    ok('p4b: بعد الرقم الشات بيفتح',await pg3.locator('#ai-chat').is_visible())
+    await pg3.close()
+    await pg.evaluate("()=>{var s=Y.settings();s.lock={on:false,pin:'',after:0};Y.store(Y.K.set,s)}")
+    # «محادثة جديدة» بتمسح المحفوظ
+    await pg.click('[data-a="new"]'); await pg.click('#dlg-yes'); await pg.wait_for_timeout(100)
+    sv=await ls(pg,'yawmi-ai-chat'); ok('p4b: محادثة جديدة بتمسح المحفوظ',not sv or not sv['msgs'],sv)
+    await pg.click('[data-a="close"]')
+    # الإعدادات › المساعد على التليفون
+    f=await go(pg,'prefs'); await f.locator('[data-p=phoneai]').click(); await pg.wait_for_timeout(150)
+    v=await f.locator('#view').inner_text()
+    ok('p4b: صفحة المساعد على التليفون','الفقاعة فوق كل التطبيقات' in v and 'الفقاعة بتشتغل على التليفون بس' in v and 'إزاي تحط الويدجت' in v,v[:200])
+    ok('p4b: الفقاعة مقفولة برّه التليفون',await f.locator('#hb-on').is_disabled())
+    ok('p4b: خمس اختيارات للويدجت',await f.locator('.wck input').count()==5)
+    await f.locator('#w-course').uncheck(); await pg.wait_for_timeout(150)
+    ok('p4b: الاختيار بيتحفظ',(await ls(pg,'yawmi-set2') or {}).get('widget',{}).get('course')==False and (await pg.evaluate("()=>YHome.snap().show.course"))==False)
+    for k in ['score','meals','block','prayer']: await f.locator('#w-'+k).uncheck()
+    await pg.wait_for_timeout(150); ok('p4b: مفيش اختيار بيقول','مفيش حاجة مختارة' in await f.locator('#view').inner_text())
+    await ctx.close()
+
 async def t_l2(b):
     # المستوى 2: المساعد والتليفون (تليفون وهمي)
     ctx,pg=await newctx(b); seen=[]; script=[]
@@ -1537,7 +1594,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4,t_p4r,t_l2] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4,t_p4r,t_p4b,t_l2] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])

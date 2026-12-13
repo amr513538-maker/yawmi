@@ -3,8 +3,10 @@
 (function(){
   var Y=window.Y,A=window.YAI,N=window.YawmiNative,phone=document.getElementById('phone'),frame=document.getElementById('frame');
   if(!Y||!A||!phone)return;
+  // نافذة الشات الصغيرة (mini.html): من غير زرار، وبتقفل النافذة نفسها
+  var MINI=window.YAI_MINI||null,H=N&&N.home,CK='yawmi-ai-chat';
   var MAX=15*1024*1024,BIGMAX=200*1024*1024,LONG=40;
-  var S={open:false,msgs:[],busy:false,att:[],menu:false,lis:false,rec:null,chat:null,errs:[],draft:''},seq=0;
+  var S={open:false,rev:0,msgs:[],busy:false,att:[],menu:false,lis:false,rec:null,chat:null,errs:[],draft:''},seq=0;
   function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
   function fmtText(t){return esc(t).replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').replace(/\n/g,'<br>')}
   var PN={gemini:'Gemini',claude:'Claude',or:'OpenRouter'};
@@ -15,9 +17,23 @@
   var fab=document.createElement('button');fab.type='button';fab.className='ai-fab';fab.id='ai-fab';fab.textContent='✦ اسأل';fab.setAttribute('aria-haspopup','dialog');phone.appendChild(fab);
   var box=document.createElement('div');box.id='ai';phone.appendChild(box);
   var files=document.createElement('div');files.hidden=true;files.innerHTML='<input type="file" id="ai-cam" accept="image/*" capture="environment"><input type="file" id="ai-gal" accept="image/*,video/*" multiple><input type="file" id="ai-file" accept=".pdf,.docx,.xlsx,.pptx,.doc,.xls,.txt,.csv,audio/*,application/pdf" multiple>';phone.appendChild(files);
-  function refresh(){try{frame.contentWindow.postMessage({yawmiRefresh:1},'*')}catch(e){}if(N)N.sync().catch(function(){})}
+  function refresh(){try{if(frame)frame.contentWindow.postMessage({yawmiRefresh:1},'*')}catch(e){}if(N)N.sync().catch(function(){});if(window.YHome)window.YHome.soon()}
   function hasKey(){return !!A.getKey(A.conf().prov)}
   function err(t){if(S.errs.indexOf(t)<0)S.errs.push(t)}
+
+  // ---- حفظ المحادثة: بتكمل بين الشات الصغير والتطبيق، وبعد ما التطبيق يتقفل. برّه النسخة الاحتياطية
+  function persist(){if(S.busy)return;try{var o=JSON.parse(localStorage.getItem(CK)||'null');if(o&&o.rev>S.rev)return;
+    var msgs=S.msgs.slice(-60).map(function(m){if(m.t!=='p')return{t:m.t,x:m.x,att:m.att,key:m.key};
+      var cur=m.st==='wait'&&S.chat&&m.chat===S.chat&&S.chat.wait&&m.pend===S.chat.wait.pend;
+      return cur?{t:'p',id:m.id,w:1}:{t:'p',id:m.id,st:m.st==='wait'||m.st==='run'?'end':m.st,pend:m.pend.map(function(p){return{id:p.id,P:{h:p.P.h,l:p.P.l,items:p.P.items},st:m.st==='wait'&&p.st==='wait'?'no':p.st,log:p.log,u:p.u,ext:p.ext,err:p.err}})}});
+    var d={rev:Date.now(),seq:seq,msgs:msgs,chat:S.chat?S.chat.dump():null},j=JSON.stringify(d);if(j.length>1500000){d.chat=null;j=JSON.stringify(d)}
+    localStorage.setItem(CK,j);S.rev=d.rev;if(window.YHome)window.YHome.soon()}catch(e){}}
+  function restore(){var o;try{o=JSON.parse(localStorage.getItem(CK)||'null')}catch(e){}if(!o||!Array.isArray(o.msgs)||!(o.rev>S.rev))return false;
+    var ch=o.chat?A.Chat.load(o.chat):null;S.chat=ch;seq=Math.max(seq,+o.seq||0);S.rev=o.rev;
+    S.msgs=o.msgs.filter(function(m){return m&&typeof m==='object'}).map(function(m){if(m.t!=='p')return m;
+      if(m.w)return ch&&ch.wait?{t:'p',id:m.id,st:'wait',pend:ch.wait.pend,chat:ch}:{t:'p',id:m.id,st:'end',pend:[],chat:ch};
+      return{t:'p',id:m.id,st:m.st||'end',pend:Array.isArray(m.pend)?m.pend:[],chat:ch}}).filter(function(m){return m.t!=='p'||m.pend.length});
+    return true}
 
   // ---- الرسم
   function head(m){if(m.st==='wait')return 'محتاج موافقتك';if(m.st==='run')return 'بينفّذ…';
@@ -41,13 +57,13 @@
     if(S.busy)h+='<div class="ai-typing" role="status">بيفكّر…</div>';
     if(!S.busy&&S.chat&&S.chat.size()>LONG)h+='<p class="ai-note">المحادثة طولت، وده بيبطّأ ويكلّف أكتر. ابدأ «محادثة جديدة» من فوق لو الموضوع اتغير.</p>';
     return h}
-  function render(){var q=document.getElementById('ai-q');if(q)S.draft=q.value;
+  function render(){var q=document.getElementById('ai-q');if(q)S.draft=q.value;persist();
     var fe=document.activeElement,fk=fe&&box.contains(fe)?(fe.dataset&&(fe.dataset.q?'[data-q="'+fe.dataset.q+'"]':fe.id?'#'+fe.id:'')):'';
-    fab.hidden=S.open;if(!S.open){box.innerHTML='';return}var c=A.conf();
-    box.innerHTML='<div class="ai-sheet" data-a="bg"><section class="ai-sh" role="dialog" aria-modal="true" aria-labelledby="ai-t"><header class="ai-shh"><span><b id="ai-t">المساعد</b><small>'+PN[c.prov]+(hasKey()?'':' · لسه مفيش مفتاح')+' · أي تعديل بيستنى «نفّذ»</small></span>'
+    fab.hidden=S.open||!!MINI;if(!S.open){box.innerHTML='';return}var c=A.conf();
+    box.innerHTML='<div class="ai-sheet" data-a="bg"><section class="ai-sh" role="dialog" aria-modal="true" aria-labelledby="ai-t"><header class="ai-shh"><span><b id="ai-t">'+(MINI?'مساعد يومي':'المساعد')+'</b><small>'+(MINI?(MINI.from==='home'?'من الشاشة الرئيسية':'فوق التطبيق اللي انت فيه'):PN[c.prov])+(hasKey()?'':' · لسه مفيش مفتاح')+' · أي تعديل بيستنى «نفّذ»</small></span>'
       +(S.msgs.length?'<button type="button" class="ai-btn" data-a="new">محادثة جديدة</button>':'')+'<button type="button" class="ai-btn" data-a="close" aria-label="اقفل المساعد">اقفل ✕</button></header>'
       +'<div class="ai-chat" id="ai-chat" aria-live="polite">'+chatHtml()+'</div>'
-      +'<div class="ai-chips">'+CH.map(function(x,i){return '<button type="button" data-chip="'+i+'"'+(S.busy?' disabled':'')+'>'+esc(x[0])+'</button>'}).join('')+'</div>'
+      +(MINI?'':'<div class="ai-chips">'+CH.map(function(x,i){return '<button type="button" data-chip="'+i+'"'+(S.busy?' disabled':'')+'>'+esc(x[0])+'</button>'}).join('')+'</div>')
       +(S.menu?'<div class="ai-menu"><button type="button" data-att="cam"><span aria-hidden="true">📷</span>كاميرا</button><button type="button" data-att="gal"><span aria-hidden="true">🖼️</span>صور وفيديو</button><button type="button" data-att="file"><span aria-hidden="true">📄</span>ملف (PDF، أوفيس، صوت)</button><button type="button" data-att="voice"><span aria-hidden="true">🎙️</span>سجّل فويس</button></div>':'')
       +(S.att.length?'<div class="ai-att">'+S.att.map(function(x,i){return '<span>'+esc(x.label)+' <button type="button" data-attdel="'+i+'" aria-label="شيل '+esc(x.label)+'">×</button></span>'}).join('')+'</div>':'')
       +(S.errs.length?'<p class="ai-note" role="alert">'+S.errs.map(esc).join('<br>')+'</p>':'')
@@ -55,12 +71,13 @@
       +(S.rec?'<div class="ai-recbar"><b id="ai-rect">● بيسجّل فويس '+tm(S.rec.t)+'</b><button type="button" class="ai-btn" data-a="recno">إلغاء</button><button type="button" class="ai-btn p" data-a="recok">ضيف الفويس</button></div>'
       :'<form class="ai-inp" id="ai-form"><button type="button" class="ai-ic" data-a="menu" aria-label="ضيف مرفق" aria-expanded="'+S.menu+'">📎</button><input id="ai-q" dir="auto" placeholder="اكتب أو دوس 🎤 واتكلم…" autocomplete="off" aria-label="رسالتك للمساعد"><button type="button" class="ai-ic'+(S.lis?' rec':'')+'" data-a="mic" aria-label="'+(S.lis?'وقّف الاستماع':'اتكلم بدل ما تكتب')+'">'+(S.lis?'⏹':'🎤')+'</button>'
         +(S.busy?'<button type="button" class="ai-btn" data-a="stop">وقّف</button>':'<button type="submit" class="ai-btn p">ابعت</button>')+'</form>')
+      +(MINI?'<button type="button" class="ai-full" data-a="full">افتح المحادثة كاملة في يومي</button>':'')
       +'</section></div>';
     var ch=document.getElementById('ai-chat');ch.scrollTop=ch.scrollHeight;var q2=document.getElementById('ai-q');if(q2)q2.value=S.draft;
     if(fk){var nf=box.querySelector(fk);if(nf&&nf.disabled)nf=nf.parentNode.querySelector('button:not([disabled])');if(nf)nf.focus()}}
   function tm(s){return Math.floor(s/60)+':'+('0'+(s%60)).slice(-2)}
   function open(){S.open=true;S.errs=[];render();setTimeout(function(){var q=document.getElementById('ai-q');if(q)q.focus()},50)}
-  function close(){if(S.lis)micStop();if(S.rec)recStop(false);render();S.open=false;S.menu=false;render();fab.focus()}
+  function close(){if(S.lis)micStop();if(S.rec)recStop(false);render();if(MINI){if(H)H.closeMini();return}S.open=false;S.menu=false;render();fab.focus()}
 
   // ---- الإرسال
   function chat(){if(!S.chat||S.chat.prov!==A.conf().prov||S.chat.model!==A.modelOf(A.conf().prov))S.chat=new A.Chat();return S.chat}
@@ -84,7 +101,7 @@
       if(r==='changed'){Y.confirm('ترجع فيه برضه؟','البيانات دي اتغيرت تاني بعد ما المساعد عدّلها. لو رجعت فيه، اللي المساعد عمله بس هو اللي هيتشال.',function(){run(true)},'ارجع فيه','لأ');return}
       if(r==='ok'){S.msgs.forEach(function(m){if(m.t==='p')m.pend.forEach(function(p){if(p.log===id)p.u=true})});refresh()}
       else S.msgs.push({t:'e',x:'التعديل ده اترجع فيه قبل كده أو مش موجود في السجل.'});render()}}
-  function fresh(){S.chat=null;S.msgs=[];S.att=[];S.errs=[];render()}
+  function fresh(){S.chat=null;S.msgs=[];S.att=[];S.errs=[];S.rev=0;try{localStorage.removeItem(CK)}catch(e){}render()}
 
   // ---- المرفقات
   function b64(buf){var b=new Uint8Array(buf),s='',i;for(i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)}
@@ -145,7 +162,8 @@
     if(d.a==='close')return close();
     if(d.a==='new'){Y.confirm('تبدأ محادثة جديدة؟','الكلام اللي فات هيتشال من الشات (التعديلات اللي اتنفّذت بتفضل في السجل).',fresh,'ابدأ جديدة','لأ');return}
     if(d.a==='stop'){A.abort();return}
-    if(d.a==='set'){close();try{location.hash='prefs'}catch(x){}frame.src='settings.html#ai';return}
+    if(d.a==='set'){if(MINI){if(H)H.openMain({to:'ai-set'});return}close();try{location.hash='prefs'}catch(x){}frame.src='settings.html#ai';return}
+    if(d.a==='full'){persist();if(H)H.openMain({to:'chat'});return}
     if(d.a==='menu'){S.menu=!S.menu;return render()}
     if(d.a==='mic'){return S.lis?micStop():micStart()}
     if(d.a==='recno')return recStop(false);if(d.a==='recok')return recStop(true);
@@ -167,7 +185,10 @@
   window.YAIUI={open:open,close:close,state:S,send:send};
   // شريط تحت الصفحة (مؤقت الراحة): الزرار يطلع فوقه عشان ما يغطّيش زراير الشريط
   window.addEventListener('message',function(ev){if(ev.data&&ev.data.yawmiBar!==undefined)fab.classList.toggle('up',!!ev.data.yawmiBar)});
-  frame.addEventListener('load',function(){fab.classList.remove('up')});
+  if(frame)frame.addEventListener('load',function(){fab.classList.remove('up')});
+  // رجعت للتطبيق بعد الشات الصغير: المحادثة الأحدث
+  document.addEventListener('visibilitychange',function(){if(!document.hidden&&!S.busy&&restore())render()});
+  restore();if(MINI){S.open=!document.getElementById('lock');render();if(H)H.onLaunch(function(d){if(d.from)MINI.from=d.from;if(!S.busy)restore();render()})}
   // القفل برقم سري: الشات والزرار بيختفوا تمامًا لحد ما يتفتح
-  if(window.MutationObserver)new MutationObserver(function(){var L=!!document.getElementById('lock');if(L&&S.open)close();fab.hidden=L||S.open;box.hidden=L;if(L){fab.setAttribute('inert','');box.setAttribute('inert','')}else{fab.removeAttribute('inert');box.removeAttribute('inert')}}).observe(phone,{childList:true});
+  if(window.MutationObserver)new MutationObserver(function(){var L=!!document.getElementById('lock');if(L&&S.open&&!MINI)close();if(!L&&MINI&&!S.open){S.open=true;render()}fab.hidden=L||S.open;box.hidden=L;if(L){fab.setAttribute('inert','');box.setAttribute('inert','')}else{fab.removeAttribute('inert');box.removeAttribute('inert')}}).observe(phone,{childList:true});
 })();

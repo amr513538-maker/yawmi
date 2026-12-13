@@ -224,7 +224,7 @@ textarea.field{padding:10px 12px;font-family:inherit}
 
   // ---- الصفحات
   var PAGES=[['days','الأيام','أيام الشغل والأجازة','اجازة جمعة شغل ايام نهاية اليوم سهر بعد 12 منتصف الليل'],['blocks','البلوكات والمواعيد','الأوقات، المهام، المؤقت، وسياسة التعارض','مواعيد وقت بلوك مهام مؤقت تعارض جيم'],['study','بلوكات المذاكرة','مصدر وقت الكورسات','كورس مذاكرة حصة'],
-    ['meals','الوجبات','بتتدار من شاشة الأكل، وحاجات الشراء اليدوية','اكل فطار غدا عشا سناك شراء'],['courses','الكورسات','الخطوات الافتراضية لأي كورس جديد','كورس خطوات حصة فيديو'],['marks','العلامات اليومية','العلامات ونقط الرقم اليومي','نقط رقم علامة'],['ai','المساعد','المزوّد، المفتاح، الصوت، واللي عمله المساعد','مساعد ذكي ذكاء اصطناعي ai جيميناي gemini claude كلود openrouter مفتاح شات صوت مايك مرفقات'],['prayer','الصلاة','المواقيت، المكان، وتنبيه كل صلاة','صلاه صلوات فجر ظهر عصر مغرب عشاء جمعه اذان موقع مكان محافظه مدينه مواقيت'],['notif','التنبيهات','الأنواع، الذكية، الملخصات، والصلاحيات','اشعار اشعارات تنبيه تنبيهات منبه صوت تأجيل ايقاف مؤقت صلاحيات بطارية ملخص ذكية مدرب'],
+    ['meals','الوجبات','بتتدار من شاشة الأكل، وحاجات الشراء اليدوية','اكل فطار غدا عشا سناك شراء'],['courses','الكورسات','الخطوات الافتراضية لأي كورس جديد','كورس خطوات حصة فيديو'],['marks','العلامات اليومية','العلامات ونقط الرقم اليومي','نقط رقم علامة'],['ai','المساعد','المزوّد، المفتاح، الصوت، واللي عمله المساعد','مساعد ذكي ذكاء اصطناعي ai جيميناي gemini claude كلود openrouter مفتاح شات صوت مايك مرفقات'],['phoneai','المساعد على التليفون','الفقاعة فوق التطبيقات، والويدجت','فقاعة ويدجت widget الشاشة الرئيسية فوق التطبيقات إحصائيات شات صغير'],['prayer','الصلاة','المواقيت، المكان، وتنبيه كل صلاة','صلاه صلوات فجر ظهر عصر مغرب عشاء جمعه اذان موقع مكان محافظه مدينه مواقيت'],['notif','التنبيهات','الأنواع، الذكية، الملخصات، والصلاحيات','اشعار اشعارات تنبيه تنبيهات منبه صوت تأجيل ايقاف مؤقت صلاحيات بطارية ملخص ذكية مدرب'],
     ['me','بياناتي','الاسم، الطول، هدف الوزن، وخطة الجيم','اسم الاسم طول وزن هدف خطة'],['look','الشكل','الألوان وحجم الخط','لون خط شكل ليلي'],['data','البيانات','نسخة احتياطية تلقائية، استرجاع، ومسح','نسخ النسخ احتياطي الاحتياطي نسخة backup مسح استرجاع تلقائي تصدير'],['train','أنظمة التمرين','النظام الحالي، المكتبة، والتمارين','تمرين نظام جيم ارنولد عضلة مجموعات قياس تخفيف'],['lock','القفل والخصوصية','رقم سري','قفل رقم سري خصوصية'],['about','عن التطبيق','النسخة والتحديثات','نسخة تحديث']];
   function norm(x){return String(x).toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي').replace(/\s+/g,' ').trim()}
   function pMatch(p,q){q=norm(q);if(!q)return true;var t=norm(p[1]+' '+p[2]+' '+p[3]);return q.split(' ').every(function(w){return t.indexOf(w)>-1})}
@@ -433,9 +433,9 @@ textarea.field{padding:10px 12px;font-family:inherit}
   $('phone').addEventListener('input',function(ev){if(ui.page!=='train')return;var t=ev.target;
     if(t.id==='tr-q'){tu.q=t.value;$('tr-plist').innerHTML=tPreList(Y.TRPRE.filter(function(s){return (!tu.q||(s.n+' '+s.d+' '+s.days.map(function(d){return d.n}).join(' ')).toLowerCase().indexOf(tu.q.toLowerCase())>-1)&&(!tu.dn||s.week.length===tu.dn)}))}
     if(t.id==='tr-dq'){tu.dq=t.value;$('tr-elist').innerHTML=tExList()}});
-  function render(){var f={ai:pAI,prayer:pPrayer,train:pTrain,home:home,days:pDays,blocks:pBlocks,study:pStudy,meals:pMeals,courses:pCourses,marks:pMarks,notif:pNotif,me:pMe,look:pLook,data:pData,lock:pLock,about:pAbout}[ui.page];
+  function render(){var f={phoneai:pPhoneAI,ai:pAI,prayer:pPrayer,train:pTrain,home:home,days:pDays,blocks:pBlocks,study:pStudy,meals:pMeals,courses:pCourses,marks:pMarks,notif:pNotif,me:pMe,look:pLook,data:pData,lock:pLock,about:pAbout}[ui.page];
     $('phone').dataset.look=st.look;$('phone').dataset.font=st.font;$('view').innerHTML=f()}
-  function go(p){ui.ainote='';ui.aikey=null;ui.aiq='';ui.aiall=false;ui.aishow=false;ui.pnote='';ui.snote='';if(p==='train'){tu.sub='home';tu.edit=false;tu.pick=null}ui.page=p;ui.ed=null;ui.draft=null;ui.err='';ui.note='';ui.perr='';ui.merr='';ui.confirm=false;ui.mdraft=null;ui.cdraft=null;render();try{$('phone').scrollIntoView({block:'start'})}catch(e){}}
+  function go(p){if(p==='phoneai'){ui.hbnote='';hbRead()}ui.ainote='';ui.aikey=null;ui.aiq='';ui.aiall=false;ui.aishow=false;ui.pnote='';ui.snote='';if(p==='train'){tu.sub='home';tu.edit=false;tu.pick=null}ui.page=p;ui.ed=null;ui.draft=null;ui.err='';ui.note='';ui.perr='';ui.merr='';ui.confirm=false;ui.mdraft=null;ui.cdraft=null;render();try{$('phone').scrollIntoView({block:'start'})}catch(e){}}
   function keep(fn){var y=window.scrollY;fn();render();window.scrollTo(0,y)}
 
   // ---- نافذة التأكيد (قاعدة عامة لأي حذف)
@@ -658,6 +658,37 @@ textarea.field{padding:10px 12px;font-family:inherit}
   // المساعد ممكن يغيّر حاجات وإنت فاتح الإعدادات: نقرا الإعدادات من التخزين تاني عشان أي حفظ بعدها ما يمسحش تعديله
   window.addEventListener('message',function(ev){if(ev.data&&ev.data.yawmiRefresh){st=Y.settings();render()}});
   if(location.hash==='#ai')setTimeout(function(){go('ai')},0);
+
+  // ---- الإعدادات › المساعد على التليفون: الفقاعة فوق التطبيقات، وويدجت الإحصائيات
+  // حالة الفقاعة مصدرها التليفون نفسه (ممكن تتقفل من الإشعار)، فبنسألها كل ما الصفحة تتفتح
+  var HB={native:false,perm:false,on:false};
+  function hbH(){var N=window.YawmiNative;return N&&N.home&&N.isNative()?N.home:null}
+  function hbRead(){var H=hbH();if(!H)return;H.bubbleStatus().then(function(r){if(!r||!r.ok)return;HB.native=true;HB.perm=!!r.perm;HB.on=!!r.on&&!!r.perm;if(ui.page==='phoneai')render()})}
+  var WOPT=[['score','رقم النهارده'],['meals','الوجبات'],['block','البلوك الحالي والجاي'],['course','حصة الكورس'],['prayer','الصلاة الجاية']];
+  function pPhoneAI(){head('المساعد على التليفون');var h='',on=HB.native&&HB.on;
+    h+='<section class="card"><h2>الفقاعة</h2><label class="tgl" for="hb-on"><span>الفقاعة فوق كل التطبيقات<small>تدوس عليها تفتح الشات فوق أي شاشة</small></span><input class="switch" type="checkbox" id="hb-on"'+(on?' checked':'')+(HB.native?'':' disabled')+'></label>'
+      +'<p class="hint">'+(!HB.native?'الفقاعة بتشتغل على التليفون بس.':on?'شغالة. بتحتاج إذن «الظهور فوق التطبيقات التانية»، وإشعار ثابت صغير. تقدر تخفيها مؤقتًا بسحبها على ✕.':'مقفولة. لما تشغّلها هتروح لإعدادات أندرويد تدي الإذن مرة واحدة.')+'</p>'
+      +(ui.hbnote?'<div class="msg'+(ui.hbwarn?' warn':'')+'" role="status">'+esc(ui.hbnote)+'</div>':'')+'</section>';
+    var W=st.widget||{},none=!WOPT.some(function(o){return W[o[0]]!==false});
+    h+='<section class="card"><h2>ويدجت الإحصائيات</h2><p class="hint">اختار اللي يظهر فيها:</p>'
+      +WOPT.map(function(o){return '<label class="tgl wck" for="w-'+o[0]+'"><span>'+o[1]+'</span><input type="checkbox" id="w-'+o[0]+'" data-set="widget.'+o[0]+'" data-rr="1" style="width:22px;height:22px;flex:none;accent-color:var(--accent);margin:0"'+(W[o[0]]!==false?' checked':'')+'></label>'}).join('')
+      +(none?'<p class="hint warn">مفيش حاجة مختارة: الويدجت هتقول «اختار اللي يظهر من الإعدادات.»</p>':'')
+      +(W.prayer!==false&&!(st.prayer&&st.prayer.on)?'<p class="hint">«الصلاة الجاية» بتظهر لما الصلاة تبقى شغالة من الإعدادات › الصلاة.</p>':'')
+      +'<p class="hint">بتتحدّث لوحدها كل ما تعلّم على حاجة. دوسة على أي جزء تفتح شاشته.</p></section>';
+    h+='<section class="card"><h2>إزاي تحط الويدجت</h2><p class="hint">دوس مطوّل على مكان فاضي في الشاشة الرئيسية، ثم «الأدوات» أو Widgets، ودوّر على «يومي». فيه: الشات (4×2)، والإحصائيات (4×2)، والرقم الصغير (2×2).</p>'
+      +'<p class="hint">الويدجت مش بيقبل كتابة جواه (قاعدة من أندرويد). «اسأل…» بتفتح نافذة شات صغيرة فوق الشاشة الرئيسية من غير ما يفتح التطبيق كله.</p></section>';
+    return h}
+  function hbStart(){var H=hbH();if(!H)return;H.bubble({on:true}).then(function(r){HB.on=!!(r&&r.ok);keep(function(){ui.hbnote=HB.on?'الفقاعة اشتغلت':'ما قدرتش أشغّل الفقاعة.';ui.hbwarn=!HB.on})})}
+  $('view').addEventListener('change',function(ev){if(ev.target.id!=='hb-on')return;var H=hbH();if(!H)return;
+    if(!ev.target.checked){H.bubble({on:false}).then(function(){HB.on=false;keep(function(){ui.hbnote='';ui.hbwarn=false})});return}
+    if(HB.perm)return hbStart();
+    ev.target.checked=false;
+    confirmDel('محتاج إذن من أندرويد','عشان الفقاعة تظهر فوق أي تطبيق، أندرويد محتاج إذن «الظهور فوق التطبيقات التانية». هتفتح لك شاشة الإذن، فعّله وارجع.',function(){ui.hbwait=true;H.askOverlay()},'افتح الإذن');
+    var no=$('dlg-no');if(no)no.textContent='مش دلوقتي'});
+  // راجع من شاشة الإذن بتاعة أندرويد
+  document.addEventListener('visibilitychange',function(){if(document.hidden||!ui.hbwait)return;ui.hbwait=false;var H=hbH();if(!H)return;
+    H.bubbleStatus().then(function(r){HB.perm=!!(r&&r.perm);if(HB.perm)hbStart();else keep(function(){ui.hbnote='من غير الإذن الفقاعة مش هتظهر';ui.hbwarn=true})})});
+  if(location.hash==='#phoneai')setTimeout(function(){go('phoneai')},0);
 
   render();
 })();

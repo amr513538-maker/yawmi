@@ -4,4 +4,10 @@
     <string name="title_activity_main">يومي</string>
     <string name="package_name">com.mazen.yawmi</string>
     <string name="custom_url_scheme">com.mazen.yawmi</string>
+    <string name="w_chat_name">شات يومي</string>
+    <string name="w_chat_desc">آخر رد من المساعد، و«اسأل…» بتفتح شات صغير</string>
+    <string name="w_stats_name">إحصائيات يومي</string>
+    <string name="w_stats_desc">رقم النهارده، الوجبات، البلوك، الكورس، والصلاة الجاية</string>
+    <string name="w_score_name">رقم يومي</string>
+    <string name="w_score_desc">رقم النهارده بس</string>
 </resources>

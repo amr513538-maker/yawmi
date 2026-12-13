@@ -231,4 +231,20 @@ const phone = {};
   };
 });
 
-window.YawmiNative = { phone, listen, unlisten, locate, sync, test, plan, timer, timerAction, backup, backupDue, status, ask, exit, isNative: native };
+// المرحلة 4ب: الفقاعة ونافذة الشات الصغيرة والويدجت (HomePlugin.java)
+const YawmiHome = registerPlugin('YawmiHome');
+const home = {};
+['launch', 'bubbleStatus', 'askOverlay', 'bubble', 'widgets', 'openMain', 'closeMini'].forEach((m) => {
+  home[m] = async (o) => {
+    if (!native()) return { native: false };
+    try {
+      return Object.assign({ native: true, ok: true }, await YawmiHome[m](o || {}));
+    } catch (e) {
+      return { native: true, ok: false, error: String((e && (e.message || e.code)) || e) };
+    }
+  };
+});
+// التطبيق اتفتح من ويدجت أو من الفقاعة وهو شغال أصلًا
+home.onLaunch = (cb) => { if (native()) YawmiHome.addListener('launch', (d) => { try { cb(d || {}); } catch (e) {} }); };
+
+window.YawmiNative = { phone, home, listen, unlisten, locate, sync, test, plan, timer, timerAction, backup, backupDue, status, ask, exit, isNative: native };

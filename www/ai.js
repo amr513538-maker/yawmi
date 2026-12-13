@@ -198,7 +198,7 @@
     me.P.user(me.s,parts);return me.P.call(me.s,me.key,me.model).then(function(r){return me.loop(r,0)},function(e){
       H.length=L;if(last&&H[L-1]===last){var k=last.parts?'parts':'content';if(Array.isArray(last[k]))last[k].length=lastLen}throw e})};
   // ok: id→true للي اتوافق عليه. بترجّع اللي اتعمل (سجل) والرد بعده
-  Chat.prototype.decide=function(ok,edit){var me=this,W=me.wait;if(!W)return Promise.resolve({text:'',stale:true});me.wait=null;var done=[];
+  Chat.prototype.decide=function(ok,edit){var me=this,W=me.wait;me.key=me.key||getKey(me.prov);if(!W)return Promise.resolve({text:'',stale:true});me.wait=null;var done=[];
     // واحدة ورا التانية بالترتيب: أفعال التليفون (X.act) بتفتح تطبيق تاني، ومالهاش «ارجع فيه»
     var chain=Promise.resolve();
     W.pend.forEach(function(p){chain=chain.then(function(){if(edit&&edit[p.id])p.P=edit[p.id];var X=tool(p.name);
@@ -209,6 +209,12 @@
     return chain.then(function(){me.P.results(me.s,W.out);return me.P.call(me.s,me.key,me.model).then(function(r){return me.loop(r,W.n+1)}).then(function(x){x.done=done;return x},function(e){e.done=done;throw e})})};
   Chat.prototype.cancel=function(){var W=this.wait;if(!W)return;this.wait=null;W.pend.forEach(function(p){p.st='no';W.out[p.i]=slot(p,{rejected:true,note:'المستخدم بعت رسالة جديدة من غير ما يرد'})});this.P.results(this.s,W.out)};
   Chat.prototype.size=function(){return hist(this.s).length};
+  // حفظ المحادثة عشان تكمل بين الشات الصغير (الفقاعة/الويدجت) والتطبيق: المرفقات بتتشال (كبيرة) والنصوص الطويلة بتتقص
+  function lite(x){if(Array.isArray(x))return x.map(lite);if(!isObj(x))return x;
+    if(x.inlineData||x.fileData||x.image_url||x.input_audio||x.file||(x.source&&(x.type==='image'||x.type==='document')))return x.type?{type:'text',text:'[مرفق]'}:{text:'[مرفق]'};
+    var o={};Object.keys(x).forEach(function(k){var v=x[k];o[k]=k==='text'&&typeof v==='string'&&v.length>4000?v.slice(0,4000)+' […]':lite(v)});return o}
+  Chat.prototype.dump=function(){return{prov:this.prov,model:this.model,s:lite(this.s),wait:this.wait?lite(this.wait):null}};
+  Chat.load=function(o){var c=new Chat();if(isObj(o)&&o.prov===c.prov&&o.model===c.model&&isObj(o.s)&&Array.isArray(hist(o.s))){c.s=o.s;if(isObj(o.wait)&&Array.isArray(o.wait.pend)&&Array.isArray(o.wait.out))c.wait=o.wait}return c};
 
   // جرّب المفتاح: طلب صغير من غير أدوات
   function test(p,key,model){p=p||conf().prov;key=key||getKey(p);model=model||modelOf(p);if(!key)return Promise.reject(new Error('حط المفتاح الأول.'));

@@ -37,3 +37,6 @@
 .phone>.ov .dlg{width:100%;max-width:340px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:var(--r);padding:20px;display:flex;flex-direction:column;gap:12px}
 .phone>.ov .dlg h2{margin:0;font-size:18px}.phone>.ov .dlg p{margin:0;color:var(--muted);font-size:14px}.phone>.ov .acts{display:flex;gap:8px}
 .phone>.ov .btn{flex:1;min-height:46px;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:10px;font:inherit;font-weight:700;cursor:pointer}.phone>.ov .btn.del{background:var(--accent);border-color:var(--accent);color:var(--on)}
+/* نافذة الشات الصغيرة (فوق التطبيقات أو الشاشة الرئيسية) */
+.ai-full{margin:0 12px 12px;min-height:44px;border:0;background:none;color:var(--accent);font:inherit;font-weight:700;text-decoration:underline;cursor:pointer}
+.mini-ph .ai-sh{height:62%}

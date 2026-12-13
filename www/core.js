@@ -55,6 +55,8 @@
     prayer:{on:true,src:'gps',gov:'cairo',lat:null,lng:null,fix:'',nt:{fajr:true,dhuhr:true,asr:true,maghrib:true,isha:true}},
     // المساعد: المزوّد والموديل والإرسال بالصوت. المفتاح نفسه في yawmi-ai-key لوحده (برّه النسخة الاحتياطية)
     ai:{prov:'gemini',model:{claude:'claude-opus-5-5',or:''},auto:false,phone:{cal:false,health:false,usage:false,alarm:false,dev:false,msg:false}},
+    // ويدجت الإحصائيات: اللي يظهر فيها
+    widget:{score:true,meals:true,block:true,course:true,prayer:true},
     dayEnd:180,exc:[],timer:{warn:10,ask:240,prompt:true},
     shop:[],
     cdef:{steps:['مشاهدة الدرس','تطبيق عملي','تلخيص الدرس'],per:1,cats:['محاسبة','لغات','تقنية']},
@@ -332,10 +334,10 @@
   function lastTest(id,k){var ks=dayKeys().filter(function(x){return x<k}).reverse();for(var i=0;i<ks.length&&i<400;i++){var g=day(ks[i]).gw;if(isObj(g)&&isObj(g.test)&&isObj(g.test[id])&&g.test[id].w>0)return{d:ks[i],w:+g.test[id].w,r:+g.test[id].r}}return null}
   function e1rm(w,r){return w*(1+r/30)}
   function trainVol(s){var v={},f={};MUO.forEach(function(m){v[m]=0;f[m]=0});s.week.forEach(function(di){var d=s.days[di];if(!d)return;var seen={};d.ex.forEach(function(e){var x=EXDB[e.id];if(!x)return;v[x.m]+=+e.s||0;seen[x.m]=1});Object.keys(seen).forEach(function(m){f[m]++})});return{v:v,f:f}}
-  function exportAll(){var data={};try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yawmi')===0&&k!=='yawmi-bk'&&k!=='yawmi-ai-key')data[k]=localStorage.getItem(k)}}catch(e){}return{yawmiBackup:1,at:new Date().toISOString(),data:data}}
+  function exportAll(){var data={};try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yawmi')===0&&k!=='yawmi-bk'&&k!=='yawmi-ai-key'&&k!=='yawmi-ai-chat')data[k]=localStorage.getItem(k)}}catch(e){}return{yawmiBackup:1,at:new Date().toISOString(),data:data}}
   function validBackup(o){return !!(o&&o.yawmiBackup===1&&o.data&&typeof o.data==='object'&&typeof o.data[K.set]==='string')}
   function wipe(keepKey){var ks=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yawmi')===0&&!(keepKey&&k==='yawmi-ai-key'))ks.push(k)}ks.forEach(function(k){localStorage.removeItem(k)})}catch(e){}changed('all')}
-  function importAll(o){if(!validBackup(o))return false;wipe(true);try{Object.keys(o.data).forEach(function(k){if(k.indexOf('yawmi')===0&&k!=='yawmi-ai-key')localStorage.setItem(k,o.data[k])})}catch(e){return false}changed('all');return true}
+  function importAll(o){if(!validBackup(o))return false;wipe(true);try{Object.keys(o.data).forEach(function(k){if(k.indexOf('yawmi')===0&&k!=='yawmi-ai-key'&&k!=='yawmi-ai-chat')localStorage.setItem(k,o.data[k])})}catch(e){return false}changed('all');return true}
 
   // ---- الشكل: كل شاشة بتنادي ده أول ما تفتح
   function applyLook(){var st=settings(),p=document.getElementById('phone');if(p){p.dataset.look=st.look||'1';p.dataset.font=st.font||'m'}return st}
