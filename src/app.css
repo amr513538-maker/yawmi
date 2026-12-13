@@ -116,3 +116,19 @@ h1,h2,h3,.card.hero,.bk-h,.mh,.brow,.brow b,.brow small,.tile2 b,.tile2 small{ov
 .switch:not(:checked){background:var(--muted)}
 .list li>span:first-child,.log li>span:first-child{min-width:0;flex:1 1 auto;overflow-wrap:anywhere}.list li>span+span,.log li>span+span{flex:none}
 .items .pray .pi{font-size:15px}
+/* اليوم: «يومك فاضي» و«أول خطوات ليك» (src/today.js) */
+.tl .emp{display:block;list-style:none}
+.emp-c{text-align:center;padding:20px 14px}
+.emp-ic{font-size:40px;line-height:1}
+.emp-c h2{margin:8px 0 4px;font:var(--w) 17px var(--display)}
+.emp-c p{margin:0;color:var(--muted);font-size:14px}
+.emp-a{display:grid;gap:8px;margin-top:12px;text-align:right}
+.emp-a .btn{display:flex;gap:10px;align-items:center;justify-content:flex-start;min-height:56px;font-weight:400;padding:8px 12px;width:100%}
+.emp-a .btn span{flex:1;text-align:right}.emp-a .btn b{display:block;font-weight:700}.emp-a .btn small{display:block;color:var(--muted);font-size:12.5px}
+.gd h2{margin:0 0 6px;font:var(--w) 16px var(--display)}.gd h2 small{color:var(--muted);font-weight:400;font-size:13px}
+.gd-r{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.gd-r:first-of-type{border-top:0}
+.gd-r i{font-style:normal;width:24px;height:24px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-size:13px;flex:none}
+.gd-r.ok i{background:var(--accent);border-color:var(--accent);color:var(--on)}.gd-r.ok span{color:var(--muted);text-decoration:line-through}
+.gd-r .btn{margin-inline-start:auto;min-height:38px;padding:0 12px;font-size:13px}
+.gd-ok{margin:8px 0 0;font-weight:700;color:var(--accent)}
+.gd-x{width:100%;margin-top:8px;min-height:40px}

@@ -230,10 +230,10 @@ button.tagb{cursor:pointer;border-style:dashed}
     }
     var sc=score();
     var smn=view===C.today?sleptMin():null,sw=smn!==null&&smn<Y.sleepMin(S)?'<p class="slw" role="status">نومك امبارح '+slDur(smn)+'، أقل من '+slDur(Y.sleepMin(S))+'.</p>':'';
-    $('sum').innerHTML=sw+(sc.n?'<div class="sum-h"><h2>الرقم اليومي</h2><b>'+sc.s+' من 100</b></div><div class="bar"><i style="width:'+sc.s+'%"></i></div><div class="chips">'+sc.chips+'</div>'
+    guide();$('sum').innerHTML=sw+(sc.n?'<div class="sum-h"><h2>الرقم اليومي</h2><b>'+sc.s+' من 100</b></div><div class="bar"><i style="width:'+sc.s+'%"></i></div><div class="chips">'+sc.chips+'</div>'
       :'<div class="sum-h"><h2>الرقم اليومي</h2><b>–</b></div><p style="margin:0;font-size:13px">مفيش علامات في اليوم ده.</p>');
     var h='';
-    if(!B.length)h='<li class="gap"><span></span><span class="rail"></span><span class="gtx">مفيش بلوكات لليوم ده. ضيفها من الإعدادات.</span></li>';
+    if(!B.some(function(o){return !o.b.pre}))h=emptyHtml(type,rel);
     B.forEach(function(o,i){var b=o.b;
       if(i&&b.s-B[i-1].b.e>0)h+='<li class="gap"><span></span><span class="rail"></span><span class="gtx">فاصل '+dur(b.s-B[i-1].b.e)+'</span></li>';
       var s=state(i),it=itemsOf(i),ct=it.filter(function(q){return q.x.k!=='pray'}),dn;if(!ct.length)ct=it;dn=ct.filter(function(q){return done(q.x)}).length;var missed=left(i),isOpen=open[b.id]!==undefined?open[b.id]:defOpen(i),bt=rel===0&&b.timer&&i!==ni,brun=bt&&running(b.id),bel=bt?elapsed(b.id):0;
@@ -275,6 +275,35 @@ button.tagb{cursor:pointer;border-style:dashed}
 
   // ---- صحيت: ساعة الصحيان الحقيقية في أول بلوك. مدة النوم من Y.record (نفس رقم المتابعة)، ومهمة «صحيان» بتتعلم لوحدها
   var wkPick=false;
+  // ---- يومك فاضي: مفيش ولا بلوك لنوع اليوم ده
+  function emptyHtml(type,rel){var other=type==='off'?'work':'off',oN=Y.blocks(other,S).length,tn=type==='off'?'أيام الأجازة':'أيام الشغل',on=other==='off'?'يوم الأجازة':'يوم الشغل';
+    if(rec.restDay)return '<li class="emp"><div class="card emp-c"><div class="emp-ic" aria-hidden="true">😌</div><h2>يوم راحة</h2><p>مفيش مهام النهارده، والرقم اليومي مش بيتحسب. استمتع بيومك.</p><button type="button" class="btn" data-emp="undo">رجّع الاختيارات</button></div></li>';
+    return '<li class="emp"><div class="card emp-c"><div class="emp-ic" aria-hidden="true">🗓️</div><h2>'+(rel===0?'النهارده لسه فاضي':'اليوم ده فاضي')+'</h2><p>مفيش أي بلوك متخطط لـ'+tn+'. اختار تبدأ إزاي:</p><div class="emp-a">'
+      +(oN?'<button type="button" class="btn" data-emp="copy">📋<span><b>استخدم جدول '+on+'</b><small>'+esc(Y.blocks(other,S).map(function(b){return b.n}).slice(0,4).join('، '))+'. هيتنسخ لكل '+tn+'، وتقدر تعدّله بعدين.</small></span></button>':'')
+      +'<button type="button" class="btn" data-emp="add">➕<span><b>ضيف بلوك بنفسك</b><small>اختار الاسم والوقت والمهام من الإعدادات.</small></span></button>'
+      +(rel>=0?'<button type="button" class="btn" data-emp="rest">😌<span><b>خلّيه يوم راحة</b><small>من غير مهام، والرقم اليومي مش هيتحسب.</small></span></button>':'')
+      +'<button type="button" class="btn" data-emp="ai">✦<span><b>اسأل المساعد يخطط يومك</b><small>هيقترح بلوكات وإنت توافق عليها.</small></span></button></div></div></li>'}
+  function empAct(a){var type=D.type,other=type==='off'?'work':'off';
+    if(a==='copy')Y.confirm('تنسخ جدول '+(other==='off'?'يوم الأجازة':'يوم الشغل')+'؟','البلوكات هتتنسخ لكل '+(type==='off'?'أيام الأجازة':'أيام الشغل')+'، وتقدر تعدّلها من الإعدادات › البلوكات.',function(){var st=Y.settings();st.sched[type]=Y.clone(st.sched[other]).map(function(b){b.id=Y.uid();b.tasks=(b.tasks||[]).map(function(x){x.id=Y.uid();return x});return b});Y.store(Y.K.set,st);render()},'انسخ');
+    else if(a==='add'){try{window.parent.postMessage({yawmiNav:'prefs',sub:'blocks-'+type},'*')}catch(e){}}
+    else if(a==='rest'){rec.restDay=true;saveDay();render()}
+    else if(a==='undo'){delete rec.restDay;saveDay();render()}
+    else if(a==='ai'){try{window.parent.postMessage({yawmiAsk:'خطط لي يومي النهارده واقترح بلوكات'},'*')}catch(e){}}}
+  // ---- أول خطوات ليك (بعد أسئلة البداية بس)
+  function gGet(){try{var g=JSON.parse(localStorage.getItem('yawmi-guide')||'null');return g&&typeof g==='object'?g:null}catch(e){return null}}
+  function gState(){var ks=Y.dayKeys(),task=false,meal=false;ks.forEach(function(k){var d=Y.day(k);if(d.on.some(function(id){return id.indexOf('t:')===0}))task=true;if(Object.keys(d.ate).some(function(i){return d.ate[i]}))meal=true});
+    var ai=false;try{ai=!!localStorage.getItem('yawmi-ai-chat')||!!localStorage.getItem('yawmi-ai-chats')}catch(e){}return{task:task,meal:meal,ai:ai}}
+  function guide(){var el=$('guide'),g=gGet(),show=view===C.today&&g&&g.on&&!g.hide;
+    if(!show){if(el)el.remove();return}
+    if(!el){el=document.createElement('section');el.id='guide';el.className='card gd';el.setAttribute('aria-label','أول خطوات ليك');$('sum').parentNode.insertBefore(el,$('sum'))}
+    var st=gState(),rows=[['q',true,'جاوبت على الأسئلة ويومك اتبنى',''],['task',st.task,'علّم أول مهمة خلصتها في بلوك','وريني'],['meal',st.meal,'سجّل أول وجبة','سجّل'],['ai',st.ai,'جرّب ✦ اسأل المساعد','جرّب']],n=rows.filter(function(r){return r[1]}).length;
+    el.innerHTML='<h2>أول خطوات ليك <small>· '+n+' من 4</small></h2>'+rows.map(function(r){return '<div class="gd-r'+(r[1]?' ok':'')+'"><i aria-hidden="true">'+(r[1]?'✓':'')+'</i><span>'+r[2]+'</span>'+(!r[1]&&r[3]?'<button type="button" class="btn" data-gd="'+r[0]+'">'+r[3]+'</button>':'')+'</div>'}).join('')
+      +(n===4?'<p class="gd-ok">تمام! كده عرفت يومي. 👏</p>':'')+'<button type="button" class="btn gd-x" data-gd="hide">'+(n===4?'اقفل':'خبّي الخطوات دي')+'</button>'}
+  function gdAct(a){if(a==='hide'){var g=gGet()||{};g.hide=true;try{localStorage.setItem('yawmi-guide',JSON.stringify(g))}catch(e){}guide();return}
+    if(a==='task'){var t=-1;B.forEach(function(o,i){if(t<0&&!o.b.pre&&o.items.some(function(x){return x.k!=='pray'}))t=i});if(t<0)return;var n=nowIdx();if(n>-1&&B[n].items.length)t=n;open[B[t].b.id]=true;render();var el=document.querySelector('[data-open="'+B[t].b.id+'"]');if(el)try{el.scrollIntoView({block:'center'});el.focus()}catch(e){}return}
+    if(a==='meal'){try{window.parent.location.hash='food'}catch(e){}return}
+    if(a==='ai'){try{window.parent.postMessage({yawmiAsk:''},'*')}catch(e){}}}
+  document.querySelector('.body').addEventListener('click',function(ev){var t=ev.target.closest('[data-emp],[data-gd]');if(!t)return;if(t.dataset.emp)empAct(t.dataset.emp);else gdAct(t.dataset.gd)});
   function plH(n){return n===1?'ساعة':(n===2?'ساعتين':(n<=10?n+' ساعات':n+' ساعة'))}
   function plM(n){return n===1?'دقيقة':(n===2?'دقيقتين':(n<=10?n+' دقايق':n+' دقيقة'))}
   function slDur(m){var h=Math.floor(m/60),mm=m%60;return !h?plM(mm):(mm===0?plH(h):(mm===30?plH(h)+' ونص':plH(h)+' و'+plM(mm)))}

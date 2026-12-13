@@ -3,6 +3,12 @@
   var pad=function(n){return String(n).padStart(2,'0')};
   var COL=['#0f7a5c','#2563eb','#c2410c','#7c3aed','#be123c','#0e7490','#64748b'];
   var K={set:'yawmi-set2',food:'yawmi-food2',lib:'yawmi4-lib',dash:'yawmi-dash',day:'yawmi-day-'};
+  // أول مرة تنزيل؟ yawmi-onb: old = تليفون كان عليه بيانات قبل التحديث ده (البيانات زي ما هي)، new = تنزيل جديد لسه ما جاوبش على أسئلة البداية، done = جاوب
+  var ONB='yawmi-onb';
+  (function(){try{if(localStorage.getItem(ONB))return;var any=false;for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yawmi')===0){any=true;break}}localStorage.setItem(ONB,any?'old':'new')}catch(e){}})();
+  function onb(v){try{if(v)localStorage.setItem(ONB,v);return localStorage.getItem(ONB)||'old'}catch(e){return 'old'}}
+  // تنزيل جديد: من غير الأوزان والكورسات اللي كانت مثال
+  function fresh(){return onb()!=='old'}
   function uid(){return 'x'+Math.random().toString(36).slice(2,8)}
   function clone(o){return JSON.parse(JSON.stringify(o))}
   function isObj(v){return !!v&&typeof v==='object'&&!Array.isArray(v)}
@@ -143,7 +149,7 @@
     return (m.opts[i]||m.opts[0]||[]).concat(rec.extra[m.id]||[]).filter(function(q){return foodById(q[0],f)}).map(function(q){return foodLabel(foodById(q[0],f),q[1])}).join(' + ')}
   function normLib(db){db.courses=db.courses.filter(function(c){return isObj(c)&&c.id});db.log=arr(db.log).filter(function(l){return isObj(l)&&typeof l.d==='string'});
     db.courses.forEach(function(c){c.days=arr(c.days);c.secs=arr(c.secs).filter(isObj);c.total=numv(c.total,0);c.done=numv(c.done,0);if(isObj(c.vid))Object.keys(c.vid).forEach(function(i){if(!isObj(c.vid[i]))delete c.vid[i]});if(c.words!==undefined)c.words=arr(c.words).filter(isObj)});db.log.forEach(function(l){l.ms=numv(l.ms,0);l.n=numv(l.n,0)});return db}
-  function lib(){var db=load(K.lib,null);if(db&&Array.isArray(db.courses))return normLib(db);var T=clock().today,c=function(id,name,cat,col,days,lang){return{id:id,name:name,platform:'',teacher:'',link:'',cat:cat,path:'',color:COL[col],lang:!!lang,secs:[],total:0,hours:0,done:0,days:days,per:1,target:'',start:T,status:'active'}};
+  function lib(){var db=load(K.lib,null);if(db&&Array.isArray(db.courses))return normLib(db);if(fresh())return{courses:[],log:[]};var T=clock().today,c=function(id,name,cat,col,days,lang){return{id:id,name:name,platform:'',teacher:'',link:'',cat:cat,path:'',color:COL[col],lang:!!lang,secs:[],total:0,hours:0,done:0,days:days,per:1,target:'',start:T,status:'active'}};
     db={courses:[c('acc','المحاسبة','محاسبة',0,[6,1,3]),c('eng','الإنجليزي','لغات',1,[0,2,4],true)],log:[]};try{localStorage.setItem(K.lib,JSON.stringify(db))}catch(e){}return db}
   function libToday(k,st){var db=lib();st=st||settings();
     var dw=toDate(k).getDay(),c=studySlot(typeOf(k,st),st)?(db.courses.filter(function(x){return x.status==='active'&&x.days.indexOf(dw)>-1})[0]||null):null,lg=db.log.filter(function(l){return l.d===k}),own=c?lg.filter(function(l){return l.id===c.id}):lg;
@@ -259,8 +265,8 @@
         var b=dayItems(k,st).blocks.filter(function(o){return o.b.id===id})[0],end=dayEndAt(k,st),be=b?toDate(k).getTime()+b.b.e*60000:end;
         var cap=Math.min(now,t.start<be?be:end);t.acc=(t.acc||0)+Math.max(0,cap-t.start);t.start=0;ch=true;n++});
       if(ch)store(K.day+k,d)});return n}
-  function weights(){var d=load(K.dash,null),w=d&&Array.isArray(d.w)?d.w.filter(function(x){return isObj(x)&&typeof x.d==='string'&&isFinite(+x.v)&&+x.v>0}).map(function(x){return{d:x.d,v:+x.v}}):[];return w.length?w:[{d:'2026-11-21',v:68},{d:'2026-12-11',v:72}]}
-  function weight(){var w=weights();return w[w.length-1].v}
+  function weights(){var d=load(K.dash,null),w=d&&Array.isArray(d.w)?d.w.filter(function(x){return isObj(x)&&typeof x.d==='string'&&isFinite(+x.v)&&+x.v>0}).map(function(x){return{d:x.d,v:+x.v}}):[];return w.length||fresh()?w:[{d:'2026-11-21',v:68},{d:'2026-12-11',v:72}]}
+  function weight(){var w=weights();return w.length?w[w.length-1].v:0}
 
   // ---- النسخ الاحتياطي: كل مفاتيح يومي
   // النوم: 7 ساعات حد أدنى (Watson 2015)، الإعداد بيزوّد بس. القيمة المتخزنة ما بتتغيرش، بتتقري بالحد الأدنى
@@ -335,11 +341,12 @@
   function e1rm(w,r){return w*(1+r/30)}
   function trainVol(s){var v={},f={};MUO.forEach(function(m){v[m]=0;f[m]=0});s.week.forEach(function(di){var d=s.days[di];if(!d)return;var seen={};d.ex.forEach(function(e){var x=EXDB[e.id];if(!x)return;v[x.m]+=+e.s||0;seen[x.m]=1});Object.keys(seen).forEach(function(m){f[m]++})});return{v:v,f:f}}
   // برّه النسخة الاحتياطية: مفتاح المساعد، المحادثة، الروتينات، وأسامي الشاشة المستخبية
-  var NOEXP=['yawmi-ai-key','yawmi-ai-local','yawmi-ai-chat','yawmi-ai-chats','yawmi-ai-routines','yawmi-ai-masks'];
+  var NOEXP=['yawmi-auth','yawmi-owner','yawmi-onb','yawmi-guide','yawmi-authcfg','yawmi-ai-key','yawmi-ai-local','yawmi-ai-chat','yawmi-ai-chats','yawmi-ai-routines','yawmi-ai-masks'];
   function exportAll(){var data={};try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yawmi')===0&&k!=='yawmi-bk'&&NOEXP.indexOf(k)<0)data[k]=localStorage.getItem(k)}}catch(e){}return{yawmiBackup:1,at:new Date().toISOString(),data:data}}
   function validBackup(o){return !!(o&&o.yawmiBackup===1&&o.data&&typeof o.data==='object'&&typeof o.data[K.set]==='string')}
-  function wipe(keepKey){var ks=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yawmi')===0&&!(keepKey&&k==='yawmi-ai-key'))ks.push(k)}ks.forEach(function(k){localStorage.removeItem(k)})}catch(e){}changed('all')}
-  function importAll(o){if(!validBackup(o))return false;wipe(true);try{Object.keys(o.data).forEach(function(k){if(k.indexOf('yawmi')===0&&NOEXP.indexOf(k)<0)localStorage.setItem(k,o.data[k])})}catch(e){return false}
+  var KEEP=['yawmi-auth','yawmi-owner','yawmi-onb','yawmi-authcfg'];
+  function wipe(keepKey){var ks=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yawmi')===0&&KEEP.indexOf(k)<0&&!(keepKey&&k==='yawmi-ai-key'))ks.push(k)}ks.forEach(function(k){localStorage.removeItem(k)})}catch(e){}if(!keepKey)onb('new');changed('all')}
+  function importAll(o){if(!validBackup(o))return false;wipe(true);try{Object.keys(o.data).forEach(function(k){if(k.indexOf('yawmi')===0&&NOEXP.indexOf(k)<0)localStorage.setItem(k,o.data[k])})}catch(e){return false}if(onb()==='new')onb('done');
     // التحكم في الشاشة والصلاحيات الحساسة ما بيرجعوش من ملف: بيتفتحوا من الإعدادات بس (بتأكيد ورقم سري)
     try{var st=JSON.parse(localStorage.getItem(K.set)||'null');if(st&&st.ai&&st.ai.ctl&&typeof st.ai.ctl==='object'){st.ai.ctl.on=false;st.ai.ctl.sens={bank:false,pass:false,otp:false,sms:false,sec:false};localStorage.setItem(K.set,JSON.stringify(st))}}catch(e){}changed('all');return true}
 
@@ -366,5 +373,5 @@
 
   window.Y={dmy:dmy,enhanceDates:enhanceDates,confirm:confirmBox,K:K,COL:COL,uid:uid,clone:clone,load:load,store:store,key:key,toDate:toDate,addDays:addDays,fmt:fmt,B:B,tk:tk,defaults:defaults,settings:settings,foodDefaults:foodDefaults,food:food,
     clock:clock,natural:natural,typeOf:typeOf,setType:setType,blocks:blocks,gymBlock:gymBlock,mealBlocks:mealBlocks,studySlot:studySlot,day:day,saveDay:saveDay,dayKeys:dayKeys,hasData:hasData,snap:snap,planOf:planOf,closeStale:closeStale,dayEndAt:dayEndAt,notifPlan:notifPlan,courseLog:courseLog,plural:plural,prayTimes:prayTimes,prayPlace:prayPlace,prayScore:prayScore,num:num,courseMark:courseMark,mealsOf:mealsOf,supsOf:supsOf,
-    lib:lib,libToday:libToday,mealLabel:mealLabel,foodById:foodById,foodLabel:foodLabel,frac:frac,libItem:libItem,dayItems:dayItems,isDone:isDone,setDone:setDone,record:record,weight:weight,weights:weights,sleepMin:sleepMin,EXDB:EXDB,MUS:MUS,MUO:MUO,exImg:exImg,TRPRE:TRPRE,trainSys:trainSys,trainDay:trainDay,trainVol:trainVol,lastTest:lastTest,e1rm:e1rm,gwDone:gwDone,cleanSys:cleanSys,prepItems:prepItems,prepState:prepState,gainBand:gainBand,weeksTo:weeksTo,exportAll:exportAll,validBackup:validBackup,importAll:importAll,wipe:wipe,applyLook:applyLook,changed:changed};
+    lib:lib,libToday:libToday,mealLabel:mealLabel,foodById:foodById,foodLabel:foodLabel,frac:frac,libItem:libItem,dayItems:dayItems,isDone:isDone,setDone:setDone,record:record,weight:weight,weights:weights,sleepMin:sleepMin,EXDB:EXDB,MUS:MUS,MUO:MUO,exImg:exImg,TRPRE:TRPRE,trainSys:trainSys,trainDay:trainDay,trainVol:trainVol,lastTest:lastTest,e1rm:e1rm,gwDone:gwDone,cleanSys:cleanSys,prepItems:prepItems,prepState:prepState,gainBand:gainBand,weeksTo:weeksTo,exportAll:exportAll,validBackup:validBackup,importAll:importAll,wipe:wipe,onb:onb,fresh:fresh,B:B,tk:tk,applyLook:applyLook,changed:changed};
 })();

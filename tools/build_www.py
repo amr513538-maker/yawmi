@@ -238,6 +238,10 @@ p.rep("['prayer','الصلاة',","['ctl','المساعد يتحكم في الش
 p.rep("function render(){var f={phoneai:pPhoneAI,","function render(){var f={ctl:pCtl,phoneai:pPhoneAI,")
 p.rep("  function go(p){if(p==='ai'){","  function go(p){if(p==='ctl'){ui.ctnote='';ui.ctq='';ui.ctwq='';ui.ctrq='';ui.ctlq='';ui.ctall=false;ui.ctlall=false;ctRead()}if(p==='ai'){")
 i=p.js.rindex(END); p.js=p.js[:i]+'\n'+rd('src/ctl_set.js')+p.js[i:]
+# الحساب (الدخول بجوجل): أول صفحة في الإعدادات
+p.rep("var PAGES=[['days',","var PAGES=[['acct','الحساب','حساب جوجل والخروج منه','حساب جوجل جيميل ايميل خروج تسجيل دخول اطلع'],['days',")
+p.rep("function render(){var f={ctl:pCtl,","function render(){var f={acct:pAcct,ctl:pCtl,")
+i=p.js.rindex(END); p.js=p.js[:i]+'\n'+rd('src/acct_set.js')+p.js[i:]
 shell('settings',p.js+rd('src/zoom.js'),'الإعدادات',css=('train.css','notif_days.css'))
 print('built today, food, settings')
 
@@ -475,7 +479,7 @@ p.sub(r"\n    else if\(a==='fix'\)keep\(function\(\)\{st\.fixes\[k\]=true;save\(
 p.rep("  $('view').addEventListener('change',function(ev){var t=ev.target;if(!t.dataset.pic||!t.files||!t.files[0])return;try{ui.pics[t.dataset.pic]=URL.createObjectURL(t.files[0])}catch(e){}keep(function(){})});\n","")
 p.rep(",merr:'',pics:{}};",",merr:''};")
 shell('progress','var YW=window.Y;\n'+p.js,'المتابعة',css=('progress_train.css',))
-for f in ['core.js','prayer.js','ai.js','ai_phone.js','ai_screen.js','ai_ui.js','home.js','ai.css','office.js','app.css','train.css','progress_train.css','food_prov.css','food_protein.css','food_lib.css','notif_days.css','foodlib.js']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
+for f in ['start.js','start.css','core.js','prayer.js','ai.js','ai_phone.js','ai_screen.js','ai_ui.js','home.js','ai.css','office.js','app.css','train.css','progress_train.css','food_prov.css','food_protein.css','food_lib.css','notif_days.css','foodlib.js']: shutil.copy(os.path.join(R,'src',f),os.path.join(R,'www',f))
 # صور التمارين (Free Exercise DB، ملكية عامة): src/ex → www/ex
 os.makedirs(os.path.join(R,'www','ex'),exist_ok=True)
 for f in sorted(os.listdir(os.path.join(R,'src','ex'))):

@@ -285,4 +285,18 @@ local.on = (ev, cb) => {
   return { remove() { gone = true; if (sub) sub.remove(); } };
 };
 
-window.YawmiNative = { phone, home, screen, local, listen, unlisten, locate, sync, test, plan, timer, timerAction, backup, backupDue, status, ask, exit, isNative: native };
+// الدخول بحساب جوجل (GoogleAuthPlugin.java). config بيقول لو الدخول متظبط في النسخة دي
+const GoogleAuth = registerPlugin('GoogleAuth');
+const auth = {};
+['config', 'signIn', 'signOut'].forEach((m) => {
+  auth[m] = async (o) => {
+    if (!native()) return { native: false };
+    try {
+      return Object.assign({ native: true, ok: true }, await GoogleAuth[m](o || {}));
+    } catch (e) {
+      return { native: true, ok: false, error: String((e && e.message) || e), code: String((e && e.code) || '') };
+    }
+  };
+});
+
+window.YawmiNative = { phone, home, screen, local, auth, listen, unlisten, locate, sync, test, plan, timer, timerAction, backup, backupDue, status, ask, exit, isNative: native };

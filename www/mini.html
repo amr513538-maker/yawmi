@@ -45,9 +45,16 @@ body{font:400 16px/1.6 "IBM Plex Sans Arabic",Tahoma,sans-serif}
     p.appendChild(o);var inp=o.querySelector('input');
     o.querySelector('form').addEventListener('submit',function(e){e.preventDefault();if(inp.value===Y.settings().lock.pin)o.remove();else{o.querySelector('#lock-err').textContent='الرقم غلط';inp.value='';inp.focus()}});
     setTimeout(function(){inp.focus()},50)}
-  lockNow();
+  // الدخول بجوجل: لو متفعّل والدخول خلص (أو لسه أول مرة)، الشات مش بيفتح هنا قبل الدخول في التطبيق
+  function gateNow(){var cf=localStorage.getItem('yawmi-authcfg')==='1',a=null,now=Date.now(),g=document.querySelector('[data-gate]');
+    try{a=JSON.parse(localStorage.getItem('yawmi-auth')||'null')}catch(e){}
+    var ok=!cf||(a&&a.at&&now-a.at<30*864e5&&a.at<=now+6*36e5&&localStorage.getItem('yawmi-onb')!=='new');
+    if(ok){if(g)g.remove();return false}if(g)return true;
+    var o=document.createElement('div');o.className='lock';o.id='lock';o.setAttribute('data-gate','1');o.innerHTML='<h1>يومي</h1><p>سجّل الدخول في يومي الأول، وبعدها المساعد هيشتغل هنا.</p><button type="button">افتح يومي</button>';
+    p.appendChild(o);o.querySelector('button').addEventListener('click',function(){if(H&&H.openMain)H.openMain({to:'today'});else if(H)H.closeMini()});return true}
+  if(!gateNow())lockNow();
   // زي التطبيق: بعد ما النافذة تستخبى المدة اللي في الإعدادات، الرقم بيتطلب تاني
-  var hidAt=0;document.addEventListener('visibilitychange',function(){var L=Y.settings().lock;if(document.hidden){hidAt=Date.now();return}if(hidAt&&Date.now()-hidAt>=((L&&L.after)||0)*60000)lockNow();hidAt=0});
+  var hidAt=0;document.addEventListener('visibilitychange',function(){var L=Y.settings().lock;if(document.hidden){hidAt=Date.now();return}if(gateNow()){hidAt=0;return}if(hidAt&&Date.now()-hidAt>=((L&&L.after)||0)*60000)lockNow();hidAt=0});
   if(H)H.launch().then(function(d){if(d&&d.from){window.YAI_MINI.from=d.from;if(window.YAIUI&&window.YAIUI.state.open)window.YAIUI.open()}})})();
 </script>
 <script src="ai.js"></script>
