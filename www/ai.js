@@ -134,26 +134,52 @@
   // ---- المزوّدين: كل واحد بيحفظ المحادثة بصيغته عشان يرجّع بالظبط اللي اتبعت (توقيعات التفكير وغيره)
   function schema(t){return JSON.parse(JSON.stringify(t.p))}
   function err(status,body,p){var m='';try{var j=JSON.parse(body);m=(j.error&&(j.error.message||j.error))||''}catch(e){m=String(body||'').slice(0,200)}
-    var e=new Error(status===401||status===403?'المفتاح مش شغال أو ملوش صلاحية.':status===429?'وصلت لحد الطلبات دلوقتي. استنى شوية وجرّب تاني.':status===400&&/API key|api_key|x-api-key/i.test(m)?'المفتاح مش شغال.'
+    var keyBad=status===401||status===403||status===400&&/API key|api_key|x-api-key/i.test(m),wait='';
+    // Gemini بيقول هنستنى قد إيه في retryDelay
+    try{(JSON.parse(body).error.details||[]).forEach(function(d){if(d&&d.retryDelay)wait=String(d.retryDelay).replace(/s$/,'')})}catch(x){}
+    var kind=keyBad?'key':status===429?'limit':status===404?'model':status>=500?'server':status===413?'big':'refused';
+    var e=new Error(keyBad?(status===400?'المفتاح مش شغال.':'المفتاح مش شغال أو ملوش صلاحية.'):status===429?'وصلت لحد الطلبات دلوقتي. '+(wait?'استنى حوالي '+Math.ceil(+wait||0)+' ثانية وجرّب تاني.':'استنى شوية وجرّب تاني.')
       :status===404?'الموديل ده مش موجود عند الخدمة. اختار موديل تاني من الإعدادات › المساعد.':status>=500?'الخدمة مشغولة أو واقفة دلوقتي. جرّب كمان شوية.':status===413?'الرسالة أو المرفقات كبيرة قوي. ابدأ محادثة جديدة أو صغّر المرفق.'
-      :'الخدمة رفضت الطلب ('+status+')'+(m?': '+String(m).slice(0,160):''));e.status=status;e.prov=p;return e}
+      :'الخدمة رفضت الطلب ('+status+')'+(m?': '+String(m).slice(0,160):''));e.status=status;e.prov=p;e.kind=kind;e.detail='HTTP '+status+(m?'\n'+String(m).slice(0,300):'');return e}
+  // التطبيق راح في الخلفية وهو بيستنى الرد: أندرويد ممكن يقطع الاتصال
+  var HID=0;try{document.addEventListener('visibilitychange',function(){if(document.hidden)HID=Date.now()})}catch(e){}
+  function netErr(c,t0,raw){var stopped=c&&c.stopped,late=c&&c.late,off=typeof navigator!=='undefined'&&navigator.onLine===false,bg=!off&&(HID>=t0||(typeof document!=='undefined'&&document.hidden));
+    var e=new Error(stopped?'وقّفت الطلب.':late?'الخدمة اتأخرت قوي في الرد. جرّب تاني.':off?'التليفون مش متصل بالنت، فالرسالة ما وصلتش.':bg?'الطلب اتقطع لما التطبيق راح في الخلفية قبل ما الرد يوصل.':'مقدرتش أوصل للخدمة: النت ضعيف أو الخدمة مش بترد.');
+    e.kind=stopped?'stopped':late?'timeout':off?'offline':bg?'bg':'net';if(stopped)e.stopped=true;e.detail=(raw&&(raw.name+': '+raw.message))||'';return e}
   // كل طلب ليه مهلة 90 ثانية، وزرار «وقّف» بيلغي اللي شغال (abort)
   var CTL=null,TIMEOUT=90000;
   function abort(){if(CTL){CTL.stopped=true;try{CTL.abort()}catch(e){}}}
-  function post(url,headers,body,p){var c=typeof AbortController!=='undefined'?new AbortController():null,tm=null;CTL=c;if(c)tm=setTimeout(function(){c.late=true;c.abort()},TIMEOUT);
+  function post(url,headers,body,p,onChunk){var c=typeof AbortController!=='undefined'?new AbortController():null,tm=null,t0=Date.now();CTL=c;
+    var arm=function(){clearTimeout(tm);if(c)tm=setTimeout(function(){c.late=true;c.abort()},TIMEOUT)};arm();
     var end=function(){clearTimeout(tm);if(CTL===c)CTL=null};
-    return fetch(url,{method:'POST',headers:headers,body:JSON.stringify(body),signal:c?c.signal:undefined}).then(function(r){return r.text().then(function(t){end();if(!r.ok)throw err(r.status,t,p);try{return JSON.parse(t)}catch(e){throw new Error('رد مش مفهوم من الخدمة.')}})},
-      function(){end();var e=new Error(c&&c.stopped?'وقّفت الطلب.':c&&c.late?'الخدمة اتأخرت قوي في الرد. جرّب تاني.':'مفيش اتصال بالنت، أو الخدمة مش بترد.');if(c&&c.stopped)e.stopped=true;throw e})}
-
+    var bad=function(e){end();if(e&&e.status)throw e;throw netErr(c,t0,e)};
+    return fetch(url,{method:'POST',headers:headers,body:JSON.stringify(body),signal:c?c.signal:undefined}).then(function(r){
+      if(!r.ok)return r.text().then(function(t){end();throw err(r.status,t,p)});
+      // الرد بيوصل حتة حتة (SSE): كل ما حتة توصل المهلة بتبدأ من الأول
+      if(onChunk&&r.body&&r.body.getReader){var rd=r.body.getReader(),dec=new TextDecoder(),all='';
+        var pump=function(){return rd.read().then(function(x){if(x.done){end();return all}arm();var piece=dec.decode(x.value,{stream:true});all+=piece;try{onChunk(all)}catch(e){}return pump()})};
+        return pump()}
+      return r.text().then(function(t){end();if(onChunk){try{onChunk(t)}catch(e){}}return t})},bad).then(function(t){
+        try{return onChunk?{raw:t}:JSON.parse(t)}catch(e){throw new Error('رد مش مفهوم من الخدمة.')}},function(e){if(e&&(e.status||e.kind))throw e;return bad(e)})}
+  // SSE من Gemini: كل سطر «data: {...}» جزء من الرد. لو الرد جه JSON عادي بيتقري زي ما هو
+  function sse(t){t=String(t||'').trim();if(!t)return[];if(/^data:/m.test(t)&&t.charAt(0)!=='{'&&t.charAt(0)!=='['){var out=[];t.split(/\r?\n/).forEach(function(l){if(l.indexOf('data:')===0){var j=l.slice(5).trim();if(j&&j!=='[DONE]'){try{out.push(JSON.parse(j))}catch(e){}}}});return out}
+    try{var j=JSON.parse(t);return Array.isArray(j)?j:[j]}catch(e){return[]}}
+  // اللي بيتكتب دلوقتي في الرد (الشات بيعرضه وهو بيوصل)
+  var LIVE=null;function live(fn){LIVE=fn||null}
   // رسالتين من المستخدم ورا بعض (نتايج أدوات اتلغت + رسالة جديدة) بيتدمجوا في رسالة واحدة
   function push(list,m){var last=list[list.length-1];if(last&&last.role==='user'&&m.role==='user'){var k=m.parts?'parts':'content';last[k]=(last[k]||[]).concat(m[k]);return}list.push(m)}
   var GEM={
     init:function(){return{contents:[]}},
     user:function(s,parts){push(s.contents,{role:'user',parts:parts.map(function(x){if(x.text!==undefined)return{text:x.text};if(x.doc)return{text:'[ملف: '+x.doc.name+']\n'+x.doc.text};if(x.uri)return{fileData:{mimeType:x.uri.mime,fileUri:x.uri.uri}};return{inlineData:{mimeType:x.file.mime,data:x.file.data}}})})},
-    call:function(s,key,model){return post('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':generateContent',{'content-type':'application/json','x-goog-api-key':key},
-      {systemInstruction:{parts:[{text:system()}]},contents:s.contents,tools:[{functionDeclarations:tools().map(function(t){var sc=schema(t),o={name:t.name,description:t.d};if(Object.keys(sc.properties||{}).length)o.parameters=sc;return o})}]},'gemini').then(function(j){
-        var c=j.candidates&&j.candidates[0];if(!c||!c.content){var why=j.promptFeedback&&j.promptFeedback.blockReason;throw new Error(why?'الخدمة رفضت الطلب ('+why+').':'مفيش رد من الخدمة.')}
-        var content=c.content;if(!content.role)content.role='model';if(!Array.isArray(content.parts))content.parts=[];s.contents.push(content);
+    call:function(s,key,model){var shown='';
+      // الحتت بتتجمع زي ما هي (من غير دمج) عشان توقيعات التفكير ترجع بالظبط
+      var merge=function(raw){var js=sse(raw),parts=[],fin=null,fb=null;js.forEach(function(j){if(j.promptFeedback&&j.promptFeedback.blockReason)fb=j.promptFeedback.blockReason;var c=j.candidates&&j.candidates[0];if(!c)return;if(c.finishReason)fin=c.finishReason;
+        if(c.content&&Array.isArray(c.content.parts))c.content.parts.forEach(function(p){parts.push(p)})});return{parts:parts,fin:fin,fb:fb,n:js.length}};
+      return post('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':streamGenerateContent?alt=sse',{'content-type':'application/json','x-goog-api-key':key},
+      {systemInstruction:{parts:[{text:system()}]},contents:s.contents,tools:[{functionDeclarations:tools().map(function(t){var sc=schema(t),o={name:t.name,description:t.d};if(Object.keys(sc.properties||{}).length)o.parameters=sc;return o})}]},'gemini',
+      function(raw){if(!LIVE)return;var t=merge(raw).parts.filter(function(p){return typeof p.text==='string'&&!p.thought}).map(function(p){return p.text}).join('');if(t!==shown){shown=t;LIVE(t)}}).then(function(o){
+        var m=merge(o.raw);if(!m.parts.length){var e=new Error(m.fb?'الخدمة رفضت الطلب ('+m.fb+').':m.fin==='SAFETY'||m.fin==='PROHIBITED_CONTENT'?'الخدمة ما ردتش لأنها اعتبرت الكلام حساس. جرّب تصيغه بشكل تاني.':'مفيش رد من الخدمة.');e.kind=m.fb||m.fin==='SAFETY'?'refused':'empty';e.detail=(m.fb||m.fin||'')+(m.n?'':' (رد فاضي)');throw e}
+        var content={role:'model',parts:m.parts};s.contents.push(content);
         var text=content.parts.filter(function(p){return typeof p.text==='string'&&!p.thought}).map(function(p){return p.text}).join('').trim(),calls=[];
         content.parts.forEach(function(p,i){if(p.functionCall)calls.push({id:p.functionCall.id||('g'+i),name:p.functionCall.name,args:p.functionCall.args||{},gid:p.functionCall.id})});return{text:text,calls:calls}})},
     results:function(s,rs){push(s.contents,{role:'user',parts:rs.map(function(r){var o={name:r.name,response:{result:r.result}};if(r.gid)o.id=r.gid;return{functionResponse:o}})})}};
@@ -203,7 +229,7 @@
   var TURN=0;
   Chat.prototype.send=function(parts){var me=this;me.key=getKey(me.prov);if(!me.key)return Promise.reject(new Error('NOKEY'));TURN++;if(me.wait)me.cancel();
     var H=hist(me.s),L=H.length,last=H[L-1],lastLen=last?(last.parts||last.content||[]).length:0;
-    me.P.user(me.s,parts);return me.P.call(me.s,me.key,me.model).then(function(r){return me.loop(r,0)},function(e){
+    me.mark={L:L,last:last,lastLen:lastLen};me.P.user(me.s,parts);return me.P.call(me.s,me.key,me.model).then(function(r){return me.loop(r,0)},function(e){
       H.length=L;if(last&&H[L-1]===last){var k=last.parts?'parts':'content';if(Array.isArray(last[k]))last[k].length=lastLen}throw e})};
   // ok: id→true للي اتوافق عليه. بترجّع اللي اتعمل (سجل) والرد بعده
   Chat.prototype.decide=function(ok,edit){var me=this,W=me.wait;me.key=me.key||getKey(me.prov);if(!W)return Promise.resolve({text:'',stale:true});me.wait=null;var done=[];
@@ -219,6 +245,8 @@
     return chain.then(function(){me.P.results(me.s,W.out.map(XRES));return me.P.call(me.s,me.key,me.model).then(function(r){return me.loop(r,W.n+1)}).then(function(x){x.done=done;return x},function(e){e.done=done;throw e})})};
   Chat.prototype.cancel=function(){var W=this.wait;if(!W)return;this.wait=null;W.pend.forEach(function(p){p.st='no';W.out[p.i]=slot(p,{rejected:true,note:'المستخدم بعت رسالة جديدة من غير ما يرد'})});this.P.results(this.s,W.out.map(XRES))};
   Chat.prototype.size=function(){return hist(this.s).length};
+  // يرجع لقبل آخر رسالة بعتها المستخدم (عشان «جرّب تاني» و«عدّل»): بيشيل الرسالة والرد بعدها
+  Chat.prototype.rewind=function(){var M=this.mark;if(!M)return false;var H=hist(this.s);if(H.length<M.L)return false;H.length=M.L;if(M.last&&H[M.L-1]===M.last){var k=M.last.parts?'parts':'content';if(Array.isArray(M.last[k]))M.last[k].length=M.lastLen}this.wait=null;this.mark=null;return true};
   // حفظ المحادثة عشان تكمل بين الشات الصغير (الفقاعة/الويدجت) والتطبيق: المرفقات بتتشال (كبيرة) والنصوص الطويلة بتتقص
   function lite(x,keep){if(Array.isArray(x))return x.map(function(y){return lite(y,keep)});if(!isObj(x))return x;
     if(x.inlineData||x.fileData||x.image_url||x.input_audio||x.file||(x.source&&(x.type==='image'||x.type==='document')))return x.type?{type:'text',text:'[مرفق]'}:{text:'[مرفق]'};
@@ -232,5 +260,10 @@
     if(p==='claude')return post('https://api.anthropic.com/v1/messages',{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},{model:model,max_tokens:64,messages:[{role:'user',content:'قول: تمام'}]},p).then(function(){return true});
     return post('https://openrouter.ai/api/v1/chat/completions',{'content-type':'application/json','authorization':'Bearer '+key},{model:model,messages:[{role:'user',content:'قول: تمام'}],max_tokens:16},p).then(function(){return true})}
 
-  G.YAI={turn:function(){return TURN},hook:hook,Chat:Chat,abort:abort,TOOLS:TOOLS,tools:tools,addTools:addTools,MODELS:MODELS,KEY:KEY,LOG:LOG,getKey:getKey,setKey:setKey,conf:conf,modelOf:modelOf,readTool:readTool,propose:propose,apply:apply,record:record,log:log,undo:undo,test:test,system:system};
+  // الفويس يتحول لكلام مكتوب (Gemini بس): بيرجّع النص زي ما اتقال
+  function transcribe(b64){var key=getKey('gemini');if(!key)return Promise.reject(Object.assign(new Error('محتاج مفتاح Gemini عشان أحوّل الصوت لكلام.'),{kind:'key'}));
+    return post('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(modelOf('gemini'))+':generateContent',{'content-type':'application/json','x-goog-api-key':key},
+      {contents:[{role:'user',parts:[{inlineData:{mimeType:'audio/wav',data:b64}},{text:'اكتب الكلام اللي في التسجيل ده بالظبط زي ما اتقال (عامية مصرية أو أي لغة)، من غير أي إضافة أو شرح. لو مفيش كلام واضح اكتب: -'}]}]},'gemini').then(function(j){
+        var c=j.candidates&&j.candidates[0],t=c&&c.content&&Array.isArray(c.content.parts)?c.content.parts.filter(function(p){return typeof p.text==='string'&&!p.thought}).map(function(p){return p.text}).join('').trim():'';return t==='-'?'':t})}
+  G.YAI={turn:function(){return TURN},transcribe:transcribe,live:live,hook:hook,Chat:Chat,abort:abort,TOOLS:TOOLS,tools:tools,addTools:addTools,MODELS:MODELS,KEY:KEY,LOG:LOG,getKey:getKey,setKey:setKey,conf:conf,modelOf:modelOf,readTool:readTool,propose:propose,apply:apply,record:record,log:log,undo:undo,test:test,system:system};
 })(window);
