@@ -16,6 +16,8 @@ android {
         versionCode ((System.getenv("GITHUB_RUN_NUMBER") ?: "1") as Integer)
         versionName "2.0." + (System.getenv("GITHUB_RUN_NUMBER") ?: "0")
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+        // التليفونات بس (ARM): من غير مكتبات الكمبيوتر والمحاكي (x86)، فالتحديث أصغر حوالي 27 ميجا
+        ndk { abiFilters "arm64-v8a", "armeabi-v7a" }
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
