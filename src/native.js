@@ -198,11 +198,14 @@ async function listen(onText, onEnd) {
     if (p.speechRecognition !== 'granted') p = await SpeechRecognition.requestPermissions();
     if (p.speechRecognition !== 'granted') return { native: true, ok: false, why: 'perm' };
     await micOff();
-    micSubs.push(await SpeechRecognition.addListener('partialResults', (d) => { if (d && d.matches && d.matches[0] && onText) onText(d.matches[0]); }));
+    // كل جلسة بتشيل المستمعين بتوعها بس، عشان لو جلسة جديدة بدأت ما تتقفلش بالغلط
+    const mine = [];
+    const add = async (ev, fn) => { const sub = await SpeechRecognition.addListener(ev, fn); mine.push(sub); micSubs.push(sub); };
+    await add('partialResults', (d) => { if (d && d.matches && d.matches[0] && onText) onText(d.matches[0]); });
     // «stopped» بيوصل قبل آخر نتيجة أحيانًا: نستنى شوية قبل ما نقفل عشان الكلام ما يتقطعش
     let ended = false;
-    const end = () => { if (ended) return; ended = true; setTimeout(() => { micOff(); if (onEnd) onEnd(); }, 700); };
-    micSubs.push(await SpeechRecognition.addListener('listeningState', (d) => { if (d && d.status === 'stopped') end(); }));
+    const end = () => { if (ended) return; ended = true; setTimeout(() => { for (const sub of mine) { try { sub.remove(); } catch (e) {} } micSubs = micSubs.filter((x) => mine.indexOf(x) < 0); if (onEnd) onEnd(); }, 700); };
+    await add('listeningState', (d) => { if (d && d.status === 'stopped') end(); });
     SpeechRecognition.start({ language: 'ar-EG', partialResults: true, popup: false, maxResults: 1 })
       .then((r) => { if (r && r.matches && r.matches[0] && onText) onText(r.matches[0]); })
       .catch(() => end());

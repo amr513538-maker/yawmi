@@ -1895,13 +1895,62 @@ async def t_l3(b):
     C=await pg.evaluate("()=>SC.filter(c=>c[0]==='config').pop()[1].cfg"); ok('l3: القفل بيوصل للتليفون',C['on'] is False)
     await ctx.close()
 
+async def t_mic(b):
+    # المايك يفضل مفتوح لحد ما تقفله، وزرار «اسأل» بيصغر وإنت بتنزل
+    ctx,pg=await newctx(b)
+    async def gr(route): await route.fulfill(status=200,content_type='application/json',body=gem([{'text':'تمام'}]))
+    await ctx.route('**/generativelanguage.googleapis.com/**',gr)
+    await pg.evaluate("()=>{YAI.setKey('gemini','K');window.LS=[];window.UL=0;YawmiNative.isNative=()=>true;YawmiNative.listen=(t,e)=>{LS.push({t:t,e:e});return Promise.resolve({native:true,ok:true})};YawmiNative.unlisten=()=>{UL++;return Promise.resolve()}}")
+    async def n(): return await pg.evaluate("()=>LS.length")
+    async def users(): return await pg.locator('#ai-chat .ai-u, #ai-chat [class*=ai-m][class*=u]').count()
+    await pg.click('#ai-fab'); await pg.fill('#ai-q','أهلا'); await pg.click('[data-a=mic]'); await pg.wait_for_timeout(100)
+    ok('mic: بدأ يسمع',await n()==1)
+    await pg.evaluate("()=>LS[0].t('عاوز')"); ok('mic: الكلام بيتكتب بعد اللي مكتوب',await pg.input_value('#ai-q')=='أهلا عاوز',await pg.input_value('#ai-q'))
+    c0=await pg.locator('#ai-chat').inner_text()
+    await pg.evaluate("()=>LS[0].e()"); await pg.wait_for_timeout(100)
+    ok('mic: لما أندرويد يقفل بيفتح تاني لوحده',await n()==2)
+    ok('mic: الملاحظة بتقول دوس 🎤 أو ابعت','دوس 🎤 أو «ابعت»' in await pg.locator('.ai-note.lis').inner_text())
+    await pg.evaluate("()=>LS[1].t('أسجل الفطار')"); ok('mic: الكلام بيكمل بعد السكتة',await pg.input_value('#ai-q')=='أهلا عاوز أسجل الفطار',await pg.input_value('#ai-q'))
+    await pg.evaluate("()=>LS[0].t('قديم')"); ok('mic: الجلسة القديمة ما بتكتبش',await pg.input_value('#ai-q')=='أهلا عاوز أسجل الفطار')
+    ok('mic: مفيش إرسال لوحده',await pg.locator('#ai-chat').inner_text()==c0)
+    await pg.click('[data-a=mic]'); await pg.evaluate("()=>LS[1].e()"); await pg.wait_for_timeout(100)
+    ok('mic: دوسة 🎤 بتقفله ومش بيفتح تاني',await n()==2 and await pg.locator('.ai-note.lis').count()==0 and await pg.evaluate("()=>UL")>=1)
+    ok('mic: الكلام فضل في الخانة',await pg.input_value('#ai-q')=='أهلا عاوز أسجل الفطار')
+    # المايك بيقفل على طول من غير كلام: يقف بعد 3 مرات بدل ما يفضل يعيد
+    await pg.fill('#ai-q',''); await pg.click('[data-a=mic]'); await pg.wait_for_timeout(50)
+    for i in range(3): await pg.evaluate("()=>LS[LS.length-1].e()"); await pg.wait_for_timeout(50)
+    ok('mic: بيقف لو المايك بيقفل على طول',await n()==5 and await pg.locator('.ai-note.lis').count()==0 and 'المايك وقف' in await pg.locator('#ai').inner_text(),await n())
+    # «ابعت» وهو بيسمع
+    await pg.click('[data-a=mic]'); await pg.wait_for_timeout(50); await pg.evaluate("()=>LS[LS.length-1].t('سؤال بالصوت')")
+    await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(300); k=await n()
+    await pg.evaluate("()=>LS[LS.length-1].e()"); await pg.wait_for_timeout(100)
+    ok('mic: «ابعت» بيبعت ويقفل المايك',await n()==k and 'سؤال بالصوت' in await pg.locator('#ai-chat').inner_text() and await pg.input_value('#ai-q')=='')
+    # «ابعت لوحده لما أسكت» شغال: زي الأول
+    await pg.evaluate("()=>{var s=Y.settings();s.ai.auto=true;Y.store(Y.K.set,s)}")
+    await pg.click('[data-a=mic]'); await pg.wait_for_timeout(50); await pg.evaluate("()=>LS[LS.length-1].t('رسالة لوحدها')"); k=await n()
+    await pg.evaluate("()=>LS[LS.length-1].e()"); await pg.wait_for_timeout(300)
+    ok('mic: مع «ابعت لوحده» بيبعت عند السكتة',await n()==k and 'رسالة لوحدها' in await pg.locator('#ai-chat').inner_text() and await pg.input_value('#ai-q')=='')
+    await pg.click('[data-a=close]') if await pg.locator('[data-a=close]').count() else None
+    # زرار «اسأل»
+    await pg.evaluate("()=>{var s=Y.settings();s.ai.auto=false;Y.store(Y.K.set,s)}")
+    f=await go(pg,'prefs'); await pg.wait_for_timeout(200)
+    fr=pg.frame(url=lambda u:'settings' in u)
+    ok('fab: كبير في الأول',not await pg.evaluate("()=>document.getElementById('ai-fab').classList.contains('sm')"))
+    await fr.evaluate("()=>window.scrollBy(0,300)"); await pg.wait_for_timeout(100)
+    w=await pg.evaluate("()=>document.getElementById('ai-fab').getBoundingClientRect().width")
+    ok('fab: بيصغر وإنت بتنزل',await pg.evaluate("()=>document.getElementById('ai-fab').classList.contains('sm')"))
+    await pg.wait_for_timeout(1500)
+    ok('fab: بيرجع كبير لما تقف',not await pg.evaluate("()=>document.getElementById('ai-fab').classList.contains('sm')"))
+    ok('fab: الكلام لسه «✦ اسأل»',one(await pg.locator('#ai-fab').inner_text()).replace('\xa0',' ')=='✦ اسأل',await pg.locator('#ai-fab').inner_text())
+    await ctx.close()
+
 async def main():
     srv=subprocess.Popen([sys.executable,'-m','http.server',str(PORT)],cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
     try:
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4,t_p4r,t_p4b,t_l2,t_l3] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4,t_p4r,t_p4b,t_l2,t_l3,t_mic] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])
