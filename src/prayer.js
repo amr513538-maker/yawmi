@@ -20,8 +20,10 @@
     for(var z in t)t[z]=t[z]-lng/15;return t}
   var ORD=['fajr','sunrise','dhuhr','asr','maghrib','isha'],NAMES={fajr:'الفجر',sunrise:'الشروق',dhuhr:'الظهر',asr:'العصر',maghrib:'المغرب',isha:'العشاء'};
   // المواعيد كتواريخ ودقايق محلية (من نص ليل اليوم ده). الدقيقة بتتقرّب لأقرب دقيقة زي النتيجة الرسمية
-  function times(k,lat,lng){var h=utcHours(k,lat,lng),p=k.split('-'),base=Date.UTC(+p[0],+p[1]-1,+p[2]),loc=new Date(+p[0],+p[1]-1,+p[2]).getTime(),out={};
-    ORD.forEach(function(x){var ms=base+h[x]*36e5+((M.adj[x]||0)*60000),r=Math.round(ms/60000)*60000;out[x]={at:r,min:Math.round((r-loc)/60000),n:NAMES[x]}});return out}
+  function times(k,lat,lng){var h=utcHours(k,lat,lng),p=k.split('-'),base=Date.UTC(+p[0],+p[1]-1,+p[2]),d0=Date.UTC(+p[0],+p[1]-1,+p[2])/864e5,out={};
+    // الدقيقة من ساعة الحيطة (مش من نص الليل بالملي ثانية) عشان يوم بداية التوقيت الصيفي اللي نص ليله مش موجود
+    ORD.forEach(function(x){var ms=base+h[x]*36e5+((M.adj[x]||0)*60000),r=Math.round(ms/60000)*60000,t=new Date(r),dd=Date.UTC(t.getFullYear(),t.getMonth(),t.getDate())/864e5-d0;
+      out[x]={at:r,min:dd*1440+t.getHours()*60+t.getMinutes(),n:NAMES[x]}});return out}
   // عواصم المحافظات: الاختيار اليدوي لو الموقع مش متاح
   var GOV=[['cairo','القاهرة',30.0444,31.2357],['giza','الجيزة',30.0131,31.2089],['alex','الإسكندرية',31.2001,29.9187],['qalyubia','القليوبية (بنها)',30.4660,31.1858],
     ['portsaid','بورسعيد',31.2653,32.3019],['suez','السويس',29.9668,32.5498],['ismailia','الإسماعيلية',30.5965,32.2715],['damietta','دمياط',31.4165,31.8133],

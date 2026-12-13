@@ -178,7 +178,10 @@ async function locate(ask) {
     const r = (v) => Math.round(v * 100) / 100;
     return { native: true, granted: true, ok: true, lat: r(pos.coords.latitude), lng: r(pos.coords.longitude) };
   } catch (e) {
-    return { native: true, granted: true, ok: false, error: String((e && e.message) || e) };
+    // خدمة الموقع (GPS) نفسها مقفولة من التليفون: الإذن مش هو المشكلة
+    const code = String((e && (e.code || e.message)) || e);
+    if (/GLOC-0007|location services|disabled/i.test(code)) return { native: true, off: true, ok: false, error: code };
+    return { native: true, granted: true, ok: false, error: code };
   }
 }
 

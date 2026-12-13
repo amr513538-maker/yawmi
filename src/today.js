@@ -18,11 +18,11 @@
   function state(i){var rel=view<C.today?-1:(view>C.today?1:0),b=B[i].b,it=itemsOf(i).filter(req),l=left(i).length;
     var t=rel<0?'past':(rel>0?'next':(C.min>=b.e?'past':(C.min>=b.s?'now':'next')));
     if(t==='past'){var all=itemsOf(i).filter(function(o){return o.x.k!=='pray'});if(!all.length)all=itemsOf(i);var allDone=all.length&&all.every(function(o){return done(o.x)||has(rec.skip,o.x.id)});return (it.length&&!l)||(!it.length&&allDone)?'done':(l?'miss':'past')}return t}
-  function nowIdx(){if(view!==C.today)return -1;for(var i=0;i<B.length;i++)if(C.min>=B[i].b.s&&C.min<B[i].b.e)return i;return -1}
-  function targetOf(){var n=nowIdx();if(n>-1)return n;for(var i=0;i<B.length;i++)if(B[i].b.s>C.min)return i;return -1}
+  function nowIdx(){if(view!==C.today)return -1;for(var i=0;i<B.length;i++)if(!B[i].b.pre&&C.min>=B[i].b.s&&C.min<B[i].b.e)return i;return -1}
+  function targetOf(){var n=nowIdx();if(n>-1)return n;for(var i=0;i<B.length;i++)if(!B[i].b.pre&&B[i].b.s>C.min)return i;return -1}
   function elapsed(id){var t=rec.timer[id];if(!t)return 0;return (t.acc||0)+(t.start?Date.now()-t.start:0)}
   function running(id){return !!(rec.timer[id]&&rec.timer[id].start)}
-  function defOpen(i){return i===nowIdx()||(view===C.today&&!!B[i].b.timer&&running(B[i].b.id))}
+  function defOpen(i){return i===nowIdx()||(view===C.today&&!!B[i].b.pre&&nowIdx()<0&&C.min<B[i].b.e)||(view===C.today&&!!B[i].b.timer&&running(B[i].b.id))}
   function stopAll(){var n=0,now=Date.now();Object.keys(rec.timer).forEach(function(k){var o=rec.timer[k];if(o&&o.start){o.acc=(o.acc||0)+now-o.start;o.start=0;n++}});return n}
   function timerOff(){try{window.parent.postMessage({yawmiTimer:{on:false}},'*')}catch(e){}}
   function toggleTimer(b){if(Y.closeStale())rec=Y.day(view);var tm=rec.timer[b.id]||{acc:0,start:0},now=Date.now();
@@ -31,7 +31,7 @@
     rec.timer[b.id]=tm;saveDay();tellTimer(b)}
   function tellTimer(b){var t=rec.timer[b.id];try{window.parent.postMessage({yawmiTimer:{on:!!(t&&t.start),name:b.n,day:view,id:b.id,since:t&&t.start?t.start-(t.acc||0):0,end:b.e}},'*')}catch(e){}}
   function score(){var all=[];B.forEach(function(o){o.items.forEach(function(x){all.push(x)})});var got=0,of=0,chips='',n=0,dn=0;
-    S.marks.filter(function(m){return m.on}).forEach(function(m){var its=all.filter(function(x){return x.k===m.k});if(!its.length)return;
+    S.marks.filter(function(m){return m.on&&!(m.k==='pray'&&m.from&&view<m.from)}).forEach(function(m){var its=all.filter(function(x){return x.k===m.k});if(!its.length)return;
       var c=its.filter(done).length,tl=its.length;if(m.k==='prep'){var pd=prepDone();if(pd.n){c=pd.c;tl=pd.n}}var ok=c===tl;n++;if(ok)dn++;of+=m.p;got+=m.p*c/tl;
       chips+='<div class="chip'+(ok?' ok':'')+'">'+esc(m.n)+(tl>1?' '+c+' من '+tl:'')+'</div>'});
     return{chips:chips,n:n,dn:dn,s:of?Math.round(100*got/of):0}}
@@ -58,7 +58,7 @@
           +(b.timer?'<div class="timer"><b><span>مؤقت '+esc(b.n)+'</span><i id="h-timer" data-b="'+b.id+'" style="font-style:normal">'+hms(el)+'</i></b>'
           +'<button type="button" class="btn'+(run?'':' primary')+'" data-timer="'+ni+'">'+(run?'إيقاف مؤقت':(el?'كمّل':'ابدأ'))+'</button>'
           +'<button type="button" class="btn" data-treset="'+ni+'"'+(el||run?'':' disabled')+'>صفّر</button></div>':'');
-      }else{var nx=null;B.forEach(function(o){if(!nx&&o.b.s>C.min)nx=o.b});
+      }else{var nx=null;B.forEach(function(o){if(!nx&&!o.b.pre&&o.b.s>C.min)nx=o.b});
         hero.innerHTML=nx?'<div class="hero-top"><small>فاصل</small><span class="left">بعد '+dur(nx.s-C.min)+'</span></div><h2>الجاي: '+esc(nx.n)+'</h2><p>يبدأ '+fmt(nx.s)+'</p>'
           :'<div class="hero-top"><small>خلص</small></div><h2>اليوم خلص</h2><p>اليوم الجديد يبدأ '+(S.dayEnd?'بعد '+fmt(S.dayEnd):'12 ص')+'.</p>';}
     }

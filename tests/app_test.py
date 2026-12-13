@@ -1277,13 +1277,45 @@ async def t_p3(b):
     B=await pg.evaluate("()=>Y.dayItems('2026-12-12').blocks.map(o=>[o.b.n,o.items.length])"); ok('p3: من غير بلوكات الصلاة في كارت لوحدها',B==[['الصلاة',5]],B)
     await ctx.close()
 
+async def t_p3r(b):
+    # مراجعة المرحلة 3
+    ctx,pg=await newctx(b)
+    T=await pg.evaluate("()=>Y.prayTimes('2027-04-30').map(x=>x.n+' '+Y.fmt(x.min))")
+    ok('p3r: يوم بداية الصيفي بساعة الحيطة',T[0]=='الفجر 4:39 ص' and T[1]=='الجمعة 12:53 م',T)
+    at=await pg.evaluate("()=>{var d=Y.toDate('2027-04-30');d.setHours(0,279,0,0);return [d.getHours(),d.getMinutes()]}")
+    ok('p3r: وقت التنبيه بساعة الحيطة',at==[4,39],at)
+    ids=await pg.evaluate("()=>{var s=Y.settings();s.dayEnd=240;Y.store(Y.K.set,s);var o=[];Y.dayItems('2027-04-13').blocks.forEach(b=>b.items.forEach(x=>{if(x.k==='pray')o.push(x.id)}));return o}")
+    ok('p3r: فجرين في نفس اليوم بـ id مختلف',len(ids)==len(set(ids)),ids)
+    await pg.evaluate("()=>{var s=Y.settings();s.dayEnd=180;Y.store(Y.K.set,s)}")
+    w=await pg.evaluate("()=>{var n=0,o=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==='yawmi-set2')n++;return o.call(this,k,v)};for(var i=0;i<20;i++)Y.settings();Storage.prototype.setItem=o;return n}")
+    ok('p3r: الإعدادات ما بتتكتبش كل مرة من غير موقع',w==0,w)
+    # العدّ من يوم التشغيل بس: الأيام اللي فاتت زي ما هي
+    await pg.evaluate("()=>{var r=Y.day('2026-12-10');r.on.push('pr:fajr');Y.store(Y.K.day+'2026-12-10',r)}")
+    p0=await pg.evaluate("()=>Y.record('2026-12-10').na.pray")
+    await pg.evaluate("()=>{var s=Y.settings();Y.prayScore(s,true);Y.store(Y.K.set,s)}")
+    p1=await pg.evaluate("()=>[Y.record('2026-12-10').na.pray,Y.record('2026-12-12').na.pray,Y.settings().marks.filter(m=>m.k==='pray')[0].from]")
+    ok('p3r: الصلاة ما بتنزّلش الأيام اللي فاتت',p1==[True,False,'2026-12-12'],[p0,p1])
+    z=await pg.evaluate("()=>{var s={marks:[{k:'a',p:99,on:true},{k:'b',p:1,on:true},{k:'pray',p:10,on:false}]};Y.prayScore(s,true);return s.marks.map(m=>m.p)}")
+    ok('p3r: علامة بنقطة ما تقعش لصفر',z[1]>=1 and sum(z)==100,z)
+    z=await pg.evaluate("()=>{var s={marks:[{k:'a',p:50,on:true},{k:'pray',p:100,on:false}]};Y.prayScore(s,true);return s.marks.map(m=>m.p)}")
+    ok('p3r: الصلاة بـ100 ما تصفّرش الباقي',z==[90,10],z)
+    await ctx.close()
+    # البطاقة اللي قبل أول بلوك مش «الآن» ولا «الجاي»
+    ctx,pg=await newctx(b,when=SAT_1830-datetime.timedelta(hours=14,minutes=30))
+    f=pg.frame_locator('#frame'); h=await f.locator('#hero').inner_text()
+    ok('p3r: الهيرو بيتجاهل كارت الصلاة','قبل أول بلوك' not in h,h)
+    o=await f.locator('[data-open=pre]').get_attribute('aria-expanded'); ok('p3r: كارت الفجر مفتوح قبل اليوم',o=='true',o)
+    f=await go(pg,'prefs'); await f.locator('[data-p=prayer]').click(); txt=await f.locator('#view').inner_text()
+    ok('p3r: جملة الخصوصية مظبوطة','النسخة الاحتياطية' in txt,txt[:300])
+    await ctx.close()
+
 async def main():
     srv=subprocess.Popen([sys.executable,'-m','http.server',str(PORT)],cwd=ROOT,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL); time.sleep(1)
     try:
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])

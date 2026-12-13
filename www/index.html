@@ -70,9 +70,10 @@ iframe{flex:1;min-height:0;width:100%;border:0;display:block;background:var(--bg
   function tidy(){try{if(Y.closeStale()&&N)N.timer({on:false}).catch(function(){})}catch(e){}try{Y.snap()}catch(e){}}
   tidy();
   // موقع الصلاة بيتحدّث لوحده مرة في اليوم لو الإذن متاح (من غير ما يسأل)
-  function prayLoc(){try{var P=Y.settings().prayer;if(!N||!N.locate||!P||!P.on||P.src!=='gps'||P.fix===Y.clock().today)return;
-    N.locate(false).then(function(r){if(!r||!r.ok)return;var st=Y.settings();st.prayer.lat=r.lat;st.prayer.lng=r.lng;st.prayer.fix=Y.clock(st).today;Y.store(Y.K.set,st);syncN();
-      try{frame.contentWindow.postMessage({yawmiRefresh:1},'*')}catch(e){}}).catch(function(){})}catch(e){}}
+  var locBusy=false;
+  function prayLoc(){try{var P=Y.settings().prayer;if(locBusy||!N||!N.locate||!P||!P.on||P.src!=='gps'||P.fix===Y.clock().today)return;locBusy=true;
+    N.locate(false).then(function(r){locBusy=false;if(!r||!r.ok)return;var st=Y.settings(),same=st.prayer.lat===r.lat&&st.prayer.lng===r.lng;st.prayer.lat=r.lat;st.prayer.lng=r.lng;st.prayer.fix=Y.clock(st).today;Y.store(Y.K.set,st);if(same)return;syncN();
+      try{frame.contentWindow.postMessage({yawmiRefresh:1},'*')}catch(e){}}).catch(function(){locBusy=false})}catch(e){locBusy=false}}
   setTimeout(prayLoc,800);
   setTimeout(function(){syncN();if(N)N.backup(false).catch(function(){})},1200);
   function show(v,force){

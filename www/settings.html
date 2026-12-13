@@ -308,7 +308,7 @@ textarea.field{padding:10px 12px;font-family:inherit}
     return '<section class="card"><h2>العلامات ونقطها</h2><p class="hint">مجموع نقط العلامات الشغالة لازم يكون 100. العلامة المقفولة ما بتتحسبش.</p><form data-form="marks" style="display:flex;flex-direction:column;gap:8px"><ul class="rows">'
       +d.map(function(m,i){return '<li class="mrow"><input class="field" id="mk-n-'+i+'" maxlength="20" value="'+esc(m.n)+'" aria-label="اسم العلامة"><input class="field" id="mk-p-'+i+'" type="number" inputmode="numeric" min="0" max="100" value="'+m.p+'" aria-label="نقط '+esc(m.n)+'"><input class="switch" type="checkbox" id="mk-on-'+i+'"'+(m.on?' checked':'')+' aria-label="تشغيل '+esc(m.n)+'">'+(m.custom?'<button type="button" class="x" data-act="mkdel" data-i="'+i+'" aria-label="احذف العلامة">×</button>':'<span></span>')+'</li>'}).join('')
       +'</ul><div class="row"><span class="hint">المجموع</span><b id="mk-tot" class="'+(tot===100?'ok':'bad')+'">'+tot+' من 100</b></div>'+(ui.perr?'<div class="msg warn" role="alert">'+ui.perr+'</div>':'')+(ui.note?'<div class="msg" role="status">'+ui.note+'</div>':'')
-      +'<div class="acts"><button type="submit" class="btn primary grow">حفظ</button><button type="button" class="btn" data-act="mkadd">+ علامة</button></div></form><p class="hint">العلامات الأساسية الستة ما بتتحذفش، بس تتقفل. العلامة اللي تضيفها تتحذف عادي.</p><p class="hint">ده المكان الوحيد لتوزيع النقط. لوحة المتابعة بتعرضه بس.</p></section>'}
+      +'<div class="acts"><button type="submit" class="btn primary grow">حفظ</button><button type="button" class="btn" data-act="mkadd">+ علامة</button></div></form><p class="hint">العلامات الأساسية ما بتتحذفش، بس تتقفل. العلامة اللي تضيفها تتحذف عادي.</p><p class="hint">ده المكان الوحيد لتوزيع النقط. لوحة المتابعة بتعرضه بس.</p></section>'}
 
   function pNotif(){head('التنبيهات');var n=st.notif,T=[['meal','الوجبات'],['cre','القهوة والكرياتين'],['gym','الجيم'],['course','الكورس'],['prep','تجهيز بكرة'],['sleep','النوم'],['weight','وزن الجمعة']];
     var h=nDays()+nPause()+'<section class="card"><h2>الأنواع</h2>'+tg('n-all','كل التنبيهات',n.all)+T.map(function(t){return '<label class="tgl" for="n-'+t[0]+'"><span>'+t[1]+'</span><input class="switch" type="checkbox" id="n-'+t[0]+'" data-nt="'+t[0]+'"'+(n.types[t[0]]?' checked':'')+(n.all?'':' disabled')+'></label>'}).join('')+'</section>';
@@ -593,28 +593,29 @@ textarea.field{padding:10px 12px;font-family:inherit}
     var GOV=window.YPray?window.YPray.GOV:[],tm=window.YPray?window.YPray.times(T,pl.lat,pl.lng):null,ts=Y.prayTimes(T,st);
     var h='<section class="card"><h2>الصلاة في اليوم</h2>'+gtg('اعرض الصلوات في شاشة اليوم<small>كل صلاة بتظهر جوه البلوك اللي وقتها فيه، وتتعلّم زي أي مهمة</small>','prayer.on',1)+'</section>';
     h+='<section class="card"><h2>المكان</h2>'+gsel('المواقيت حسب','prayer.src',[['gps','موقع التليفون'],['gov','المحافظة']],1);
-    if(P.src==='gps')h+=pl.gps?'<p class="hint">قريب من <b>'+esc(pl.name)+'</b>'+(pl.fix?' · آخر تحديث '+Y.dmy(pl.fix):'')+'. الموقع بيتحدّث لوحده مرة في اليوم لما تفتح التطبيق.</p>'
+    if(P.src==='gps')h+=pl.gps?'<p class="hint">قريب من <b>'+esc(pl.name)+'</b>'+(pl.fix?' · آخر تحديث '+Y.dmy(pl.fix):'')+'. الموقع بيتحدّث لوحده مرة في اليوم لما تفتح التطبيق.</p><button type="button" class="btn" data-act="pask">حدّث الموقع دلوقتي</button>'
       :'<div class="msg" role="status">لسه الموقع ما اتاخدش، فالمواقيت دلوقتي حسب '+esc(pl.name)+'.</div><button type="button" class="btn primary" data-act="pask">اسمح بالموقع</button>';
     h+=gsel(P.src==='gps'?'المحافظة لو الموقع مش متاح':'المحافظة','prayer.gov',GOV.map(function(g){return[g[0],g[1]]}),1)
-      +'<p class="hint">الموقع تقريبي (حوالي كيلو)، وبيتحفظ على التليفون بس وما بيتبعتش لأي حد.</p>'+(ui.pnote?'<div class="msg" role="status">'+esc(ui.pnote)+'</div>':'')+'</section>';
+      +'<p class="hint">الموقع تقريبي (حوالي كيلو)، وبيتحفظ على التليفون، وبيدخل في ملف النسخة الاحتياطية لو عملته. التطبيق ما بيبعتهوش لأي حد.</p>'+(ui.pnote?'<div class="msg" role="status">'+esc(ui.pnote)+'</div>':'')+'</section>';
     h+='<section class="card"><h2>مواقيت النهارده · '+Y.dmy(T)+'</h2>';
-    if(tm){var list=ts.slice();list.splice(1,0,{p:'sunrise',n:'الشروق',min:tm.sunrise.min,rise:true});list.sort(function(a,b){return a.min-b.min});
+    if(tm){var seen={},list=ts.filter(function(x){if(seen[x.p])return false;seen[x.p]=1;return true});list.splice(1,0,{p:'sunrise',n:'الشروق',min:tm.sunrise.min,rise:true});list.sort(function(a,b){return a.min-b.min});
       h+=list.map(function(x){var lab=esc(x.n)+'<small>'+fmt(x.min)+(x.rise?' · للعلم بس، مالوش تنبيه':'')+'</small>';
         return x.rise?'<div class="tgl"><span>'+lab+'</span></div>':gtg(lab,'prayer.nt.'+x.p)}).join('')}
     h+='<p class="hint">السويتش = تنبيه في وقت الصلاة، وبيرنّ حتى في ساعات الهدوء.'+(st.notif&&st.notif.all?'':' <b>التنبيهات كلها مقفولة دلوقتي من صفحة التنبيهات.</b>')+' الحساب بطريقة الهيئة المصرية العامة للمساحة، والعصر على المذهب الشافعي. يوم الجمعة الظهر بيبقى «الجمعة».</p></section>';
-    h+='<section class="card"><h2>الرقم اليومي</h2>'+tg('pr-score','الصلاة تتحسب في الرقم اليومي<small>علامة «الصلاة» بـ'+(+pm.p||10)+' نقط، وكل صلاة جزء منها. العلامات التانية بتتظبط بنفس النسبة عشان المجموع يفضل 100.</small>',pm.on)
+    h+='<section class="card"><h2>الرقم اليومي</h2>'+tg('pr-score','الصلاة تتحسب في الرقم اليومي<small>علامة «'+esc(pm.n||'الصلاة')+'» بـ'+(+pm.p||10)+' نقط، وكل صلاة جزء منها. العلامات التانية بتتظبط بنفس النسبة عشان المجموع يفضل 100.</small>',pm.on)
       +(ui.snote?'<div class="msg" role="status">'+esc(ui.snote)+'</div>':'')+'</section>';
     return h}
   $('view').addEventListener('change',function(ev){if(ev.target.id!=='pr-score')return;var on=ev.target.checked;Y.prayScore(st,on);save();
     var pm=st.marks.filter(function(m){return m.k==='pray'})[0];
-    keep(function(){ui.snote=on?'اتظبطت النقط: الصلاة '+pm.p+'، والباقي اتوزع بنفس النسبة. تقدر تغيّرها من «العلامات اليومية».':'الصلاة مش هتتحسب، والنقط رجعت للعلامات التانية.'})});
+    var others=st.marks.some(function(m){return m.on&&m.k!=='pray'});
+    keep(function(){ui.pnote='';ui.snote=on?(others?'اتظبطت النقط: الصلاة '+pm.p+'، والباقي اتوزع بنفس النسبة. بتتحسب من النهارده، والأيام اللي فاتت زي ما هي. تقدر تغيّر النقط من «العلامات اليومية».':'الصلاة بقت العلامة الوحيدة الشغالة، فالرقم اليومي هيبقى منها بس.'):'الصلاة مش هتتحسب، والنقط رجعت للعلامات التانية.'})});
   $('view').addEventListener('click',function(ev){var b=ev.target.closest('[data-act="pask"]');if(!b)return;var N=nat();
     if(!N||!N.locate){keep(function(){ui.pnote='إذن الموقع بيشتغل على التليفون بس. لحد ما يتاخد، اختار محافظتك.'});return}
     b.disabled=true;b.textContent='بيدوّر على موقعك…';
     N.locate(true).then(function(r){keep(function(){if(r&&r.ok){st.prayer.lat=r.lat;st.prayer.lng=r.lng;st.prayer.fix=Y.clock(st).today;save();ui.pnote='تمام، المواقيت دلوقتي حسب موقعك.'}
-      else ui.pnote=r&&r.granted===false?'إذن الموقع اترفض. تقدر تسمح بيه من إعدادات التليفون، أو اختار محافظتك.':'ما قدرناش نجيب الموقع دلوقتي. هنحاول تاني لوحدنا لما تفتح التطبيق.'})}).catch(function(){keep(function(){ui.pnote='ما قدرناش نجيب الموقع دلوقتي.'})})});
+      else ui.pnote=r&&r.off?'خدمة الموقع (GPS) مقفولة في التليفون. شغّلها من الإعدادات السريعة وجرّب تاني، أو اختار محافظتك.':r&&r.granted===false?'إذن الموقع اترفض. تقدر تسمح بيه من إعدادات التليفون، أو اختار محافظتك.':'ما قدرناش نجيب الموقع دلوقتي. هنحاول تاني لوحدنا لما تفتح التطبيق.'})}).catch(function(){keep(function(){ui.pnote='ما قدرناش نجيب الموقع دلوقتي.'})})});
   // لما الموقع يتحدّث في الخلفية: ناخد الجديد من غير ما نلمس أي تعديل تاني مفتوح
-  window.addEventListener('message',function(ev){if(!ev.data||!ev.data.yawmiRefresh)return;var f=Y.settings().prayer;if(!f)return;st.prayer.lat=f.lat;st.prayer.lng=f.lng;st.prayer.fix=f.fix;if(ui.page==='prayer')keep(function(){})});
+  window.addEventListener('message',function(ev){if(!ev.data||!ev.data.yawmiRefresh)return;var f=Y.settings().prayer;if(!f)return;var ch=st.prayer.lat!==f.lat||st.prayer.lng!==f.lng||st.prayer.fix!==f.fix;st.prayer.lat=f.lat;st.prayer.lng=f.lng;st.prayer.fix=f.fix;if(ch&&ui.page==='prayer')keep(function(){})});
 
   render();
 })();

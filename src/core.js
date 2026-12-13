@@ -10,7 +10,7 @@
   function numv(v,d){v=+v;return isFinite(v)?v:d}
   // دمج عميق مع الافتراضي: أي مفتاح ناقص أو نوعه غلط (object/array) بياخد الافتراضي
   function fill(st,D){var dirty=false;Object.keys(D).forEach(function(k){var d=D[k],v=st[k];
-      if(v===undefined||v===null||(Array.isArray(d)!==Array.isArray(v))||(isObj(d)&&!isObj(v))){st[k]=clone(d);dirty=true}
+      if(v===undefined||(v===null&&d!==null)||(Array.isArray(d)!==Array.isArray(v))||(isObj(d)&&!isObj(v))){st[k]=clone(d);dirty=true}
       else if(isObj(d)&&k!=='sched'&&k!=='days'&&fill(v,d))dirty=true});return dirty}
   function load(k,d){try{var v=JSON.parse(localStorage.getItem(k));return v&&typeof v==='object'?v:d}catch(e){return d}}
   // جمع العدد بالعربي: 1 «يوم واحد»، 2 «يومين»، 3–10 «3 أيام»، 11+ «11 يوم». الصفر بالمفرد
@@ -167,15 +167,17 @@
   function prayTimes(k,st){st=st||settings();if(!window.YPray)return[];var pl=prayPlace(st),cut=st.dayEnd||0,out=[],fri=toDate(k).getDay()===5;
     var a=window.YPray.times(k,pl.lat,pl.lng),b=cut>0?window.YPray.times(addDays(k,1),pl.lat,pl.lng):null;
     PR.forEach(function(x){var m=a[x].min;if(m>=cut)out.push({p:x,n:x==='dhuhr'&&fri?'الجمعة':a[x].n,min:m})});
-    if(b)PR.forEach(function(x){var m=b[x].min;if(m<cut)out.push({p:x,n:b[x].n,min:m+1440,next:true})});
+    var fri2=toDate(addDays(k,1)).getDay()===5;if(b)PR.forEach(function(x){var m=b[x].min;if(m<cut)out.push({p:x,n:x==='dhuhr'&&fri2?'الجمعة':b[x].n,min:m+1440,next:true})});
     return out.sort(function(q,r){return q.min-r.min})}
   // تشغيل/قفل علامة الصلاة: العلامات التانية بتتظبط بنفس النسبة عشان المجموع 100، ولو ما اتغيرتش من ساعتها بترجع زي ما كانت بالظبط
-  function prayScore(st,on){var M=st.marks,pr=M.filter(function(m){return m.k==='pray'})[0];if(!pr||!!pr.on===!!on)return;pr.on=!!on;if(on&&!(+pr.p>0))pr.p=10;
+  function prayScore(st,on){var M=st.marks,pr=M.filter(function(m){return m.k==='pray'})[0];if(!pr||!!pr.on===!!on)return;pr.on=!!on;if(on){if(!(+pr.p>0)||+pr.p>=100)pr.p=10;pr.from=clock(st).today}
     var rest=M.filter(function(m){return m.on&&m.k!=='pray'}),want=100-(on?+pr.p:0),have=rest.reduce(function(a,m){return a+(+m.p||0)},0),snap=function(){return JSON.stringify(rest.map(function(m){return[m.k,+m.p||0]}))};
     if(!on&&pr.after&&pr.after===snap()&&pr.prev){var pv={};JSON.parse(pr.prev).forEach(function(x){pv[x[0]]=x[1]});rest.forEach(function(m){m.p=pv[m.k]});delete pr.prev;delete pr.after;return}
     delete pr.prev;delete pr.after;if(on)pr.prev=snap();if(!rest.length||!have){if(on)pr.after=snap();return}
     var r=rest.map(function(m){var v=(+m.p||0)*want/have;return{m:m,v:Math.floor(v),f:v-Math.floor(v)}}),left=want-r.reduce(function(a,x){return a+x.v},0);
-    r.slice().sort(function(x,y){return y.f-x.f}).forEach(function(x){if(left>0){x.v++;left--}});r.forEach(function(x){x.m.p=x.v});if(on)pr.after=snap()}
+    r.slice().sort(function(x,y){return y.f-x.f}).forEach(function(x){if(left>0){x.v++;left--}});
+    // علامة كان ليها نقط ما تقعش لصفر: تاخد نقطة من أكبر واحدة
+    r.forEach(function(x){if(!x.v&&(+x.m.p||0)>0){var big=r.reduce(function(a,y){return y.v>a.v?y:a});if(big.v>1){big.v--;x.v=1}}});r.forEach(function(x){x.m.p=x.v});if(on)pr.after=snap()}
   function liveItems(k,st,f,rec){st=st||settings();f=f||food();var type=typeOf(k,st),bl=blocks(type,st),lib=libToday(k,st);rec=rec||day(k);
     var out=bl.map(function(b){return{b:b,items:[]}});
     function slot(t){var i,best=0;for(i=0;i<bl.length;i++){if(t>=bl[i].s&&t<bl[i].e)return i;if(bl[i].s<=t)best=i}return best}
@@ -183,7 +185,7 @@
       mealsOf(type,f).forEach(function(x){out[slot(x.t)].items.push({id:'meal:'+x.m.id,t:x.m.n,d:mealLabel(x.m,rec,f),k:'meal',at:x.t})});
       supsOf(type,f,st).forEach(function(x){out[slot(x.t)].items.push({id:'sup:'+x.s.id,t:x.s.n+' · '+x.s.dose,d:x.w,k:x.s.mark?'cre':'',at:x.t,opt:!x.s.mark})})}
     // الصلاة جوه البلوك اللي وقتها فيه، وإلا اللي قبله، واللي قبل أول بلوك في كارت لوحدها
-    var pre=null;if(st.prayer&&st.prayer.on)prayTimes(k,st).forEach(function(x){var it={id:'pr:'+x.p,t:x.n,d:fmt(x.min),k:'pray',at:x.min};
+    var pre=null;if(st.prayer&&st.prayer.on)prayTimes(k,st).forEach(function(x){var it={id:'pr:'+x.p+(x.next?':n':''),t:x.n,d:fmt(x.min),k:'pray',at:x.min};
       if(bl.length&&x.min>=bl[0].s)out[slot(x.min)].items.push(it);else{if(!pre)pre={b:{id:'pre',n:bl.length?'قبل أول بلوك':'الصلاة',s:x.min,e:bl.length?bl[0].s:x.min,tasks:[],pre:true},items:[]};pre.items.push(it)}});
     out.forEach(function(o){o.b.tasks.forEach(function(x){if(!x.t)return;
       if(x.m==='course'){if(!lib.c)return;o.items.push({id:'t:'+x.id,t:'حصة '+lib.c.name,k:'course',at:o.b.s+2000});return}
@@ -204,7 +206,7 @@
     var o={d:k,off:D.type==='off',meal:of('meal').map(ok),cre:allOk('cre')===true,prep:allOk('prep')===true,sleep:allOk('sleep')===true,noc:!of('course').length,nog:!of('gym').length,
       gym:allOk('gym')===true,course:allOk('course')===true,bed:bed,wake:wake,hasBed:typeof rec.bed==='number',hasWake:typeof nw==='number',has:hasData(rec)||D.lib.done,parts:{},na:{}};
     // نفس حساب شاشة اليوم: العلامة اللي مالهاش بنود في اليوم ده ما بتتحسبش
-    (st.marks||[]).forEach(function(m){var l=of(m.k);o.na[m.k]=!l.length;o.parts[m.k]=l.length?l.filter(ok).length/l.length:null});
+    (st.marks||[]).forEach(function(m){var l=of(m.k);if(m.k==='pray'&&m.from&&k<m.from)l=[];o.na[m.k]=!l.length;o.parts[m.k]=l.length?l.filter(ok).length/l.length:null});
     if(of('prep').length&&isObj(rec.prep)&&Object.keys(rec.prep).length){var ps=prepState(k,rec,st,f);if(ps.n){o.parts.prep=ps.c/ps.n;o.prep=ps.c===ps.n}}
     o.hrs=o.hasBed?Math.max(0,(wake+1440-bed)/60):null;if(!o.hasBed)o.bed=null;
     o.gmin=o.gym?(mins('gym')||0):0;o.smin=Math.round(D.lib.ms/60000)||(o.course?mins('study'):0)||0;o.vid=D.lib.n||0;o.cid=D.lib.cid||'';
@@ -222,7 +224,7 @@
     for(var i=0;i<NDAYS;i++){var k=addDays(T0,i),type=typeOf(k,st),ex=(st.exc||[]).filter(function(e){return e.d===k})[0],bl=blocks(type,st),rec=day(k),R=null,lt=libToday(k,st),seen={},items=[],paused=!!(pz&&k>=pz.s&&k<=pz.e);
       if(hasData(rec))try{R=record(k,st,f)}catch(e){R=null}
       var add=function(id,t,title,body,kind,lead,done){var m=t-(lead===undefined?(n.lead||0):lead);if(kind!=='sleep'&&kind!=='pray'&&quiet(m))return;var u=m+'|'+title;if(seen[u])return;seen[u]=1;
-        var d=toDate(k);d.setMinutes(m);var at=d.getTime(),x={d:k,id:id,at:at,title:title,body:body||'',kind:kind};
+        var d=toDate(k);d.setHours(0,m,0,0);var at=d.getTime(),x={d:k,id:id,at:at,title:title,body:body||'',kind:kind};
         x.st=at<=now?'past':done?'done':paused?'pz':skip[k+'|'+id]?'skip':'on';items.push(x)};
       if(n.all){
         if(T.meal)mealsOf(type,f).forEach(function(x){add('meal:'+x.m.id,x.t,x.m.n,mealLabel(x.m,rec,f),'meal',undefined,!!rec.ate[x.m.id])});
@@ -235,7 +237,7 @@
         if(T.prep){var pb=bl.filter(function(x){return x.tasks.some(function(t){return t.m==='prep'})})[0];if(pb)add('prep',pb.s,'جهّز بكرة','الأكل، الهدوم، وشنطة الجيم','prep',undefined,R&&R.prep)}
         if(T.sleep){var sb=bl.filter(function(x){return x.tasks.some(function(t){return t.m==='sleep'})})[0];if(sb)add('sleep',sb.e-15,'ميعاد النوم','اقفل كل حاجة ونام','sleep',0,R&&R.sleep)}
         if(T.weight&&type==='off'&&bl[0])add('weight',bl[0].s,'الوزن قبل الفطار','سجّله في شاشة المتابعة','weight',0);
-        var PY=st.prayer||{};if(PY.on&&isObj(PY.nt))prayTimes(k,st).forEach(function(x){if(PY.nt[x.p])add('pray:'+x.p,x.min,'صلاة '+x.n,'حان وقت صلاة '+x.n+' · '+fmt(x.min),'pray',0,isDone(rec,'pr:'+x.p))});
+        var PY=st.prayer||{};if(PY.on&&isObj(PY.nt))prayTimes(k,st).forEach(function(x){if(PY.nt[x.p]){var sx=x.next?':n':'';add('pray:'+x.p+sx,x.min,'صلاة '+x.n,'حان وقت صلاة '+x.n+' · '+fmt(x.min),'pray',0,isDone(rec,'pr:'+x.p+sx))}});
         var br=st.brief||{};
         if(br.am&&br.am.on)add('brief:am',br.am.t,'ملخص الصبح','افتح يومي وشوف خطة النهارده','brief',0);
         if(br.pm&&br.pm.on)add('brief:pm',br.pm.t,'ملخص اليوم','علّم على اللي خلصته قبل ما تنام','brief',0);
