@@ -341,7 +341,7 @@
   function e1rm(w,r){return w*(1+r/30)}
   function trainVol(s){var v={},f={};MUO.forEach(function(m){v[m]=0;f[m]=0});s.week.forEach(function(di){var d=s.days[di];if(!d)return;var seen={};d.ex.forEach(function(e){var x=EXDB[e.id];if(!x)return;v[x.m]+=+e.s||0;seen[x.m]=1});Object.keys(seen).forEach(function(m){f[m]++})});return{v:v,f:f}}
   // برّه النسخة الاحتياطية: مفتاح المساعد، المحادثة، الروتينات، وأسامي الشاشة المستخبية
-  var NOEXP=['yawmi-auth','yawmi-owner','yawmi-onb','yawmi-guide','yawmi-authcfg','yawmi-ai-key','yawmi-ai-local','yawmi-ai-chat','yawmi-ai-chats','yawmi-ai-routines','yawmi-ai-masks'];
+  var NOEXP=['yawmi-auth','yawmi-owner','yawmi-onb','yawmi-guide','yawmi-authcfg','yawmi-ai-key','yawmi-ai-local','yawmi-ai-chat','yawmi-ai-chats','yawmi-ai-routines','yawmi-ai-masks','yawmi-ai-gthink'];
   function exportAll(){var data={};try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yawmi')===0&&k!=='yawmi-bk'&&NOEXP.indexOf(k)<0)data[k]=localStorage.getItem(k)}}catch(e){}return{yawmiBackup:1,at:new Date().toISOString(),data:data}}
   function validBackup(o){return !!(o&&o.yawmiBackup===1&&o.data&&typeof o.data==='object'&&typeof o.data[K.set]==='string')}
   var KEEP=['yawmi-auth','yawmi-owner','yawmi-onb','yawmi-authcfg'];

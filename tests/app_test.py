@@ -2164,6 +2164,43 @@ async def t_start(b):
     ok('mini: محتاج دخول الأول',await pg.locator('[data-gate]').count()==1 and 'سجّل الدخول' in await pg.locator('[data-gate]').inner_text())
     await ctx.close()
 
+async def t_gthink(b):
+    # Gemini: تفكير منخفض + ملخص التفكير وهو شغال، ولو الموديل رفضهم الطلب بيتبعت تاني من غيرهم
+    ctx,pg=await newctx(b); seen=[]; mode={'v':'ok'}
+    async def gr(route):
+        body=json.loads(route.request.post_data or '{}'); seen.append(body)
+        if mode['v']=='reject' and 'generationConfig' in body:
+            return await route.fulfill(status=400,content_type='application/json',body=json.dumps({'error':{'code':400,'message':'Invalid JSON payload received. Unknown name "thinkingLevel" at \'generation_config.thinking_config\': Cannot find field.'}}))
+        if mode['v']=='slow':
+            await route.fulfill(status=200,content_type='text/event-stream',body='data: '+json.dumps({'candidates':[{'content':{'role':'model','parts':[{'text':'Thinking about the contact','thought':True}]}}]})+'\n\n'); return
+        sse='data: '+json.dumps({'candidates':[{'content':{'role':'model','parts':[{'text':'Planning the reply','thought':True}]}}]})+'\n\ndata: '+json.dumps({'candidates':[{'content':{'role':'model','parts':[{'text':'مثال: تمام'}]},'finishReason':'STOP'}]})+'\n\n'
+        await route.fulfill(status=200,content_type='text/event-stream',body=sse)
+    await ctx.route('**/generativelanguage.googleapis.com/**',gr)
+    await pg.evaluate("()=>{YAI.setKey('gemini','K')}")
+    await pg.click('#ai-fab'); await pg.wait_for_timeout(200)
+    await pg.fill('#ai-q','أهلًا'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(600)
+    g=seen[-1].get('generationConfig',{}).get('thinkingConfig',{})
+    ok('gthink: الطلب فيه تفكير منخفض وملخص التفكير',g=={'thinkingLevel':'low','includeThoughts':True},seen[-1].get('generationConfig'))
+    t=await pg.locator('#ai-chat').inner_text()
+    ok('gthink: الرد ظاهر من غير كلام التفكير','مثال: تمام' in t and 'Planning' not in t,t[-200:])
+    h=await pg.evaluate("()=>JSON.parse(localStorage.getItem('yawmi-ai-chat')||'{}')")
+    ok('gthink: أجزاء التفكير اتحفظت في المحادثة زي ما هي (عشان ترجع لـ Gemini)','Planning the reply' in json.dumps(h,ensure_ascii=False))
+    mode['v']='reject'; n=len(seen); await pg.fill('#ai-q','تاني'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(700)
+    t=await pg.locator('#ai-chat').inner_text()
+    ok('gthink: الموديل رفض الإعداد: اتبعت تاني من غيره والرد وصل',len(seen)==n+2 and 'generationConfig' in seen[n] and 'generationConfig' not in seen[n+1] and t.count('مثال: تمام')==2 and await pg.locator('.ai-err').count()==0,[len(seen)-n,t[-150:]])
+    n=len(seen); await pg.fill('#ai-q','تالت'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(600)
+    ok('gthink: التطبيق فاكر إن الموديل ده مش بيقبله',len(seen)==n+1 and 'generationConfig' not in seen[n] and await pg.evaluate("()=>JSON.parse(localStorage.getItem('yawmi-ai-gthink'))['gemini-flash-latest']")==False)
+    ok('gthink: برّه النسخة الاحتياطية',await pg.evaluate("()=>!('yawmi-ai-gthink' in Y.exportAll().data)"))
+    # وهو بيفكّر: «لسه بيفكّر، الرد جاي…»
+    await pg.evaluate("()=>localStorage.removeItem('yawmi-ai-gthink')"); mode['v']='slow'
+    await pg.evaluate("()=>{window.__rel=null;var f=window.fetch;window.fetch=function(u,o){if(String(u).indexOf('generativelanguage')<0)return f(u,o);return new Promise(function(res){var enc=new TextEncoder(),ctl;var st=new ReadableStream({start:function(c){ctl=c;c.enqueue(enc.encode('data: '+JSON.stringify({candidates:[{content:{role:'model',parts:[{text:'Thinking about it',thought:true}]}}]})+'\\n\\n'))}});window.__rel=function(){ctl.enqueue(enc.encode('data: '+JSON.stringify({candidates:[{content:{role:'model',parts:[{text:'مثال: خلصت'}]},finishReason:'STOP'}]})+'\\n\\n'));ctl.close()};res(new Response(st,{status:200,headers:{'content-type':'text/event-stream'}}))})}}")
+    await pg.fill('#ai-q','رابع'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(400)
+    t=await pg.locator('#ai-chat').inner_text()
+    ok('gthink: وهو بيفكّر: «لسه بيفكّر، الرد جاي…» من غير كلام التفكير','لسه بيفكّر، الرد جاي…' in t and 'Thinking' not in t,t[-150:])
+    await pg.evaluate("()=>window.__rel()"); await pg.wait_for_timeout(400); t=await pg.locator('#ai-chat').inner_text()
+    ok('gthink: الرد وصل بعدها','مثال: خلصت' in t and 'لسه بيفكّر' not in t,t[-150:])
+    await ctx.close()
+
 async def t_local(b):
     # الموديل على التليفون: الإعدادات (اختيار، تحميل، وقفة، إلغاء بتأكيد، فشل، مساحة، جاهز، قياس، مسح بتأكيد) والشات
     ctx,pg=await newctx(b,init=LOCMOCK)
@@ -2287,7 +2324,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4,t_p4r,t_p4b,t_l2,t_l3,t_mic,t_chat2,t_local,t_start] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4,t_p4r,t_p4b,t_l2,t_l3,t_mic,t_chat2,t_local,t_start,t_gthink] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])
