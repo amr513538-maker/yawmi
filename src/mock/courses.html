@@ -120,9 +120,9 @@ button,input,select{font:inherit;color:inherit}
 .sw button{width:44px;height:44px;border-radius:50%;border:3px solid transparent;background:var(--c);cursor:pointer}
 .sw button[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 3px var(--surface)}
 .tgl{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;font-size:15px;color:var(--ink)}
-.switch{appearance:none;flex:none;width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;margin:0}
+.switch{appearance:none;flex:none;width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;cursor:pointer;margin:-8px;border:8px solid transparent;background-clip:padding-box;box-sizing:content-box}
 .switch::after{content:"";position:absolute;top:3px;inset-inline-start:3px;width:22px;height:22px;border-radius:50%;background:var(--surface);transition:inset-inline-start .2s}
-.switch:checked{background:var(--accent)}
+.switch:checked{background-color:var(--accent)}
 .switch:checked::after{inset-inline-start:21px}
 .sec{display:grid;grid-template-columns:28px 1fr 84px 44px;gap:6px;align-items:center}
 .sec>span{font:var(--w) 14px var(--display);color:var(--muted);text-align:center}
@@ -136,7 +136,7 @@ a.btn{display:inline-flex;align-items:center;justify-content:center;text-decorat
 .go{display:flex;flex-direction:column;gap:10px;border-inline-start:6px solid var(--c,var(--accent))}
 .go small{font-size:12px;font-weight:700;color:var(--muted)}
 .go .nm{font-size:20px}
-.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.wk{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-inline:-12px}
 .wk button{background:none;cursor:pointer;font:inherit}
 .wk div,.wk button{border:1px solid var(--line);border-radius:var(--r-s);padding:6px 2px;display:flex;flex-direction:column;align-items:center;gap:3px;min-width:0;min-height:62px;font-size:11px;color:var(--muted);text-align:center;line-height:1.25}
 .phone[data-look="3"] .wk div,.phone[data-look="3"] .wk button{border-radius:14px}
