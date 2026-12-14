@@ -8,6 +8,7 @@
   // نافذة الشات الصغيرة (mini.html): من غير زرار، وبتقفل النافذة نفسها
   var MINI=window.YAI_MINI||null,H=N&&N.home,CK='yawmi-ai-chat',AK='yawmi-ai-chats';
   var MAX=15*1024*1024,BIGMAX=200*1024*1024,LONG=40;
+  var STOPGAP=1500;
   var S={open:false,rev:0,msgs:[],busy:false,att:[],menu:false,lis:false,rec:null,chat:null,errs:[],draft:'',scr:null,grab:false,pop:null,live:null,tr:false,hq:'',cid:0,toast:'',stick:true},seq=0;
   // المرحلة 5: «اسأل عن الشاشة» و«حدّد جزء» في النافذة الصغيرة بس (ai_screen.js)
   function X(){return window.YSCR||null}
@@ -146,7 +147,7 @@
       +'<form class="ai-inp" id="ai-form"><div class="ai-box">'
       +'<textarea id="ai-q" rows="1" dir="auto" placeholder="اكتب رسالتك…" autocomplete="off" aria-label="رسالتك للمساعد"></textarea>'
       +'<div class="ai-tl" id="ai-tl"><button type="button" class="ai-ic" data-a="menu" aria-label="ضيف صورة أو ملف" aria-haspopup="dialog">＋</button><span class="ai-sp"></span>'
-      +'<button type="button" class="ai-ic" data-a="mic" aria-label="اتكلم بدل ما تكتب">🎤</button><button type="submit" class="ai-ic go" aria-label="ابعت">↑</button><button type="button" class="ai-ic st" data-a="stop" aria-label="وقّف الرد">■</button></div>'
+      +'<button type="button" class="ai-ic" data-a="mic" aria-label="اتكلم بدل ما تكتب">🎤</button><button type="submit" class="ai-ic go" aria-label="ابعت">↑</button><button type="button" class="ai-ic stop" data-a="stop" aria-label="وقّف الرد">■</button></div>'
       +'<div class="ai-recbar" id="ai-rec" hidden></div></div></form>'
       +(MINI?'<button type="button" class="ai-full" data-a="full">افتح المحادثة كاملة في يومي</button>':'')
       +'<div id="ai-pops"></div></section></div>';
@@ -167,10 +168,12 @@
     tools();
     if(fk){var nf=ch.querySelector(fk);if(nf&&nf.disabled)nf=nf.parentNode.querySelector('button:not([disabled])');if(nf)nf.focus()}}
   // أزرار خانة الكتابة: ↑ لما فيه حاجة تتبعت، ■ وهو بيرد، وشريط التسجيل مكان الأزرار وإنت بتسجّل
-  function tools(){var q=$('ai-q');if(!q)return;var tl=$('ai-tl'),rb=$('ai-rec'),go=tl.querySelector('.go'),st=tl.querySelector('.st'),mic=tl.querySelector('[data-a=mic]'),rec=S.rec||S.tr;
+  function tools(){var q=$('ai-q');if(!q)return;var tl=$('ai-tl'),rb=$('ai-rec'),go=tl.querySelector('.go'),st=tl.querySelector('.stop'),mic=tl.querySelector('[data-a=mic]'),rec=S.rec||S.tr;
     q.hidden=!!rec;tl.hidden=!!rec;rb.hidden=!rec;
     if(rec&&!rb.firstChild||rec&&rb.getAttribute('data-m')!==(S.tr?'tr':S.rec.mode))recBar();
-    go.hidden=S.busy;st.hidden=!S.busy;go.disabled=!S.busy&&!q.value.trim()&&!S.att.length;
+    go.hidden=S.busy;st.hidden=!S.busy;
+    // ■ بيظهر مكان ↑ بالظبط: أول ثانية ونص مقفول، عشان الدوسة التانية (دوسة مزدوجة أو رعشة) ما توقفش الطلب اللي لسه اتبعت
+    var young=S.busy&&Date.now()-(S.t0||0)<STOPGAP;st.disabled=young;clearTimeout(S.stT);if(young)S.stT=setTimeout(tools,STOPGAP-(Date.now()-S.t0)+30);go.disabled=!S.busy&&!q.value.trim()&&!S.att.length;
     mic.classList.toggle('rec',S.lis);mic.textContent=S.lis?'⏹':'🎤';mic.setAttribute('aria-label',S.lis?'وقّف الاستماع':'اتكلم بدل ما تكتب');
     $('ai-form').querySelector('[data-a=menu]').setAttribute('aria-expanded',S.pop==='plus')}
   function recBar(){var rb=$('ai-rec');rb.setAttribute('data-m',S.tr?'tr':S.rec.mode);
@@ -196,7 +199,7 @@
     else if(!r.text&&!r.stale)S.msgs.push({t:'e',x:'مفيش رد من الخدمة. جرّب تاني.',kind:'empty'});S.stick=true;render()}
   function liveOn(){A.live(function(t){S.live=X()?X().unmask(t):t;var el=$('ai-live');if(el){el.innerHTML=fmtText(S.live);var c=$('ai-chat');if(S.stick)c.scrollTop=c.scrollHeight}else render()})}
   // الرسالة نفسها بتتحفظ مع الخطأ (rt) عشان «جرّب تاني» يبعتها تاني من غير ما تكتبها
-  function go(parts,rt){S.busy=true;S.live=null;S.stick=true;render();var ch;try{ch=chat();S.lastParts=parts;
+  function go(parts,rt){S.busy=true;S.t0=Date.now();S.live=null;S.stick=true;render();var ch;try{ch=chat();S.lastParts=parts;
     if(navigator.onLine===false&&offOk(parts))return viaLocal(parts,rt);
     liveOn();ch.send(parts).then(function(r){got(r,ch)},function(e){if(e&&ALT[e.kind]&&ch.prov==='local'&&navigator.onLine!==false&&A.getKey('gemini'))toGem(parts);else if(e&&(e.kind==='offline'||e.kind==='net')&&offOk(parts))viaLocal(parts,rt);else fail(e,rt)});persist(true)}catch(e){fail(e,rt)}}
   // مفيش نت: الموديل اللي على التليفون بيرد بداله، والمحادثة الأساسية بتفضل فاكرة الكلام عشان لما النت يرجع تكمّل عادي
@@ -222,14 +225,14 @@
   // «ابعتها لـ Gemini المرة دي»: نفس الرسالة (بمرفقاتها) لـ Gemini، ومعاها آخر الكلام عشان يفهم، والرد يتسجّل في محادثة التليفون
   function viaGem(){var i=S.msgs.length-1,m=S.msgs[i];if(S.busy||!m||m.t!=='e'||!ALT[m.kind]||!canAlt(i))return;S.msgs.splice(i,1);toGem(S.lastParts)}
   // الموديل اللي على التليفون ما بيعملش الطلب ده (واتساب، مكالمة، تعديل…) والنت شغال ومفتاح Gemini موجود: بيروح لـ Gemini لوحده
-  function toGem(parts){var u=S.msgs[lastU()];S.busy=true;S.live=null;S.stick=true;render();var ch=new A.Chat('gemini'),lc=S.chat;
+  function toGem(parts){var u=S.msgs[lastU()];S.busy=true;S.t0=Date.now();S.live=null;S.stick=true;render();var ch=new A.Chat('gemini'),lc=S.chat;
     try{ch.seed(lc&&lc.turns?lc.turns().slice(-10):[]);liveOn();ch.send(parts).then(function(r){r.via='Gemini';if(lc&&r.text&&u)lc.note(u.x||'',r.text);got(r,ch)},function(e){fail(e)});persist(true)}catch(e){fail(e)}}
   function edit(){if(!canRedo())return;var i=lastU(),u=S.msgs[i];if(!S.chat.rewind())return;S.msgs.length=i;S.pop=null;
     if(u.att&&u.att.length&&S.lastAtt)S.att=S.lastAtt.slice();var q=$('ai-q');S.draft=u.x||'';if(q){q.value=S.draft;grow(q)}render();if(q)q.focus()}
   function copy(t){var ok=function(){toast('اتنسخ')};try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,function(){old()});return}}catch(e){}old();
     function old(){var a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){toast('ما قدرتش أنسخ')}document.body.removeChild(a)}}
   function decide(m,yes){if(S.busy)return;if(newer()){restore();render();return}var ok={},edit={};m.pend.forEach(function(p){if(yes&&p.pick!==false)ok[p.id]=true;if(p.P.items)edit[p.id]=p.P});
-    var ch=m.chat;m.st='run';S.busy=true;render();
+    var ch=m.chat;m.st='run';S.busy=true;S.t0=Date.now();render();
     // الاقتراح بيتنفّذ في نفس المحادثة اللي طلعته (حتى لو الخدمة اتغيرت من الإعدادات)
     var fin=function(){m.st='end'};
     // بيتحفظ قبل التنفيذ: لو النافذة اتقفلت في النص، الكارت ما يرجعش يطلب «نفّذ» تاني (والمحرك بيلغي الطلب المستني لما تبعت رسالة جديدة)
@@ -321,7 +324,7 @@
     if(d.a==='hist'){S.hq='';S.pop=S.pop==='hist'?null:'hist';render();var hq=$('ai-hq');if(hq)hq.focus();return}
     if(d.ho)return openOld(+d.ho);
     if(d.hd)return delOld(+d.hd);
-    if(d.a==='stop'){A.abort();return}
+    if(d.a==='stop'){if(Date.now()-(S.t0||0)>=STOPGAP)A.abort();return}
     if(d.a==='down'){var c=$('ai-chat');c.scrollTop=c.scrollHeight;S.stick=true;$('ai-down').hidden=true;return}
     if(d.a==='set'){if(MINI){if(H)H.openMain({to:'ai-set'});return}close();try{location.hash='prefs'}catch(x){}frame.src='settings.html#ai';return}
     if(d.a==='full'){persist();if(H)H.openMain({to:'chat'});return}
