@@ -3,3 +3,6 @@ www/native.js
 *.apk
 .DS_Store
 __pycache__/
+live_report.md
+live_report.json
+live_eggs.png

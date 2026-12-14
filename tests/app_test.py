@@ -2262,6 +2262,72 @@ async def t_gcases(b):
     ok('gcases: مفيش أخطاء في الصفحة',not [e for e in errs if 'gcases' in e])
     await ctx.close()
 
+# فحص الشكل: في كل شاشة وكل حالة للمساعد، مفيش زرار عليه زرار تاني من نفس الطبقة، ولا زرار طالع برّه الشاشة بالعرض،
+# ولا زرار أصغر من 44 بكسل (مقاس اللمس). ده اللي كان هيمسك «وقّف» اللي طار فوق ☰ (build-13 لحد build-17)
+LAYOUT=r"""()=>{var W=innerWidth,H=innerHeight,out=[];
+ var SEL='button,a[href],input:not([type=hidden]),select,textarea,[role=button],[role=tab],[role=switch],summary';
+ function vis(e){var s=getComputedStyle(e);if(s.visibility==='hidden'||s.display==='none'||+s.opacity===0)return false;var r=e.getBoundingClientRect();return r.width>0&&r.height>0}
+ function name(e){var t=(e.getAttribute('aria-label')||e.textContent||e.value||e.placeholder||'').trim().replace(/\s+/g,' ').slice(0,30);return e.tagName.toLowerCase()+(e.id?'#'+e.id:'')+(e.className&&typeof e.className==='string'?'.'+e.className.trim().split(/\s+/).join('.'):'')+(t?' «'+t+'»':'')}
+ function clip(e){var r=e.getBoundingClientRect(),L=r.left,T=r.top,R=r.right,B=r.bottom,p=e.parentElement,hx=false;
+   while(p&&p!==document.documentElement){var s=getComputedStyle(p);if(s.overflowX!=='visible'||s.overflowY!=='visible'){var q=p.getBoundingClientRect();if(s.overflowX!=='visible'){L=Math.max(L,q.left);R=Math.min(R,q.right);if(s.overflowX!=='hidden'&&s.overflowX!=='clip')hx=true}if(s.overflowY!=='visible'){T=Math.max(T,q.top);B=Math.min(B,q.bottom)}}
+     if(s.position==='fixed')break;p=p.parentElement}
+   L=Math.max(L,0);T=Math.max(T,0);R=Math.min(R,W);B=Math.min(B,H);return{L:L,T:T,R:R,B:B,hx:hx,ok:R-L>1&&B-T>1}}
+ function layer(e){var p=e;while(p&&p!==document.body){var s=getComputedStyle(p);if(s.position==='fixed'||p.getAttribute('role')==='dialog'||p.getAttribute('aria-modal')==='true')return p;p=p.parentElement}return document.body}
+ var els=[].slice.call(document.querySelectorAll(SEL)).filter(function(e){return vis(e)&&e.checkVisibility({opacityProperty:true,visibilityProperty:true})});
+ els.forEach(function(e){var c=clip(e);if(!c.ok)return;var r=e.getBoundingClientRect();
+   // 1) زرار فوق زرار: نص الزرار عليه زرار تاني من نفس الطبقة
+   var x=(c.L+c.R)/2,y=(c.T+c.B)/2,h=document.elementFromPoint(x,y),f=h&&h.closest?h.closest(SEL):null;
+   if(f&&f!==e&&!e.contains(f)&&!f.contains(e)&&layer(f)===layer(e))out.push(['فوق',name(e),'عليه '+name(f)]);
+   // 2) طالع برّه الشاشة بالعرض (من غير ما يكون جوه شريط بيتسحب)
+   if(!c.hx&&(r.left<-1||r.right>W+1))out.push(['برّه',name(e),Math.round(r.left)+'→'+Math.round(r.right)+' من '+W]);
+   // 3) أصغر من 44 بكسل (مقاس اللمس)
+   if((r.width<43.5||r.height<43.5)&&!(e.tagName==='INPUT'&&/checkbox|radio/.test(e.type)&&e.closest('label')))out.push(['صغير',name(e),Math.round(r.width)+'×'+Math.round(r.height)]);
+ });return out}"""
+async def lay(pg,label):
+    bad=[]
+    for fr in pg.frames:
+        try: bad+=[[label+(' (الإطار)' if fr!=pg.main_frame else '')]+x for x in await fr.evaluate(LAYOUT)]
+        except Exception as e:
+            if 'detached' not in str(e) and 'destroyed' not in str(e): bad.append([label,'خطأ',str(e)[:120]])
+    ok('layout: '+label,not bad,bad[:6])
+    if bad and os.environ.get('LAYDUMP'): open(os.environ['LAYDUMP'],'a').write(json.dumps(bad,ensure_ascii=False)+'\n')
+async def t_layout(b):
+    for w in [360,412]:
+        ctx,pg=await newctx(b,width=w)
+        for v in ['today','food','progress','courses']:
+            f=await go(pg,v); await lay(pg,f'{w} {v}')
+            for i in range(await f.locator('.tabs [data-v]').count()):
+                await f.locator('.tabs [data-v]').nth(i).click(); await pg.wait_for_timeout(250); await lay(pg,f'{w} {v} تبويب {i+1}')
+        f=await go(pg,'prefs'); await lay(pg,f'{w} الإعدادات'); n=await f.locator('[data-p]').count()
+        for i in range(n):
+            f=await go(pg,'prefs'); el=f.locator('[data-p]').nth(i); nm=await el.get_attribute('data-p')
+            await el.click(); await pg.wait_for_timeout(300); await lay(pg,f'{w} الإعدادات › {nm}')
+        # المساعد: فاضي، + ، المحادثات القديمة، وهو بيرد، كارت «نفّذ»، كارت خطأ
+        await go(pg,'today'); script=[]
+        async def gr(route):
+            if script and script[0]=='hold': return
+            await route.fulfill(status=500,content_type='application/json',body='{}') if script and script[0]=='err' else await route.fulfill(status=200,content_type='application/json',body=gem(script.pop(0) if script else [{'text':'مثال: تمام'}]))
+        await pg.route('**/generativelanguage.googleapis.com/**',gr)
+        await pg.evaluate("()=>YAI.setKey('gemini','K')")
+        await pg.click('#ai-fab'); await pg.wait_for_timeout(300); await lay(pg,f'{w} المساعد فاضي')
+        await pg.click('[data-a=menu]'); await pg.wait_for_timeout(200); await lay(pg,f'{w} المساعد +'); await pg.keyboard.press('Escape'); await pg.evaluate("()=>{var b=document.querySelector('[data-a=popbg]');if(b)b.click()}"); await pg.wait_for_timeout(150)
+        await pg.fill('#ai-q','مثال: أهلًا'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(400); await lay(pg,f'{w} المساعد بعد الرد')
+        script[:]=['hold']; await pg.fill('#ai-q','مثال: سؤال'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(300); await lay(pg,f'{w} المساعد وهو بيرد (وقّف مقفول)')
+        await pg.wait_for_timeout(1400); await lay(pg,f'{w} المساعد وهو بيرد (وقّف شغال)')
+        await pg.click('[data-a=stop]'); await pg.wait_for_timeout(300); await lay(pg,f'{w} المساعد كارت «وقّفت»')
+        script[:]=[[{'functionCall':{'name':'set_day_type','args':{'type':'off'}}}],[{'text':'مثال: تمام'}]]
+        await pg.fill('#ai-q','خلّي النهارده أجازة'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(500); await lay(pg,f'{w} المساعد كارت «نفّذ»')
+        script[:]=['err']; await pg.fill('#ai-q','مثال: تاني'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(500); await lay(pg,f'{w} المساعد كارت خطأ')
+        script[:]=[]; await pg.click('[data-a=hist]'); await pg.wait_for_timeout(200); await lay(pg,f'{w} المساعد المحادثات القديمة')
+        await ctx.close()
+        # أول مرة: الدخول بجوجل والأسئلة
+        ctx,pg=await newctx(b,width=w,init=AUTHMOCK,fresh=True); await pg.wait_for_timeout(400); await lay(pg,f'{w} أول مرة: الدخول')
+        await pg.locator('.st .gbtn').click(); await pg.wait_for_timeout(300); await lay(pg,f'{w} أول مرة: الأسئلة')
+        await ctx.close()
+        # الشات الصغير (فوق التطبيقات التانية)
+        ctx=await b.new_context(viewport={'width':w,'height':640},timezone_id='Africa/Cairo'); await ctx.add_init_script(ONB_OLD); pg=await ctx.new_page(); await pg.clock.install(time=SAT_1830)
+        await pg.goto(URL+'mini.html'); await pg.wait_for_timeout(500); await lay(pg,f'{w} الشات الصغير'); await ctx.close()
+
 async def t_local(b):
     # الموديل على التليفون: الإعدادات (اختيار، تحميل، وقفة، إلغاء بتأكيد، فشل، مساحة، جاهز، قياس، مسح بتأكيد) والشات
     ctx,pg=await newctx(b,init=LOCMOCK)
@@ -2385,7 +2451,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4,t_p4r,t_p4b,t_l2,t_l3,t_mic,t_chat2,t_local,t_start,t_gthink,t_gcases] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4,t_p4r,t_p4b,t_l2,t_l3,t_mic,t_chat2,t_local,t_start,t_gthink,t_gcases,t_layout] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])
@@ -2396,4 +2462,4 @@ async def main():
     bad=[r for r in res if not r[1]]
     print(f'\nالنتيجة: {len(res)-len(bad)} نجح من {len(res)}')
     sys.exit(1 if bad else 0)
-asyncio.run(main())
+if __name__=='__main__': asyncio.run(main())

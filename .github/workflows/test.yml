@@ -1,0 +1,31 @@
+name: Tests
+# بيشتغل على كل PR، وقبل كل نسخة (build.yml بيناديه)
+on:
+  pull_request:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: npm ci
+      - run: npm run build
+      - name: الكود ES5 (بيشتغل على أي WebView)
+        run: node tools/check_es5.js
+      - name: صفحات www متبنية من src
+        run: python3 tools/build_www.py && git diff --exit-code -- www
+      - name: Playwright
+        run: pip install playwright==1.63.0 && python -m playwright install --with-deps chromium
+      - name: كل الاختبارات
+        run: python3 tests/app_test.py
