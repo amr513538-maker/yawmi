@@ -25,10 +25,12 @@
     model:['الموديل مش موجود','اختار موديل تاني من إعدادات المساعد.'],server:['الخدمة واقفة دلوقتي','دي مشكلة عند الخدمة مش عندك. جرّب كمان دقيقة.'],big:['الرسالة كبيرة','ابدأ محادثة جديدة أو صغّر المرفق.'],
     refused:['الخدمة رفضت الطلب','جرّب تصيغ الطلب بشكل تاني.'],empty:['مفيش رد','دوس «جرّب تاني».'],
     nomodel:['الموديل لسه ما اتحمّلش','افتح إعدادات المساعد ودوس «حمّل الموديل».'],local:['الموديل اللي على التليفون ما ردّش','دوس «جرّب تاني». لو اتكررت جرّب الموديل الأخف (E2B) من إعدادات المساعد.'],nolocal:['شغال على التليفون بس','افتح يومي على تليفونك الأندرويد، أو اختار خدمة تانية من إعدادات المساعد.'],
-    notool:['الأداة دي لسه مش متاحة على التليفون','في التجربة دي الموديل اللي على التليفون بيرد على الأسئلة بس.'],localatt:['المرفقات لسه مش متاحة على التليفون','ابعت سؤالك من غير مرفق، أو ابعته لـ Gemini المرة دي.'],other:['حصلت مشكلة','دوس «جرّب تاني». لو اتكررت شوف «التفاصيل».']};
+    notool:['الطلب ده محتاج Gemini','لما النت يرجع دوس «ابعتها لـ Gemini المرة دي».'],localatt:['المرفقات محتاجة Gemini','لما النت يرجع دوس «ابعتها لـ Gemini المرة دي»، أو ابعت سؤالك من غير مرفق.'],other:['حصلت مشكلة','دوس «جرّب تاني». لو اتكررت شوف «التفاصيل».']};
   var SETK={key:1,nokey:1,model:1,nomodel:1,nolocal:1};
   // الطلب محتاج حاجة الموديل اللي على التليفون ما بيعملهاش لسه: ممكن يتبعت لـ Gemini المرة دي
   var ALT={notool:1,localatt:1};
+  // من غير مفتاح Gemini: الكارت بيقول تعمل إيه بالظبط، وفيه زرار للإعدادات
+  var ALTNK='الموديل اللي على التليفون بيرد على الأسئلة بس. الواتساب والمكالمات والمنبه وتعديل يومك بيعملهم Gemini: حط مفتاحه (ببلاش) من إعدادات المساعد، والطلبات دي هتروح له لوحدها.';
 
   var fab=document.createElement('button');fab.type='button';fab.className='ai-fab';fab.id='ai-fab';fab.innerHTML='✦<span class="ai-fabt">&nbsp;اسأل</span>';fab.setAttribute('aria-label','اسأل المساعد');fab.setAttribute('aria-haspopup','dialog');phone.appendChild(fab);
   // وإنت بتنزل في الصفحة الزرار بيصغر لدايرة ✦ عشان ما يغطّيش، ولما تقف بيرجع كبير
@@ -88,13 +90,13 @@
       +(p.st==='done'&&p.log&&!p.ext&&!p.u?'<button type="button" class="ai-btn sm" data-undo="'+esc(p.log)+'">ارجع فيه</button>':'')+(p.u?'<small>اترجع فيه</small>':'')+'</li>'}).join('')+'</ul>';
     if(wait)h+='<div class="ai-row"><button type="button" class="ai-btn p" data-do="'+m.id+'"'+(S.busy?' disabled':'')+'>'+esc(m.pend.length===1&&m.pend[0].P.go||'نفّذ')+'</button><button type="button" class="ai-btn" data-no="'+m.id+'"'+(S.busy?' disabled':'')+'>لأ</button></div>';
     return h+'</div>'}
-  function errCard(m,i){var k=KIND[m.kind]||(m.kind?KIND.other:null);
+  function errCard(m,i){var k=KIND[m.kind]||(m.kind?KIND.other:null),nk=ALT[m.kind]&&!A.getKey('gemini');if(nk)k=[k[0],ALTNK];
     if(!k&&!m.key)return '<div class="ai-b e" role="alert">'+esc(m.x)+'</div>';
     if(m.key&&!k)k=KIND.nokey;
     return '<div class="ai-b e ai-err" role="alert"><b class="h">⚠️ '+esc(k[0])+'</b><p>'+esc(m.x)+'</p><p class="do"><b>تعمل إيه:</b> '+esc(k[1])+'</p><div class="ai-row">'
       +(ALT[m.kind]&&canAlt(i)?'<button type="button" class="ai-btn p" data-a="viagem"'+(S.busy?' disabled':'')+'>ابعتها لـ Gemini المرة دي</button>':'')
       +(m.rt!==undefined&&m.kind!=='nokey'&&!SETK[m.kind]&&!ALT[m.kind]?'<button type="button" class="ai-btn p" data-retry="'+i+'"'+(S.busy?' disabled':'')+'>↻ جرّب تاني</button>':'')
-      +(m.key||SETK[m.kind]?'<button type="button" class="ai-btn p" data-a="set">افتح إعدادات المساعد</button>':'')
+      +(m.key||SETK[m.kind]||nk?'<button type="button" class="ai-btn p" data-a="set">افتح إعدادات المساعد</button>':'')
       +(m.d?'<button type="button" class="ai-btn" data-det="'+i+'" aria-expanded="'+!!m.open+'">التفاصيل</button>':'')+'</div>'
       +(m.d&&m.open?'<pre class="ai-det2" dir="ltr">'+esc(m.d)+'</pre>':'')+'</div>'}
   // آخر رسالة من المستخدم تقدر «تجرّب تاني» أو «تعدّلها»، لو ما فيش تعديل اتنفّذ بعدها
@@ -196,7 +198,7 @@
   // الرسالة نفسها بتتحفظ مع الخطأ (rt) عشان «جرّب تاني» يبعتها تاني من غير ما تكتبها
   function go(parts,rt){S.busy=true;S.live=null;S.stick=true;render();var ch;try{ch=chat();S.lastParts=parts;
     if(navigator.onLine===false&&offOk(parts))return viaLocal(parts,rt);
-    liveOn();ch.send(parts).then(function(r){got(r,ch)},function(e){if(e&&(e.kind==='offline'||e.kind==='net')&&offOk(parts))viaLocal(parts,rt);else fail(e,rt)});persist(true)}catch(e){fail(e,rt)}}
+    liveOn();ch.send(parts).then(function(r){got(r,ch)},function(e){if(e&&ALT[e.kind]&&ch.prov==='local'&&navigator.onLine!==false&&A.getKey('gemini'))toGem(parts);else if(e&&(e.kind==='offline'||e.kind==='net')&&offOk(parts))viaLocal(parts,rt);else fail(e,rt)});persist(true)}catch(e){fail(e,rt)}}
   // مفيش نت: الموديل اللي على التليفون بيرد بداله، والمحادثة الأساسية بتفضل فاكرة الكلام عشان لما النت يرجع تكمّل عادي
   function offOk(parts){var c=A.conf(),a=Y.settings().ai||{};return c.prov!=='local'&&a.offLocal!==false&&!!A.localReady&&A.localReady()&&parts.every(function(p){return p.text!==undefined})}
   function msgTurns(){var t=[];S.msgs.forEach(function(m){if(m.t==='u'&&m.x)t.push({u:true,t:m.x});else if(m.t==='a'&&m.x)t.push({u:false,t:m.x})});return t}
@@ -218,8 +220,9 @@
   // «جرّب تاني» على آخر رد، و«عدّل» على آخر رسالة: المحادثة بترجع لقبلها
   function again(){if(!canRedo())return;var i=lastU(),u=S.msgs[i],parts=S.lastParts||[{text:u.x||'شوف المرفق.'}];if(!S.chat.rewind())return;S.msgs.length=i+1;S.chat.mark=null;go(parts,u.att&&u.att.length?undefined:u.x)}
   // «ابعتها لـ Gemini المرة دي»: نفس الرسالة (بمرفقاتها) لـ Gemini، ومعاها آخر الكلام عشان يفهم، والرد يتسجّل في محادثة التليفون
-  function viaGem(){var i=S.msgs.length-1,m=S.msgs[i];if(S.busy||!m||m.t!=='e'||!ALT[m.kind]||!canAlt(i))return;var parts=S.lastParts,u=S.msgs[lastU()];
-    S.msgs.splice(i,1);S.busy=true;S.live=null;S.stick=true;render();var ch=new A.Chat('gemini'),lc=S.chat;
+  function viaGem(){var i=S.msgs.length-1,m=S.msgs[i];if(S.busy||!m||m.t!=='e'||!ALT[m.kind]||!canAlt(i))return;S.msgs.splice(i,1);toGem(S.lastParts)}
+  // الموديل اللي على التليفون ما بيعملش الطلب ده (واتساب، مكالمة، تعديل…) والنت شغال ومفتاح Gemini موجود: بيروح لـ Gemini لوحده
+  function toGem(parts){var u=S.msgs[lastU()];S.busy=true;S.live=null;S.stick=true;render();var ch=new A.Chat('gemini'),lc=S.chat;
     try{ch.seed(lc&&lc.turns?lc.turns().slice(-10):[]);liveOn();ch.send(parts).then(function(r){r.via='Gemini';if(lc&&r.text&&u)lc.note(u.x||'',r.text);got(r,ch)},function(e){fail(e)});persist(true)}catch(e){fail(e)}}
   function edit(){if(!canRedo())return;var i=lastU(),u=S.msgs[i];if(!S.chat.rewind())return;S.msgs.length=i;S.pop=null;
     if(u.att&&u.att.length&&S.lastAtt)S.att=S.lastAtt.slice();var q=$('ai-q');S.draft=u.x||'';if(q){q.value=S.draft;grow(q)}render();if(q)q.focus()}
