@@ -1435,7 +1435,7 @@ async def t_p4r(b):
     async def gr(route):
         q.append(1)
         if hold['on']:
-            await asyncio.sleep(1.5)
+            await asyncio.sleep(4)
         try: await route.fulfill(status=200,content_type='application/json',body=gem(script[min(len(q)-1,len(script)-1)]))
         except Exception: pass
     await pg.route('**/generativelanguage.googleapis.com/**',gr)
@@ -1459,7 +1459,8 @@ async def t_p4r(b):
     # «وقّف» وقت الانتظار
     hold['on']=True; await pg.fill('#ai-q','سؤال طويل'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(200)
     ok('p4r: زرار «وقّف» وقت الانتظار',await pg.locator('[data-a="stop"]').count()==1)
-    await pg.click('[data-a="stop"]'); await pg.wait_for_timeout(300)
+    ok('p4r: «وقّف» مقفول أول ثانية ونص (عشان الدوسة التانية على «ابعت»)',await pg.locator('[data-a="stop"]').is_disabled())
+    await pg.wait_for_timeout(1500); await pg.click('[data-a="stop"]'); await pg.wait_for_timeout(300)
     t=await pg.locator('#ai-chat').inner_text(); ok('p4r: «وقّف» بيقطع الطلب','وقّفت الطلب' in t and await pg.locator('#ai-form [type=submit]').count()==1,t[-60:])
     hold['on']=False
     # مرفق مش مدعوم ومرفق قديم: الرسايل بتتجمع
@@ -2201,6 +2202,66 @@ async def t_gthink(b):
     ok('gthink: الرد وصل بعدها','مثال: خلصت' in t and 'لسه بيفكّر' not in t,t[-150:])
     await ctx.close()
 
+# Gemini بالشكل الحقيقي بتاعه: الرد بيوصل حتت (SSE)، فيه تفكير وتوقيعات، والحتة ممكن تتقطع في نص السطر
+GSTREAM=r"""()=>{var f=window.fetch,enc=new TextEncoder();window.__G={reqs:[],bodies:[]};
+  window.fetch=function(u,o){if(String(u).indexOf('generativelanguage')<0)return f(u,o);var R={ctl:null,sig:o&&o.signal};__G.reqs.push(R);__G.bodies.push(JSON.parse(o.body));
+    return new Promise(function(res,rej){var st=new ReadableStream({start:function(c){R.ctl=c}});
+      if(R.sig)R.sig.addEventListener('abort',function(){try{R.ctl.error(new DOMException('signal is aborted without reason','AbortError'))}catch(e){}rej(new DOMException('signal is aborted without reason','AbortError'))});
+      res(new Response(st,{status:200,headers:{'content-type':'text/event-stream'}}))})};
+  __G.raw=function(i,t){__G.reqs[i].ctl.enqueue(enc.encode(t))};
+  __G.send=function(i,parts,fin){__G.raw(i,'data: '+JSON.stringify({candidates:[{content:{role:'model',parts:parts},finishReason:fin||undefined}]})+'\r\n\r\n')};
+  __G.end=function(i){__G.reqs[i].ctl.close()};__G.fail=function(i){__G.reqs[i].ctl.error(new TypeError('network error'))}}"""
+async def t_gcases(b):
+    # كل حالات Gemini قبل أي نسخة: دوسة مزدوجة على «ابعت»، «وقّف» بجد، واتساب كامل بالحتت والتوقيعات، الرد يتقطع في النص، والسطر يتقسم على حتتين
+    ctx,pg=await newctx(b); await pg.evaluate(PHONE_MOCK); await pg.evaluate(GSTREAM)
+    await pg.evaluate("()=>{var s=Y.settings();Object.assign(s.ai.phone,{contacts:true,sms:true,call:true});Y.store(Y.K.set,s)}")
+    G=lambda e:pg.evaluate("()=>{"+e+"}")
+    n=lambda:pg.evaluate("()=>__G.reqs.length")
+    chat=lambda:pg.locator('#ai-chat').inner_text()
+    await pg.click('#ai-fab'); await pg.wait_for_timeout(200)
+    # 1) دوسة مزدوجة: اللمسة التانية بتقع مكان «ابعت» اللي بقى «وقّف»
+    await pg.fill('#ai-q','مثال: أهلًا'); bx=await pg.locator('#ai-form .go').bounding_box(); x,y=bx['x']+bx['width']/2,bx['y']+bx['height']/2
+    await pg.mouse.click(x,y); await pg.wait_for_timeout(120); await pg.mouse.click(x,y); await pg.wait_for_timeout(250)
+    sb=await pg.locator('#ai-form .stop').bounding_box()
+    ok('gcases: «وقّف» بيظهر مكان «ابعت» بالظبط (مش فوق على ☰)',sb and abs(sb['x']-bx['x'])<1 and abs(sb['y']-bx['y'])<1,[bx,sb])
+    ok('gcases: دوسة مزدوجة: «وقّف» مقفول أول ثانية ونص',await pg.locator('#ai-form .stop').is_visible() and await pg.locator('#ai-form .stop').is_disabled())
+    ok('gcases: دوسة مزدوجة: الطلب ما اتوقفش',await n()==1 and await pg.locator('.ai-err').count()==0 and 'وقّفت' not in await chat())
+    await pg.mouse.click(x,y); await pg.wait_for_timeout(100)
+    await G("__G.send(0,[{text:'Planning',thought:true}]);__G.send(0,[{text:'مثال: أهلًا '}]);__G.send(0,[{text:'بيك'}],'STOP');__G.end(0)"); await pg.wait_for_timeout(400)
+    t=await chat(); ok('gcases: الرد وصل كامل من غير كلام التفكير','مثال: أهلًا بيك' in t and 'Planning' not in t and await pg.locator('.ai-err').count()==0,t[-150:])
+    # 2) «وقّف» بجد بعد ثانية ونص: بيشتغل، و«جرّب تاني» بيبعتها تاني
+    await pg.fill('#ai-q','مثال: سؤال طويل'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(1700)
+    ok('gcases: بعد ثانية ونص «وقّف» بيشتغل',await pg.locator('#ai-form .stop').is_enabled())
+    await pg.locator('#ai-form .stop').click(); await pg.wait_for_timeout(300)
+    t=await chat(); ok('gcases: «وقّف» بيقول «وقّفت الرد» وفيه «جرّب تاني»','وقّفت الرد' in t and await pg.locator('[data-retry]').count()==1,t[-200:])
+    await pg.locator('[data-retry]').click(); await pg.wait_for_timeout(200); i=await n()-1
+    await G(f"__G.send({i},[{{text:'مثال: ده الرد'}}],'STOP');__G.end({i})"); await pg.wait_for_timeout(400)
+    t=await chat(); ok('gcases: «جرّب تاني» بعد «وقّف»: الرد وصل وكارت الخطأ راح','مثال: ده الرد' in t and await pg.locator('.ai-err').count()==0 and t.count('مثال: سؤال طويل')==1,t[-200:])
+    # 3) واتساب كامل: بحث، كارت، «افتح واتساب»، والتوقيعات بترجع زي ما هي
+    await pg.fill('#ai-q','ابعت واتساب لماما إني جاي'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(200); i=await n()-1
+    await G(f"__G.send({i},[{{text:'Looking up the contact',thought:true}}]);__G.send({i},[{{functionCall:{{name:'find_contact',args:{{names:['ماما']}}}},thoughtSignature:'SIG-1'}}],'STOP');__G.end({i})"); await pg.wait_for_timeout(400)
+    i=await n()-1; bd=await pg.evaluate(f"()=>__G.bodies[{i}]")
+    mp=[p for c in bd['contents'] if c['role']=='model' for p in c['parts'] if 'functionCall' in p]
+    ok('gcases: واتساب: نتيجة البحث رجعت لـ Gemini ومعاها التوقيع زي ما هو',mp and mp[-1].get('thoughtSignature')=='SIG-1' and 'ماما' in json.dumps(bd['contents'][-1],ensure_ascii=False),json.dumps(bd['contents'][-2:],ensure_ascii=False)[:400])
+    await G(f"__G.send({i},[{{text:'Writing it',thought:true}}]);__G.send({i},[{{functionCall:{{name:'send_message',args:{{contact_id:'4',number:'01000000005',via:'whatsapp',text:'أنا جاي'}}}},thoughtSignature:'SIG-2'}}],'STOP');__G.end({i})"); await pg.wait_for_timeout(400)
+    t=await pg.locator('.ai-act').last.inner_text() if await pg.locator('.ai-act').count() else ''
+    ok('gcases: واتساب: الكارت فيه الاسم والرسالة و«افتح واتساب»','ماما ❤️' in t and '«أنا جاي»' in t and (await pg.locator('[data-do]').inner_text()).strip()=='افتح واتساب',t)
+    await pg.click('[data-do]'); await pg.wait_for_timeout(300)
+    C=await pg.evaluate("()=>CALLS.filter(c=>c[0]==='waText')"); ok('gcases: واتساب اتفتح بالرسالة',C==[['waText',{'to':'01000000005','wa':'201000000005','body':'أنا جاي'}]],C)
+    i=await n()-1; await G(f"__G.send({i},[{{text:'اتفتح واتساب'}}]);__G.send({i},[{{text:'، دوس إرسال.'}}],'STOP');__G.end({i})"); await pg.wait_for_timeout(400)
+    t=await chat(); ok('gcases: واتساب: الرد الأخير وصل','اتفتح واتساب، دوس إرسال.' in t and await pg.locator('.ai-err').count()==0,t[-200:])
+    # 4) النت قطع في نص الرد: «ما وصلتش» و«جرّب تاني» بيكمّل
+    await pg.fill('#ai-q','مثال: سؤال تاني'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(200); i=await n()-1
+    await G(f"__G.send({i},[{{text:'Thinking',thought:true}}]);__G.fail({i})"); await pg.wait_for_timeout(400)
+    t=await chat(); ok('gcases: الرد اتقطع في النص: خطأ نت مش «وقّفت» وفيه «جرّب تاني»','وقّفت' not in t and await pg.locator('.ai-err').count()==1 and await pg.locator('[data-retry]').count()==1,t[-200:])
+    await pg.locator('[data-retry]').click(); await pg.wait_for_timeout(200); i=await n()-1
+    # 5) السطر متقسم على حتتين (النت بيبعت الرد على دفعات)
+    line='data: '+json.dumps({'candidates':[{'content':{'role':'model','parts':[{'text':'مثال: رد متقسم'}]},'finishReason':'STOP'}]},ensure_ascii=False)+'\r\n\r\n'
+    await pg.evaluate("([i,a,b])=>{__G.raw(i,a);setTimeout(function(){__G.raw(i,b);__G.end(i)},150)}",[i,line[:25],line[25:]]); await pg.wait_for_timeout(500)
+    t=await chat(); ok('gcases: السطر المتقسم اتقري صح بعد «جرّب تاني»','مثال: رد متقسم' in t and await pg.locator('.ai-err').count()==0,t[-200:])
+    ok('gcases: مفيش أخطاء في الصفحة',not [e for e in errs if 'gcases' in e])
+    await ctx.close()
+
 async def t_local(b):
     # الموديل على التليفون: الإعدادات (اختيار، تحميل، وقفة، إلغاء بتأكيد، فشل، مساحة، جاهز، قياس، مسح بتأكيد) والشات
     ctx,pg=await newctx(b,init=LOCMOCK)
@@ -2267,7 +2328,7 @@ async def t_local(b):
     ok('local: السرعة اتحفظت',(await ls(pg,'yawmi-ai-local'))['e4b'].get('tps')==14.2)
     await L("L.mode='slow'"); await pg.fill('#ai-q','سؤال طويل'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(200)
     ok('local: أول رسالة: «بيجهّز الموديل»','بيجهّز الموديل' in await pg.locator('#ai-chat').inner_text(),(await pg.locator('#ai-chat').inner_text())[-120:])
-    await pg.wait_for_timeout(700); await pg.click('[data-a=stop]'); await pg.wait_for_timeout(600)
+    await pg.wait_for_timeout(1500); await pg.click('[data-a=stop]'); await pg.wait_for_timeout(600)
     ok('local: ■ بيوقّف الموديل','stop' in await calls() and await pg.locator('#ai-form [type=submit]').is_visible())
     await L("L.mode='tool'"); await pg.fill('#ai-q','كلّم مثال'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(500)
     t=await pg.locator('.ai-err').last.inner_text()
@@ -2324,7 +2385,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4,t_p4r,t_p4b,t_l2,t_l3,t_mic,t_chat2,t_local,t_start,t_gthink] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4,t_p4r,t_p4b,t_l2,t_l3,t_mic,t_chat2,t_local,t_start,t_gthink,t_gcases] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])
