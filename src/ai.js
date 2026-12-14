@@ -170,16 +170,25 @@
   var LIVE=null;function live(fn){LIVE=fn||null}
   // رسالتين من المستخدم ورا بعض (نتايج أدوات اتلغت + رسالة جديدة) بيتدمجوا في رسالة واحدة
   function push(list,m){var last=list[list.length-1];if(last&&last.role==='user'&&m.role==='user'){var k=m.parts?'parts':'content';last[k]=(last[k]||[]).concat(m[k]);return}list.push(m)}
+  var GTK='yawmi-ai-gthink';
+  function gthink(m,v){var o={};try{o=JSON.parse(localStorage.getItem(GTK)||'{}')||{}}catch(e){}if(v===undefined)return o[m]!==false;o[m]=v;try{localStorage.setItem(GTK,JSON.stringify(o))}catch(e){}return v}
+  function gbody(s,th){var b={systemInstruction:{parts:[{text:system()}]},contents:s.contents,tools:[{functionDeclarations:tools().map(function(t){var sc=schema(t),o={name:t.name,description:t.d};if(Object.keys(sc.properties||{}).length)o.parameters=sc;return o})}]};
+    if(th)b.generationConfig={thinkingConfig:{thinkingLevel:'low',includeThoughts:true}};return b}
   var GEM={
     init:function(){return{contents:[]}},
     user:function(s,parts){push(s.contents,{role:'user',parts:parts.map(function(x){if(x.text!==undefined)return{text:x.text};if(x.doc)return{text:'[ملف: '+x.doc.name+']\n'+x.doc.text};if(x.uri)return{fileData:{mimeType:x.uri.mime,fileUri:x.uri.uri}};return{inlineData:{mimeType:x.file.mime,data:x.file.data}}})})},
-    call:function(s,key,model){var shown='';
+    // تفكير «منخفض» (أسرع لطلبات زي الواتساب والمنبه)، وملخص التفكير بيوصل وهو شغال فالمهلة ما تخلصش.
+    // لو الموديل ما قبلهمش (400 فيه think) الطلب بيتبعت تاني من غيرهم، والتطبيق بيفتكر ده للموديل ده
+    call:function(s,key,model){var shown='',th=gthink(model);
       // الحتت بتتجمع زي ما هي (من غير دمج) عشان توقيعات التفكير ترجع بالظبط
+      var onc=function(raw){var ps=merge(raw).parts,t=ps.filter(function(p){return typeof p.text==='string'&&!p.thought}).map(function(p){return p.text}).join('');
+        if(!t&&LST!=='think'&&ps.some(function(p){return p.thought}))setL('think');if(!LIVE)return;if(t!==shown){shown=t;LIVE(t)}};
       var merge=function(raw){var js=sse(raw),parts=[],fin=null,fb=null;js.forEach(function(j){if(j.promptFeedback&&j.promptFeedback.blockReason)fb=j.promptFeedback.blockReason;var c=j.candidates&&j.candidates[0];if(!c)return;if(c.finishReason)fin=c.finishReason;
         if(c.content&&Array.isArray(c.content.parts))c.content.parts.forEach(function(p){parts.push(p)})});return{parts:parts,fin:fin,fb:fb,n:js.length}};
       return post('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':streamGenerateContent?alt=sse',{'content-type':'application/json','x-goog-api-key':key},
-      {systemInstruction:{parts:[{text:system()}]},contents:s.contents,tools:[{functionDeclarations:tools().map(function(t){var sc=schema(t),o={name:t.name,description:t.d};if(Object.keys(sc.properties||{}).length)o.parameters=sc;return o})}]},'gemini',
-      function(raw){if(!LIVE)return;var t=merge(raw).parts.filter(function(p){return typeof p.text==='string'&&!p.thought}).map(function(p){return p.text}).join('');if(t!==shown){shown=t;LIVE(t)}}).then(function(o){
+      gbody(s,th),'gemini',onc).then(null,function(e){if(th&&e&&e.status===400&&/think/i.test(String(e.detail||''))){gthink(model,false);th=false;
+        return post('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(model)+':streamGenerateContent?alt=sse',{'content-type':'application/json','x-goog-api-key':key},gbody(s,false),'gemini',onc)}throw e})
+      .then(function(o){setL('');return o},function(e){setL('');throw e}).then(function(o){
         var m=merge(o.raw);if(!m.parts.length){var e=new Error(m.fb?'الخدمة رفضت الطلب ('+m.fb+').':m.fin==='SAFETY'||m.fin==='PROHIBITED_CONTENT'?'الخدمة ما ردتش لأنها اعتبرت الكلام حساس. جرّب تصيغه بشكل تاني.':'مفيش رد من الخدمة.');e.kind=m.fb||m.fin==='SAFETY'?'refused':'empty';e.detail=(m.fb||m.fin||'')+(m.n?'':' (رد فاضي)');throw e}
         var content={role:'model',parts:m.parts};s.contents.push(content);
         var text=content.parts.filter(function(p){return typeof p.text==='string'&&!p.thought}).map(function(p){return p.text}).join('').trim(),calls=[];

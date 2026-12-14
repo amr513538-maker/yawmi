@@ -111,7 +111,7 @@
       else if(m.t==='a')h+='<div class="ai-b a" dir="auto">'+(m.via?'<small class="ai-via">رد من '+esc(m.via)+'</small>':'')+fmtText(m.x)+'</div><div class="ai-acts"><button type="button" data-copy="'+i+'">📋 انسخ</button>'+(i===la&&i>lu&&canRedo()?'<button type="button" data-a="again">↻ جرّب تاني</button>':'')+'</div>';
       else if(m.t==='e')h+=errCard(m,i);
       else if(m.t==='p')h+=card(m)});
-    if(S.busy)h+=S.live?'<div class="ai-b a live" dir="auto" id="ai-live">'+fmtText(S.live)+'</div>':'<div class="ai-typing" role="status"><span class="ai-dots" aria-hidden="true"><i></i><i></i><i></i></span> '+(A.lstate()==='loading'?'بيجهّز الموديل في الذاكرة… (أول رسالة بس)':'بيفكّر…')+'</div>';
+    if(S.busy)h+=S.live?'<div class="ai-b a live" dir="auto" id="ai-live">'+fmtText(S.live)+'</div>':'<div class="ai-typing" role="status"><span class="ai-dots" aria-hidden="true"><i></i><i></i><i></i></span> '+(A.lstate()==='loading'?'بيجهّز الموديل في الذاكرة… (أول رسالة بس)':A.lstate()==='think'?'لسه بيفكّر، الرد جاي…':'بيفكّر…')+'</div>';
     if(!S.busy&&S.chat&&S.chat.size()>LONG)h+='<p class="ai-note">المحادثة طولت، وده بيبطّأ ويكلّف أكتر. ابدأ محادثة جديدة (✎ فوق) لو الموضوع اتغير.</p>';
     return h}
   function midHtml(){var h='';
