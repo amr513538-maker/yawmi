@@ -1911,6 +1911,38 @@ async def t_l3(b):
     C=await pg.evaluate("()=>SC.filter(c=>c[0]==='config').pop()[1].cfg"); ok('l3: القفل بيوصل للتليفون',C['on'] is False)
     await ctx.close()
 
+SCR_STD="()=>{var s=YawmiNative.screen.status;YawmiNative.screen.status=o=>s(o).then(r=>Object.assign(r,{available:false}))}"
+async def t_std(b):
+    # النسخة الأساسية (yawmi.apk): مفيهاش خدمة سهولة الاستخدام عشان Play Protect، فأدوات الشاشة بتتقفل والإعدادات بتقول «النسخة الكاملة»
+    SCR=['list_apps','phone_task','remind_when','list_reminders','run_routine','list_routines']
+    ctx,pg=await newctx(b); seen=[]
+    async def gr(route):
+        seen.append(json.loads(route.request.post_data))
+        await route.fulfill(status=200,content_type='application/json',body=gem([{'text':'تمام'}]))
+    await pg.route('**/generativelanguage.googleapis.com/**',gr)
+    await pg.evaluate(PHONE_MOCK); await pg.evaluate(SCREEN_MOCK); await pg.evaluate(SCR_STD)
+    await pg.evaluate("()=>{var s=Y.settings();s.ai.ctl.on=true;s.ai.ctl.apps={'com.whatsapp':'واتساب'};s.ai.phone.contacts=true;Y.store(Y.K.set,s);localStorage.setItem('yawmi-ai-routines',JSON.stringify([{id:'r1',name:'مثال',app:'com.whatsapp',appName:'واتساب',steps:[{op:'back'}]}]))}")
+    await pg.evaluate("()=>YAI.tools()"); await pg.wait_for_timeout(100)
+    names=await pg.evaluate("()=>YAI.tools().map(t=>t.name)")
+    ok('std: أدوات الشاشة مش موجودة',not any(n in names for n in SCR) and 'find_contact' in names,names)
+    ok('std: مفيش سطر الشاشة في رسالة النظام','التحكم في الشاشة' not in await pg.evaluate("()=>YAI.system()"))
+    ok('std: واتساب بيرجع للطريقة العادية',await pg.evaluate("()=>YSCR.on()===false&&YSCR.waPkg()===null"))
+    await pg.click('#ai-fab'); await pg.fill('#ai-q','مثال: افتح واتساب'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(400)
+    fd=[f['name'] for f in seen[-1]['tools'][0]['functionDeclarations']] if seen else []
+    ok('std: الطلب لـ Gemini من غير أدوات الشاشة',fd and not any(n in fd for n in SCR) and 'find_contact' in fd,fd)
+    await ctx.close()
+    # الإعدادات › المساعد يتحكم في الشاشة
+    ctx,pg=await newctx(b)
+    f=await go(pg,'prefs')
+    await pg.evaluate(PHONE_MOCK); await pg.evaluate(SCREEN_MOCK); await pg.evaluate(SCR_STD)
+    await f.locator('[data-p=ctl]').click(); await pg.wait_for_timeout(300); v=await f.locator('#view').inner_text()
+    ok('std: الإعدادات بتقول «النسخة الكاملة بس»',await f.locator('#ct-full').count()==1 and 'yawmi-full.apk' in v and 'adb install' in v,v[:200])
+    ok('std: مفيش زرار تشغيل ولا تطبيقات',await f.locator('#ct-on').count()==0 and await f.locator('[data-ctapp]').count()==0 and 'التطبيقات المسموحة' not in v)
+    await pg.evaluate("()=>{var s=YawmiNative.screen.status;YawmiNative.screen.status=o=>s(o).then(r=>Object.assign(r,{available:true}))}")
+    await f.locator('[data-act=go][data-p=home]').click(); await f.locator('[data-p=ctl]').click(); await pg.wait_for_timeout(300)
+    ok('std: النسخة الكاملة بتعرض الصفحة العادية',await f.locator('#ct-full').count()==0 and await f.locator('#ct-on').count()==1)
+    await ctx.close()
+
 async def t_mic(b):
     # المايك يفضل مفتوح لحد ما تقفله، وزرار «اسأل» بيصغر وإنت بتنزل
     ctx,pg=await newctx(b)
@@ -2451,7 +2483,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4,t_p4r,t_p4b,t_l2,t_l3,t_mic,t_chat2,t_local,t_start,t_gthink,t_gcases,t_layout] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4,t_p4r,t_p4b,t_l2,t_l3,t_std,t_mic,t_chat2,t_local,t_start,t_gthink,t_gcases,t_layout] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])

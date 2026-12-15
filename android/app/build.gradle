@@ -39,6 +39,14 @@ android {
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
+    // نسختين بنفس اسم الحزمة ونفس المفتاح (التبديل بينهم تحديث، والبيانات ما بتضيعش):
+    // std: من غير خدمة سهولة الاستخدام، فـ Play Protect بيسيبها تتسطب من المتصفح
+    // full: فيها «المساعد يتحكم في الشاشة» (src/full/AndroidManifest.xml)، وبتتسطب من الكمبيوتر بسلك (adb)
+    flavorDimensions = ["kind"]
+    productFlavors {
+        std { dimension "kind" }
+        full { dimension "kind" }
+    }
 }
 
 dependencies {

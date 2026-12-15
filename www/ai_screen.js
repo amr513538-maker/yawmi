@@ -4,8 +4,14 @@
 (function(G){
   var Y=G.Y,A=G.YAI;if(!Y||!A)return;
   function C(){var a=Y.settings().ai,c=a&&a.ctl;return c&&typeof c==='object'?c:{}}
-  function on(){return !!C().on}
+  // النسخة الأساسية (yawmi.apk) مفيهاش خدمة سهولة الاستخدام: كل حاجة هنا بتتقفل، وأدوات الشاشة ما بتتبعتش للمساعد
+  // (النسخ القديمة ما بترجعش available، فبتتحسب كاملة)
+  var AV=null,AVp=false;
+  function avail(){var n=N();if(!n||AV!==null||AVp)return;AVp=true;
+    n.status().then(function(r){AVp=false;if(r&&r.ok)AV=r.available!==false},function(){AVp=false})}
+  function on(){avail();return !!C().on&&AV!==false}
   function N(){var n=G.YawmiNative;return n&&n.screen&&n.isNative&&n.isNative()?n.screen:null}
+  avail();
   function apps(){var a=C().apps;return a&&typeof a==='object'&&!Array.isArray(a)?a:{}}
   function sens(){var s=C().sens;return s&&typeof s==='object'?s:{}}
   function cfg(){var s=sens();return{on:on(),apps:Object.keys(apps()),sens:{bank:!!s.bank,pass:!!s.pass,otp:!!s.otp,sms:!!s.sms,sec:!!s.sec}}}

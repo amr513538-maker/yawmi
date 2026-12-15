@@ -21,7 +21,14 @@
   var RES={done:'✓ خلصت',stopped:'وقّفتها',wrong_chat:'وقفت قبل الإرسال (المحادثة مش هي)',blocked:'وقفت (مقفول)',failed:'وقفت (ما عرفش يكمّل)'};
   function ctLabel(pkg){var c=ctC();if(c.apps[pkg])return c.apps[pkg];var a=(CT.apps||[]).filter(function(x){return x.pkg===pkg})[0];return a?a.label:pkg}
   function ctSearch(id,q,ph){return '<input class="field" id="'+id+'" type="search" value="'+esc(q||'')+'" placeholder="'+ph+'" aria-label="'+ph+'">'}
+  // النسخة الأساسية (yawmi.apk) مفيهاش خدمة سهولة الاستخدام عشان Play Protect يسيبها تتسطب من المتصفح
+  function ctFull(){return '<section class="card" id="ct-full"><h2>الميزة دي في النسخة الكاملة بس</h2>'
+    +'<p class="hint">النسخة اللي عندك هي الأساسية (yawmi.apk)، ومفيهاش خدمة «مساعد يومي» في سهولة الاستخدام، عشان جوجل Play Protect بيمنع تسطيب أي تطبيق فيه الخدمة دي من المتصفح.</p>'
+    +'<p class="hint">التحكم في الشاشة، و«اسأل عن الشاشة»، والروتينات، و«فكّرني لما» محتاجين النسخة الكاملة (yawmi-full.apk)، ودي بتتسطب من الكمبيوتر بسلك:</p>'
+    +'<ol class="hint" style="margin:0;padding-inline-start:18px;line-height:1.8"><li>الإعدادات › حول الهاتف › معلومات البرنامج › دوس «رقم الإصدار» 7 مرات.</li><li>خيارات المطوّر › شغّل «تصحيح أخطاء USB».</li><li>لو «الحماية التلقائية» بتاعة سامسونج شغالة، اقفلها وقت التسطيب بس.</li><li>على الكمبيوتر: نزّل «Android Platform Tools»، ووصّل التليفون، واكتب: adb install -r yawmi-full.apk</li></ol>'
+    +'<p class="hint">بياناتك مش هتضيع: النسختين بنفس المفتاح، فده تحديث عادي.</p></section>'}
   function pCtl(){head('المساعد يتحكم في الشاشة');var c=ctC(),h='',nat=CT.native,en=!!CT.s.enabled;
+    if(nat&&CT.s.available===false)return ctFull();
     h+='<section class="card"><h2>المساعد يشوف الشاشة ويتحكم</h2><label class="tgl" for="ct-on"><span>شغّال<small>يقرا نص الشاشة لما تدوس «اسأل عن الشاشة» بس، ويعمل مهام في التطبيقات اللي تسمح بيها. الخطة كلها بتظهر لك الأول، ودوسة «نفّذ الكل» بتشغّلها لوحدها.</small></span><input class="switch" type="checkbox" id="ct-on"'+(c.on?' checked':'')+(nat?'':' disabled')+'></label>';
     if(!nat)h+='<p class="hint">ده بيشتغل على التليفون بس.</p>';
     else{h+='<p><span class="chip '+(en?'ok':'no')+'">'+(en?'خدمة «مساعد يومي» شغالة في سهولة الاستخدام':'خدمة «مساعد يومي» مقفولة في سهولة الاستخدام')+'</span></p>';

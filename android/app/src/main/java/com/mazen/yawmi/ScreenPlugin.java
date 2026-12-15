@@ -40,9 +40,20 @@ public class ScreenPlugin extends Plugin {
         return false;
     }
 
+    /** الخدمة متعرّفة في النسخة دي؟ (الكاملة بس، النسخة العادية من غيرها عشان Play Protect) */
+    private boolean available() {
+        try {
+            getContext().getPackageManager().getServiceInfo(new ComponentName(getContext(), YawmiAccess.class), 0);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     @PluginMethod
     public void status(PluginCall call) {
         JSObject r = new JSObject();
+        r.put("available", available());
         r.put("enabled", enabled());
         r.put("connected", YawmiAccess.I != null);
         r.put("busy", YawmiAccess.I != null && YawmiAccess.I.busy());
