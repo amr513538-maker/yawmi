@@ -34,17 +34,33 @@ jobs:
       - name: Stamp build number
         run: echo "window.YAWMI_BUILD=${{ github.run_number }};" > www/build.js
       - run: npx cap sync android
-      - name: Build debug APK
+      # نسختين بنفس الحزمة والمفتاح: الأساسية من غير خدمة سهولة الاستخدام (Play Protect بيسيبها تتسطب من المتصفح)، والكاملة بالخدمة (بتتسطب بسلك ADB)
+      - name: Build debug APKs
         working-directory: android
-        run: chmod +x gradlew && ./gradlew assembleDebug --no-daemon
-      - run: cp android/app/build/outputs/apk/debug/app-debug.apk yawmi.apk
+        run: chmod +x gradlew && ./gradlew assembleStdDebug assembleFullDebug --no-daemon
+      - run: |
+          cp android/app/build/outputs/apk/std/debug/app-std-debug.apk yawmi.apk
+          cp android/app/build/outputs/apk/full/debug/app-full-debug.apk yawmi-full.apk
+      - name: Check accessibility service per APK
+        run: |
+          A=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/aapt2
+          if "$A" dump xmltree --file AndroidManifest.xml yawmi.apk | grep -q BIND_ACCESSIBILITY_SERVICE; then echo "::error::yawmi.apk فيها خدمة سهولة الاستخدام"; exit 1; fi
+          "$A" dump xmltree --file AndroidManifest.xml yawmi-full.apk | grep -q BIND_ACCESSIBILITY_SERVICE || { echo "::error::yawmi-full.apk مفيهاش خدمة سهولة الاستخدام"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: yawmi-apk
-          path: yawmi.apk
+          path: |
+            yawmi.apk
+            yawmi-full.apk
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: يومي - نسخة ${{ github.run_number }}
-          files: yawmi.apk
+          body: |
+            - yawmi.apk: النسخة الأساسية. بتتسطب من المتصفح عادي. فيها كل حاجة ما عدا تحكم المساعد في الشاشة.
+            - yawmi-full.apk: النسخة الكاملة (فيها تحكم المساعد في الشاشة). بتتسطب من الكمبيوتر بسلك: adb install -r yawmi-full.apk
+            النسختين بنفس المفتاح، فالتبديل بينهم تحديث عادي والبيانات ما بتضيعش.
+          files: |
+            yawmi.apk
+            yawmi-full.apk

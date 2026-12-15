@@ -54,17 +54,8 @@
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" android:value="Floating assistant bubble the user turned on; opens a chat window over other apps" />
         </service>
 
-        <!-- المرحلة 5: المساعد يشوف الشاشة ويتحكم (مقفول لحد ما المستخدم يشغّله من إعدادات سهولة الاستخدام) -->
-        <service
-            android:name=".YawmiAccess"
-            android:label="@string/acc_name"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
-            android:exported="true">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data android:name="android.accessibilityservice" android:resource="@xml/yawmi_access" />
-        </service>
+        <!-- خدمة «المساعد يتحكم في الشاشة» (YawmiAccess) متعرّفة في src/full/AndroidManifest.xml بس:
+             النسخة العادية من غيرها عشان Play Protect بيمنع تسطيب أي تطبيق من المتصفح لو فيه خدمة سهولة استخدام -->
 
         <receiver android:name=".BootReceiver" android:exported="false">
             <intent-filter>
