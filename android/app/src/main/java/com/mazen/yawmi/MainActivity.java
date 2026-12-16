@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(ScreenPlugin.class);
         registerPlugin(LocalAIPlugin.class);
         registerPlugin(GoogleAuthPlugin.class);
+        registerPlugin(VaultPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

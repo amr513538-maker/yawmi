@@ -20,7 +20,7 @@
   // الأنواع اللي بتتقبل: صور، فيديو، صوت، PDF، أوفيس الجديد، نص
   var OK_EXT=['pdf','docx','xlsx','pptx','txt','csv'];
   // كل خطأ: عنوان واضح + تعمل إيه (والسبب نفسه في الرسالة)
-  var KIND={offline:['مفيش نت','شغّل الواي فاي أو البيانات، وبعدين دوس «جرّب تاني». رسالتك محفوظة.'],bg:['الطلب اتقطع','دوس «جرّب تاني» وخليك في الشات لحد ما الرد يوصل.'],
+  var KIND={offline:['مفيش نت','شغّل الواي فاي أو البيانات، وبعدين دوس «جرّب تاني». رسالتك محفوظة.'],bg:['الطلب اتقطع','هبعتها تاني لوحدي أول ما ترجع للتطبيق. ولو ما اتبعتتش، دوس «جرّب تاني».'],
     net:['الرسالة ما وصلتش','اتأكد إن النت شغال، وبعدين دوس «جرّب تاني».'],timeout:['الرد اتأخر','دوس «جرّب تاني»، ولو فيه مرفق كبير ابعته لوحده.'],stopped:['وقّفت الرد','لو عاوزه يكمّل دوس «جرّب تاني».'],
     key:['مشكلة في المفتاح','افتح إعدادات المساعد وحط مفتاح جديد، ودوس «جرّب الاتصال».'],nokey:['مفيش مفتاح','دوس «افتح إعدادات المساعد» وحط المفتاح.'],limit:['وصلت لحد الطلبات','استنى شوية وبعدين دوس «جرّب تاني».'],
     model:['الموديل مش موجود','اختار موديل تاني من إعدادات المساعد.'],server:['الخدمة واقفة دلوقتي','دي مشكلة عند الخدمة مش عندك. جرّب كمان دقيقة.'],big:['الرسالة كبيرة','ابدأ محادثة جديدة أو صغّر المرفق.'],
@@ -98,7 +98,8 @@
       +(ALT[m.kind]&&canAlt(i)?'<button type="button" class="ai-btn p" data-a="viagem"'+(S.busy?' disabled':'')+'>ابعتها لـ Gemini المرة دي</button>':'')
       +(m.rt!==undefined&&m.kind!=='nokey'&&!SETK[m.kind]&&!ALT[m.kind]?'<button type="button" class="ai-btn p" data-retry="'+i+'"'+(S.busy?' disabled':'')+'>↻ جرّب تاني</button>':'')
       +(m.key||SETK[m.kind]||nk?'<button type="button" class="ai-btn p" data-a="set">افتح إعدادات المساعد</button>':'')
-      +(m.d?'<button type="button" class="ai-btn" data-det="'+i+'" aria-expanded="'+!!m.open+'">التفاصيل</button>':'')+'</div>'
+      +(m.d?'<button type="button" class="ai-btn" data-det="'+i+'" aria-expanded="'+!!m.open+'">التفاصيل</button>':'')
+      +(m.kind!=='nokey'?'<button type="button" class="ai-btn" data-rep="'+i+'">ابعت تقرير المشكلة</button>':'')+'</div>'
       +(m.d&&m.open?'<pre class="ai-det2" dir="ltr">'+esc(m.d)+'</pre>':'')+'</div>'}
   // آخر رسالة من المستخدم تقدر «تجرّب تاني» أو «تعدّلها»، لو ما فيش تعديل اتنفّذ بعدها
   function lastU(){for(var i=S.msgs.length-1;i>=0;i--)if(S.msgs[i].t==='u')return i;return -1}
@@ -112,7 +113,7 @@
       else if(m.t==='a')h+='<div class="ai-b a" dir="auto">'+(m.via?'<small class="ai-via">رد من '+esc(m.via)+'</small>':'')+fmtText(m.x)+'</div><div class="ai-acts"><button type="button" data-copy="'+i+'">📋 انسخ</button>'+(i===la&&i>lu&&canRedo()?'<button type="button" data-a="again">↻ جرّب تاني</button>':'')+'</div>';
       else if(m.t==='e')h+=errCard(m,i);
       else if(m.t==='p')h+=card(m)});
-    if(S.busy)h+=S.live?'<div class="ai-b a live" dir="auto" id="ai-live">'+fmtText(S.live)+'</div>':'<div class="ai-typing" role="status"><span class="ai-dots" aria-hidden="true"><i></i><i></i><i></i></span> '+(A.lstate()==='loading'?'بيجهّز الموديل في الذاكرة… (أول رسالة بس)':A.lstate()==='think'?'لسه بيفكّر، الرد جاي…':'بيفكّر…')+'</div>';
+    if(S.busy)h+=S.live?'<div class="ai-b a live" dir="auto" id="ai-live">'+fmtText(S.live)+'</div>':'<div class="ai-typing" role="status"><span class="ai-dots" aria-hidden="true"><i></i><i></i><i></i></span> '+(A.lstate()==='loading'?'بيجهّز الموديل في الذاكرة… (أول رسالة بس)':A.lstate()==='think'?'لسه بيفكّر، الرد جاي…':A.lstate()==='retry'?'الاتصال وقع، بيحاول تاني…':'بيفكّر…')+'</div>';
     if(!S.busy&&S.chat&&S.chat.size()>LONG)h+='<p class="ai-note">المحادثة طولت، وده بيبطّأ ويكلّف أكتر. ابدأ محادثة جديدة (✎ فوق) لو الموضوع اتغير.</p>';
     return h}
   function midHtml(){var h='';
@@ -194,7 +195,17 @@
   // ---- الإرسال
   function chat(){if(!S.chat||S.chat.prov!==A.conf().prov||S.chat.model!==A.modelOf(A.conf().prov))S.chat=new A.Chat();return S.chat}
   function fail(e,rt){S.busy=false;S.live=null;A.live(null);var nokey=e&&e.message==='NOKEY';
-    S.msgs.push({t:'e',x:nokey?'لسه ما حطّيتش مفتاح للمساعد. حطه من الإعدادات › المساعد.':(e&&e.message)||'حصل خطأ.',key:nokey,kind:nokey?'nokey':e&&e.kind||'other',d:e&&e.detail?String(e.detail)+(e.prov?'\n'+e.prov:'')+'\n'+new Date().toISOString():'',rt:rt});S.stick=true;render()}
+    S.msgs.push({t:'e',x:nokey?'لسه ما حطّيتش مفتاح للمساعد. حطه من الإعدادات › المساعد.':(e&&e.message)||'حصل خطأ.',key:nokey,kind:nokey?'nokey':e&&e.kind||'other',d:e&&e.detail?String(e.detail)+(e.prov?'\n'+e.prov:'')+'\n'+new Date().toISOString():'',rt:rt,at:Date.now(),prov:e&&e.prov||'',re:!!(e&&e.retried),auto:!!(e&&e.kind==='bg'&&rt!==undefined)});S.stick=true;render();
+    if(!document.hidden)setTimeout(resume,300)}
+  // «ابعت تقرير المشكلة»: النسخة والموديل ونوع الخطأ والوقت بس، من غير أي كلام من المحادثة أو مرفقات
+  function report(m){var c=A.conf(),p=m.prov||c.prov,x=X(),k=x&&x.full?x.full():null,b=window.YAWMI_BUILD,el=Y.errlog(),cnt={},d=new Date(m.at||Date.now()),z=function(n){return('0'+n).slice(-2)};
+    el.forEach(function(e){cnt[e.name]=(cnt[e.name]||0)+1});var av=/Android [\d.]+/.exec(navigator.userAgent||'');
+    return ['تقرير مشكلة في «يومي» (من غير أي كلام من المحادثة)','النسخة: '+(b?'بناء '+b:'مش معروفة')+(k===true?' (الكاملة)':k===false?' (الأساسية)':''),
+      'الخدمة: '+p+' · الموديل: '+A.modelOf(p,c),'الخطأ: '+(m.kind||'other')+(m.d?' · '+String(m.d).split('\n')[0].slice(0,80):'')+(m.re?' · بعد إعادة تلقائية':''),
+      'الوقت: '+z(d.getDate())+'/'+z(d.getMonth()+1)+'/'+d.getFullYear()+' '+z(d.getHours())+':'+z(d.getMinutes()),'النت: '+(navigator.onLine===false?'مقفول':'شغال')+(av?' · '+av[0]:''),
+      'أخطاء التطبيق: '+(el.length?el.length+' ('+Object.keys(cnt).map(function(n){return n+' '+cnt[n]}).join('، ')+')':'مفيش')].join('\n')}
+  // الطلب اتقطع لما التطبيق راح في الخلفية: أول ما يرجع بيتبعت تاني لوحده (مرة واحدة، ولو لسه آخر حاجة في الشات وفي خلال 10 دقايق)
+  function resume(){if(document.hidden||S.busy)return;var i=S.msgs.length-1,m=S.msgs[i];if(!m||m.t!=='e'||!m.auto)return;m.auto=false;if(Date.now()-(m.at||0)>600000)return render();retry(i)}
   function got(r,ch){S.busy=false;S.live=null;A.live(null);if(r.text)S.msgs.push({t:'a',x:X()?X().unmask(r.text):r.text,via:r.via});if(r.pending&&r.pending.length)S.msgs.push({t:'p',id:++seq,pend:r.pending,st:'wait',chat:ch});
     else if(!r.text&&!r.stale)S.msgs.push({t:'e',x:'مفيش رد من الخدمة. جرّب تاني.',kind:'empty'});S.stick=true;render()}
   function liveOn(){A.live(function(t){S.live=X()?X().unmask(t):t;var el=$('ai-live');if(el){el.innerHTML=fmtText(S.live);var c=$('ai-chat');if(S.stick)c.scrollTop=c.scrollHeight}else render()})}
@@ -229,7 +240,7 @@
     try{ch.seed(lc&&lc.turns?lc.turns().slice(-10):[]);liveOn();ch.send(parts).then(function(r){r.via='Gemini';if(lc&&r.text&&u)lc.note(u.x||'',r.text);got(r,ch)},function(e){fail(e)});persist(true)}catch(e){fail(e)}}
   function edit(){if(!canRedo())return;var i=lastU(),u=S.msgs[i];if(!S.chat.rewind())return;S.msgs.length=i;S.pop=null;
     if(u.att&&u.att.length&&S.lastAtt)S.att=S.lastAtt.slice();var q=$('ai-q');S.draft=u.x||'';if(q){q.value=S.draft;grow(q)}render();if(q)q.focus()}
-  function copy(t){var ok=function(){toast('اتنسخ')};try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,function(){old()});return}}catch(e){}old();
+  function copy(t,msg){var ok=function(){toast(msg||'اتنسخ')};try{if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,function(){old()});return}}catch(e){}old();
     function old(){var a=document.createElement('textarea');a.value=t;a.style.position='fixed';a.style.opacity='0';document.body.appendChild(a);a.select();try{document.execCommand('copy');ok()}catch(e){toast('ما قدرتش أنسخ')}document.body.removeChild(a)}}
   function decide(m,yes){if(S.busy)return;if(newer()){restore();render();return}var ok={},edit={};m.pend.forEach(function(p){if(yes&&p.pick!==false)ok[p.id]=true;if(p.P.items)edit[p.id]=p.P});
     var ch=m.chat;m.st='run';S.busy=true;S.t0=Date.now();render();
@@ -345,6 +356,7 @@
     if(d.a==='again')return again();
     if(d.a==='viagem')return viaGem();
     if(d.retry!==undefined)return retry(+d.retry);
+    if(d.rep!==undefined){var mr=S.msgs[+d.rep];if(mr)copy(report(mr),'اتنسخ التقرير. الزقه في أي رسالة وابعته.');return}
     if(d.det!==undefined){var me=S.msgs[+d.det];if(me){me.open=!me.open;render()}return}
     var m;if(d.do||d.no){m=S.msgs.filter(function(x){return x.id===+(d.do||d.no)&&x.t==='p'})[0];if(m&&m.st==='wait')decide(m,!!d.do);return}
     if(d.q){var a=d.q.split(':'),mm=S.msgs.filter(function(x){return x.t==='p'&&x.st==='wait'}).pop();if(!mm)return;var it=mm.pend[+a[0]].P.items[+a[1]];it.qty=Math.max(0.5,Math.round((it.qty+ +a[2])*2)/2);return render()}
@@ -368,7 +380,7 @@
   window.addEventListener('message',function(ev){if(ev.data&&ev.data.yawmiBar!==undefined)fab.classList.toggle('up',!!ev.data.yawmiBar)});
   if(frame)frame.addEventListener('load',function(){fab.classList.remove('up')});
   // رجعت للتطبيق بعد الشات الصغير: المحادثة الأحدث
-  document.addEventListener('visibilitychange',function(){if(!document.hidden&&!S.busy&&restore())render()});
+  document.addEventListener('visibilitychange',function(){if(!document.hidden&&!S.busy&&restore())render();if(!document.hidden)setTimeout(resume,300)});
   window.addEventListener('storage',function(e){if(e.key===CK&&!S.busy&&restore())render()});
   // «بيجهّز الموديل في الذاكرة» وهو بيستنى أول رد من الموديل اللي على التليفون
   A.lstate(function(){if(S.open&&S.busy&&!S.live)render()});

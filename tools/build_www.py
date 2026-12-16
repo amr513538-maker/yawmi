@@ -180,11 +180,13 @@ p.rep("<small>يطلب بصمة أو رقم سري لما تفتحه</small>","<
 # عن التطبيق
 p.cut("  function pAbout(){","هيظهر لك إشعار وتتثبت فوق القديمة من غير ما بياناتك تتمسح.</p></section>'}",
 """  function build(){try{return window.parent.YAWMI_BUILD||0}catch(e){return 0}}
-  function pAbout(){head('عن التطبيق');var b=build();return '<section class="card"><h2>يومي</h2><dl class="kv"><dt>النسخة</dt><dd>2.0'+(b?' (بناء '+b+')':'')+'</dd><dt>التخزين</dt><dd>على التليفون فقط، من غير حساب</dd></dl>'
+  // الأساسية (yawmi.apk) ولا الكاملة (yawmi-full.apk)؟ برّه التليفون: مش معروف
+  function kind(){try{var x=window.parent.YSCR;return x&&x.full?x.full():null}catch(e){return null}}
+  function pAbout(){head('عن التطبيق');var b=build(),k=kind();return '<section class="card"><h2>يومي</h2><dl class="kv"><dt>النسخة</dt><dd id="ab-ver">2.0'+(b?' (بناء '+b+')':'')+(k===true?' · الكاملة':k===false?' · الأساسية':'')+'</dd><dt>التخزين</dt><dd>على التليفون فقط، من غير حساب</dd></dl>'
       +'<button type="button" class="btn primary" data-act="update">تحقق من التحديثات</button>'+(ui.note?'<div class="msg" role="status">'+ui.note+'</div>':'')+(ui.upd?'<a class="btn primary" style="display:grid;place-items:center;text-decoration:none" href="'+ui.upd+'" target="_blank" rel="noopener">نزّل النسخة الجديدة</a>':'')+'<p class="hint">النسخة الجديدة بتتثبت فوق القديمة من غير ما بياناتك تتمسح. اعمل نسخة احتياطية الأول للاحتياط.</p></section>'}""")
 p.cut("    else if(a==='update')keep(","مثال للرد.'})});",
 """    else if(a==='update'){keep(function(){ui.note='بتحقق...'});fetch('https://api.github.com/repos/amr513538-maker/yawmi/releases/latest').then(function(r){return r.json()}).then(function(j){var n=+String(j.tag_name||'').replace('build-',''),b=build();
-        keep(function(){if(!n)ui.note='ما قدرتش أعرف آخر نسخة.';else if(b&&n<=b)ui.note='أنت على آخر نسخة (بناء '+b+').';else{ui.note='في نسخة أحدث: بناء '+n+'.';ui.upd=(j.assets&&j.assets[0]&&j.assets[0].browser_download_url)||j.html_url}})}).catch(function(){keep(function(){ui.note='مفيش نت، أو الخدمة مش متاحة دلوقتي.'})})}});""")
+        keep(function(){if(!n)ui.note='ما قدرتش أعرف آخر نسخة.';else if(b&&n<=b)ui.note='أنت على آخر نسخة (بناء '+b+').';else{ui.note='في نسخة أحدث: بناء '+n+'.';var want=kind()===true?'yawmi-full.apk':'yawmi.apk',as=(j.assets||[]).filter(function(x){return x&&x.name===want})[0];ui.upd=(as&&as.browser_download_url)||j.html_url;if(kind()===true)ui.note+=' الكاملة بتتسطب من الكمبيوتر بسلك: adb install -r yawmi-full.apk'}})}).catch(function(){keep(function(){ui.note='مفيش نت، أو الخدمة مش متاحة دلوقتي.'})})}});""")
 p.rep("<p class=\"hint\">في التطبيق بتتحفظ","<p class=\"hint\">بتتحفظ",0)
 left=[m.group(0) for m in re.finditer(r"[^'<>]{0,40}(نموذج|في التطبيق)[^'<>]{0,40}",p.js)]
 print('settings leftovers:',left)

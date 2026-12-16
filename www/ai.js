@@ -1,15 +1,35 @@
 // المساعد الذكي: المحرك من غير شكل. مزوّد (Gemini افتراضي، Claude، OpenRouter) بمفتاح المستخدم نفسه،
 // أدوات قراية بتتنفّذ لوحدها، وأدوات تعديل بترجع «اقتراح» ما يتنفّذش غير لما المستخدم يدوس «نفّذ».
-// المفتاح في yawmi-ai-key لوحده (برّه النسخة الاحتياطية)، وسجل التعديلات في yawmi-ai-log وفيه «ارجع فيه».
+// المفتاح في yawmi-ai-key لوحده (برّه النسخة الاحتياطية، وعلى التليفون متشفّر في yawmi-ai-kenc)، وسجل التعديلات في yawmi-ai-log وفيه «ارجع فيه».
 (function(G){
   var Y=G.Y,KEY='yawmi-ai-key',LOG='yawmi-ai-log',MAXLOG=50,ROUNDS=6;
   var MODELS={gemini:'gemini-flash-latest',claude:'claude-opus-5-5',or:'openrouter/free',local:'e4b'};
   // الموديل على التليفون: Gemma 4 (مجاني، من غير نت). e4b أذكى، وe2b أخف
   var LOCM={e4b:'Gemma 4 E4B',e2b:'Gemma 4 E2B'};
   function isObj(x){return !!x&&typeof x==='object'&&!Array.isArray(x)}
-  function keys(){try{var o=JSON.parse(localStorage.getItem(KEY)||'{}');return isObj(o)?o:{}}catch(e){return{}}}
+  // على التليفون المفتاح بيتشفّر بمفتاح جوه Android Keystore (VaultPlugin.java) وبيتحفظ في yawmi-ai-kenc، والمفكوك في الذاكرة بس.
+  // الترحيل إضافي: yawmi-ai-key القديم ما بيتمسحش غير بعد ما التشفير والفك ينجحوا ويرجّعوا نفس المفتاح بالظبط.
+  // المفتاح الجديد بيتحفظ عادي الأول (عشان ما يضيعش لو التطبيق اتقفل) وبعدين بيتشفّر. برّه التليفون (المتصفح والاختبارات) زي ما هو
+  var KENC='yawmi-ai-kenc',MEM=null,VQ=Promise.resolve();
+  function V(){var n=G.YawmiNative;return n&&n.vault&&n.isNative&&n.isNative()?n.vault:null}
+  function has(k){try{return localStorage.getItem(k)!==null}catch(e){return false}}
+  function plain(){try{var o=JSON.parse(localStorage.getItem(KEY)||'{}');return isObj(o)?o:{}}catch(e){return{}}}
+  function keys(){if(MEM&&!has(KENC)&&!has(KEY))MEM=null;return MEM?JSON.parse(JSON.stringify(MEM)):plain()}
   function getKey(p){var k=keys()[p];return typeof k==='string'?k:''}
-  function setKey(p,v){var o=keys();if(v)o[p]=String(v).trim();else delete o[p];try{if(Object.keys(o).length)localStorage.setItem(KEY,JSON.stringify(o));else localStorage.removeItem(KEY)}catch(e){}}
+  function seal(o){var v=V();if(!v)return;var t=JSON.stringify(o);
+    VQ=VQ.then(function(){return v.seal({text:t}).then(function(r){if(!r||!r.ok||!r.data)return;
+      return v.open({data:r.data}).then(function(x){if(!x||!x.ok||x.text!==t)return;
+        // لو المفتاح اتغيّر وإحنا بنشفّر، النسخة الأحدث هي اللي هتتشفّر بعدنا
+        if(!has(KEY)||JSON.stringify(plain())!==t)return;try{localStorage.setItem(KENC,r.data);localStorage.removeItem(KEY)}catch(e){return}MEM=o})})}).then(null,function(){})}
+  function vinit(){var v=V();if(!v)return;if(has(KEY)){MEM=null;var o=plain();if(Object.keys(o).length)seal(o);return}
+    var enc=null;try{enc=localStorage.getItem(KENC)}catch(e){}if(!enc)return;
+    VQ=VQ.then(function(){return v.open({data:enc}).then(function(x){if(!x||!x.ok)return;try{var o=JSON.parse(x.text);if(isObj(o))MEM=o}catch(e){}})}).then(null,function(){})}
+  function setKey(p,v){var o=keys();if(v)o[p]=String(v).trim();else delete o[p];MEM=null;
+    try{if(Object.keys(o).length)localStorage.setItem(KEY,JSON.stringify(o));else{localStorage.removeItem(KEY);localStorage.removeItem(KENC)}}catch(e){}
+    if(Object.keys(o).length)seal(o)}
+  // المفتاح اتغيّر من نافذة تانية (الشات الصغير)
+  try{G.addEventListener('storage',function(e){if(e.key===KEY||e.key===KENC||e.key===null){MEM=null;vinit()}})}catch(e){}
+  vinit();
   function conf(){var st=Y.settings(),a=isObj(st.ai)?st.ai:{};return{prov:['gemini','claude','or','local'].indexOf(a.prov)>-1?a.prov:'gemini',model:isObj(a.model)?a.model:{},auto:!!a.auto}}
   function modelOf(p,c){c=c||conf();var m=c.model[p];if(p==='local')return LOCM[m]?m:MODELS.local;return typeof m==='string'&&m.trim()?m.trim():MODELS[p]}
 
@@ -150,8 +170,17 @@
     e.kind=stopped?'stopped':late?'timeout':off?'offline':bg?'bg':'net';if(stopped)e.stopped=true;e.detail=(raw&&(raw.name+': '+raw.message))||'';return e}
   // كل طلب ليه مهلة 90 ثانية، وزرار «وقّف» بيلغي اللي شغال (abort)
   var CTL=null,TIMEOUT=90000;
-  function abort(){if(LRUN){LRUN.stopped=true;var N=natL();if(N)N.stop()}if(CTL){CTL.stopped=true;try{CTL.abort()}catch(e){}}}
-  function post(url,headers,body,p,onChunk){var c=typeof AbortController!=='undefined'?new AbortController():null,tm=null,t0=Date.now();CTL=c;
+  function abort(){if(LRUN){LRUN.stopped=true;var N=natL();if(N)N.stop()}if(WAITR)WAITR.stop();if(CTL){CTL.stopped=true;try{CTL.abort()}catch(e){}}}
+  // خطأ مؤقت (النت وقع، مهلة، الخدمة واقعة 5xx): الطلب بيتعاد مرة واحدة لوحده بعد ثانية. «وقّف» بيلغي الإعادة.
+  // مش بيتعاد لو المفتاح غلط، أو الحصة خلصت، أو مفيش نت خالص، أو التطبيق راح في الخلفية (ده بيتبعت تاني لما يرجع)
+  var WAITR=null;
+  function again(e){return !!e&&!e.stopped&&(e.kind==='net'||e.kind==='timeout'||e.kind==='server')}
+  function post(url,headers,body,p,onChunk){return post1(url,headers,body,p,onChunk).then(null,function(e){if(!again(e))throw e;
+    var ms=typeof G.YAI_RETRY_MS==='number'?G.YAI_RETRY_MS:1000;setL('retry');if(LIVE)try{LIVE('')}catch(x){}
+    return new Promise(function(res,rej){var t=setTimeout(function(){WAITR=null;res()},ms);
+      WAITR={stop:function(){clearTimeout(t);WAITR=null;setL('');rej(netErr({stopped:true},0))}}}).then(function(){
+      return post1(url,headers,body,p,onChunk).then(function(o){setL('');return o},function(e2){setL('');if(e2&&!e2.stopped)e2.retried=true;throw e2})})})}
+  function post1(url,headers,body,p,onChunk){var c=typeof AbortController!=='undefined'?new AbortController():null,tm=null,t0=Date.now();CTL=c;
     var arm=function(){clearTimeout(tm);if(c)tm=setTimeout(function(){c.late=true;c.abort()},TIMEOUT)};arm();
     var end=function(){clearTimeout(tm);if(CTL===c)CTL=null};
     var bad=function(e){end();if(e&&e.status)throw e;throw netErr(c,t0,e)};
@@ -295,7 +324,9 @@
   // لو الطلب فشل، رسالة المستخدم بتتشال من المحادثة عشان ما تتبعتش تاني مع كل طلب
   // رقم دور المستخدم: أفعال التليفون بتتأكد إن المستخدم رد بعد البحث عن الاسم (مش في نفس الدور)
   var TURN=0;
-  Chat.prototype.send=function(parts){var me=this;me.key=keyOf(me.prov);if(!me.key)return Promise.reject(new Error('NOKEY'));TURN++;if(me.wait)me.cancel();
+  // المفتاح المتشفّر لسه بيتفك (أول ثواني بعد فتح التطبيق): الرسالة بتستنى بدل «مفيش مفتاح»
+  Chat.prototype.send=function(parts){var me=this;if(!keyOf(me.prov)&&V()&&has(KENC))return VQ.then(function(){return send0.call(me,parts)});return send0.call(me,parts)};
+  function send0(parts){var me=this;me.key=keyOf(me.prov);if(!me.key)return Promise.reject(new Error('NOKEY'));TURN++;if(me.wait)me.cancel();
     var H=hist(me.s),L=H.length,last=H[L-1],lastLen=last?(last.parts||last.content||[]).length:0;
     me.mark={L:L,last:last,lastLen:lastLen};me.P.user(me.s,parts);return me.P.call(me.s,me.key,me.model).then(function(r){return me.loop(r,0)},function(e){
       H.length=L;if(last&&H[L-1]===last){var k=last.parts?'parts':'content';if(Array.isArray(last[k]))last[k].length=lastLen}throw e})};

@@ -2090,7 +2090,7 @@ async def t_chat2(b):
     ok('chat2: ما اتبعتش لوحده',await pg.locator('#ai-chat .ai-b.u').count()==nU and len(seen)==nS+1)
     await pg.fill('#ai-q',''); await pg.click('[data-a=mic]'); await pg.wait_for_timeout(300); await pg.click('[data-a=vrno]'); await pg.wait_for_timeout(100)
     ok('chat2: الغي التسجيل',await pg.input_value('#ai-q')=='' and await pg.locator('#ai-q').is_visible())
-    mode['v']='trfail'; await pg.click('[data-a=mic]'); await pg.wait_for_timeout(1200); await pg.click('[data-a=vrok]'); await pg.wait_for_timeout(500)
+    mode['v']='trfail'; await pg.click('[data-a=mic]'); await pg.wait_for_timeout(1200); await pg.click('[data-a=vrok]'); await pg.wait_for_timeout(1800)
     ok('chat2: لو التحويل فشل: الفويس بيتضاف كصوت',await pg.locator('.ai-att').count()==1 and 'فاتضاف كفويس' in await pg.locator('#ai').inner_text())
     mode['v']='ok'
     await ctx.close()
@@ -2243,6 +2243,98 @@ GSTREAM=r"""()=>{var f=window.fetch,enc=new TextEncoder();window.__G={reqs:[],bo
   __G.raw=function(i,t){__G.reqs[i].ctl.enqueue(enc.encode(t))};
   __G.send=function(i,parts,fin){__G.raw(i,'data: '+JSON.stringify({candidates:[{content:{role:'model',parts:parts},finishReason:fin||undefined}]})+'\r\n\r\n')};
   __G.end=function(i){__G.reqs[i].ctl.close()};__G.fail=function(i){__G.reqs[i].ctl.error(new TypeError('network error'))}}"""
+async def t_steady(b):
+    # المتانة: إعادة تلقائية مرة واحدة، الرجوع من الخلفية، «ابعت تقرير المشكلة»، رقم النسخة، سجل الأخطاء، وتشفير المفتاح (تليفون وهمي)
+    ctx,pg=await newctx(b); seen=[]; Q=[]
+    async def gr(route):
+        seen.append(json.loads(route.request.post_data or '{}')); m=Q.pop(0) if Q else 'ok'
+        if m=='503': return await route.fulfill(status=503,content_type='application/json',body='{"error":{"message":"overloaded"}}')
+        if m=='429': return await route.fulfill(status=429,content_type='application/json',body='{"error":{"message":"quota"}}')
+        if m=='abort': return await route.abort()
+        await route.fulfill(status=200,content_type='application/json',body=gem([{'text':'مثال: تمام'}]))
+    await ctx.route('**/generativelanguage.googleapis.com/**',gr)
+    await pg.evaluate("()=>{YAI.setKey('gemini','K');window.CLIP=[];navigator.clipboard.writeText=t=>{CLIP.push(t);return Promise.resolve()}}")
+    await pg.click('#ai-fab')
+    async def ask(q,w=300): await pg.fill('#ai-q',q); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(w)
+    # 1) 503 مرة: بيتعاد لوحده والرد بيوصل من غير خطأ
+    Q[:]=['503']; await ask('مثال: سؤال سري 1',200)
+    ok('steady: «بيحاول تاني» وهو مستني','الاتصال وقع، بيحاول تاني' in await pg.locator('#ai').inner_text())
+    await pg.wait_for_timeout(1300)
+    t=await pg.locator('#ai-chat').inner_text(); ok('steady: 503 مرة: رد واحد من غير خطأ',len(seen)==2 and 'مثال: تمام' in t and await pg.locator('.ai-err').count()==0,[len(seen),t[-100:]])
+    # 2) 503 مرتين: كارت خطأ فيه «ابعت تقرير المشكلة»، والتقرير من غير كلام المحادثة
+    await pg.evaluate("()=>{Y.logErr('TypeError','x is undefined','home.js:12')}")
+    n0=len(seen); Q[:]=['503','503']; await ask('مثال: سؤال سري 2',1600)
+    ok('steady: 503 مرتين: طلبين بس وكارت خطأ',len(seen)==n0+2 and await pg.locator('.ai-err').count()==1,len(seen)-n0)
+    await pg.locator('.ai-err [data-rep]').click(); await pg.wait_for_timeout(150)
+    R=(await pg.evaluate("()=>CLIP"))[-1]
+    ok('steady: التقرير فيه النسخة والموديل والخطأ والوقت','النسخة:' in R and 'gemini-flash-latest' in R and 'server' in R and 'HTTP 503' in R and 'بعد إعادة تلقائية' in R and '12/12/2026' in R and 'TypeError 1' in R,R)
+    ok('steady: التقرير من غير كلام المحادثة ولا المفتاح','سري' not in R and 'مثال' not in R and 'overloaded' not in R and 'K' not in R.replace('OK',''),R)
+    ok('steady: «اتنسخ التقرير»','اتنسخ التقرير' in await pg.locator('#ai').inner_text())
+    # 3) الحصة خلصت (429): مفيش إعادة
+    n0=len(seen); Q[:]=['429']; await ask('مثال: كتير',1500); ok('steady: 429 ما بيتعادش',len(seen)==n0+1 and await pg.locator('.ai-err').count()>=1,len(seen)-n0)
+    # 4) «وقّف» وهو مستني الإعادة: ما بيتعادش
+    Q[:]=['abort','abort']; n0=len(seen); await ask('مثال: وقّف',150)
+    ok('steady: وهو مستني الإعادة',len(seen)==n0+1 and 'بيحاول تاني' in await pg.locator('#ai').inner_text())
+    await pg.evaluate("()=>YAI.abort()"); await pg.wait_for_timeout(1400)
+    ok('steady: «وقّف» بيلغي الإعادة',len(seen)==n0+1 and 'وقّفت' in await pg.locator('#ai-chat').inner_text() and 'بيحاول تاني' not in await pg.locator('#ai').inner_text(),len(seen)-n0)
+    Q[:]=[]
+    # 5) راح في الخلفية والطلب اتقطع: أول ما يرجع بيتبعت تاني لوحده
+    n0=len(seen); Q[:]=['abort']
+    await pg.evaluate("()=>{Object.defineProperty(document,'hidden',{configurable:true,get:()=>true});document.dispatchEvent(new Event('visibilitychange'))}")
+    await ask('مثال: خلفية',500)
+    ok('steady: الخلفية: كارت «هبعتها تاني لوحدي»','هبعتها تاني لوحدي' in await pg.locator('.ai-err').last.inner_text() and len(seen)==n0+1,len(seen)-n0)
+    await pg.evaluate("()=>{delete document.hidden;document.dispatchEvent(new Event('visibilitychange'))}"); await pg.wait_for_timeout(800)
+    t=await pg.locator('#ai-chat').inner_text()
+    ok('steady: رجع: اتبعتت تاني والرد وصل',len(seen)==n0+2 and 'مثال: تمام' in t.split('مثال: خلفية')[-1] and 'اتقطع' not in t.split('مثال: خلفية')[-1] and t.count('مثال: خلفية')==1,[len(seen)-n0,t[-120:]])
+    await pg.evaluate("()=>{document.dispatchEvent(new Event('visibilitychange'))}"); await pg.wait_for_timeout(500)
+    ok('steady: مرة واحدة بس',len(seen)==n0+2)
+    # 6) سجل الأخطاء: آخر 20، وبرّه النسخة الاحتياطية
+    await pg.evaluate("()=>{for(var i=0;i<25;i++)Y.logErr('E'+i,'m','f.js:1')}")
+    L=await ls(pg,'yawmi-errlog'); ok('steady: سجل الأخطاء آخر 20',len(L)==20 and L[-1]['name']=='E24',len(L))
+    ok('steady: سجل الأخطاء برّه النسخة الاحتياطية','yawmi-errlog' not in await pg.evaluate("()=>JSON.stringify(Y.exportAll().data)"))
+    await pg.evaluate("()=>{var s=document.createElement('script');s.textContent='null.x';document.body.appendChild(s)}"); await pg.wait_for_timeout(100); errs[:]=[e for e in errs if 'null' not in e and "reading 'x'" not in e]
+    L=await ls(pg,'yawmi-errlog'); ok('steady: خطأ حقيقي اتسجّل',L[-1]['name']=='TypeError',L[-1])
+    await ctx.close()
+    # 7) رقم النسخة ونوعها في «عن التطبيق»، ورابط التحديث للملف المناسب
+    ctx,pg=await newctx(b)
+    await ctx.route('**/api.github.com/**',lambda r:r.fulfill(status=200,content_type='application/json',body=json.dumps({'tag_name':'build-99','html_url':'https://example.com/r','assets':[{'name':'yawmi-full.apk','browser_download_url':'https://example.com/full'},{'name':'yawmi.apk','browser_download_url':'https://example.com/std'}]})))
+    await pg.evaluate("()=>{window.YAWMI_BUILD=21}"); await pg.evaluate(PHONE_MOCK); await pg.evaluate(SCREEN_MOCK); await pg.evaluate(SCR_STD)
+    await pg.evaluate("()=>YSCR.full()"); await pg.wait_for_timeout(100)
+    f=await go(pg,'prefs'); await f.locator('[data-p=about]').click(); await pg.wait_for_timeout(200)
+    ok('steady: «بناء 21 · الأساسية»','بناء 21' in await f.locator('#ab-ver').inner_text() and 'الأساسية' in await f.locator('#ab-ver').inner_text(),await f.locator('#ab-ver').inner_text())
+    await f.locator('[data-act=update]').click(); await pg.wait_for_timeout(300)
+    ok('steady: الأساسية: التحديث بيجيب yawmi.apk',await f.locator('a.btn.primary').get_attribute('href')=='https://example.com/std')
+    await ctx.close()
+    ctx,pg=await newctx(b)
+    await ctx.route('**/api.github.com/**',lambda r:r.fulfill(status=200,content_type='application/json',body=json.dumps({'tag_name':'build-99','html_url':'https://example.com/r','assets':[{'name':'yawmi.apk','browser_download_url':'https://example.com/std'},{'name':'yawmi-full.apk','browser_download_url':'https://example.com/full'}]})))
+    await pg.evaluate("()=>{window.YAWMI_BUILD=21}"); await pg.evaluate(PHONE_MOCK); await pg.evaluate(SCREEN_MOCK)
+    await pg.evaluate("()=>{var s=YawmiNative.screen.status;YawmiNative.screen.status=o=>s(o).then(r=>Object.assign(r,{available:true}))}"); await pg.evaluate("()=>YSCR.full()"); await pg.wait_for_timeout(100)
+    f=await go(pg,'prefs'); await f.locator('[data-p=about]').click(); await pg.wait_for_timeout(200)
+    ok('steady: «الكاملة»','الكاملة' in await f.locator('#ab-ver').inner_text())
+    await f.locator('[data-act=update]').click(); await pg.wait_for_timeout(300)
+    ok('steady: الكاملة: التحديث بيجيب yawmi-full.apk وبيقول بالسلك',await f.locator('a.btn.primary').get_attribute('href')=='https://example.com/full' and 'adb install' in await f.locator('#view').inner_text())
+    await ctx.close()
+    # 8) تشفير المفتاح: ترحيل إضافي، والمفتاح بيفضل شغال، والمسح بيمسحه
+    VAULT="""()=>{window.VC=[];YawmiNative.isNative=()=>true;YawmiNative.vault={seal:o=>{VC.push('seal');return Promise.resolve({native:true,ok:true,data:btoa(unescape(encodeURIComponent('X'+o.text)))})},
+      open:o=>{VC.push('open');if(window.VBAD)return Promise.resolve({native:true,ok:false,error:'OPEN_FAILED'});return Promise.resolve({native:true,ok:true,text:decodeURIComponent(escape(atob(o.data))).slice(1)})}}}"""
+    ctx,pg=await newctx(b,seed={'yawmi-ai-key':json.dumps({'gemini':'OLD-KEY'})})
+    await pg.evaluate(VAULT); await pg.evaluate("()=>{window.VBAD=true}")
+    # فشل الفك: المفتاح القديم ما بيتمسحش
+    ok('steady: قبل الترحيل المفتاح القديم شغال',await pg.evaluate("()=>YAI.getKey('gemini')")=='OLD-KEY')
+    await pg.evaluate("()=>{window.dispatchEvent(new StorageEvent('storage',{key:'yawmi-ai-key'}))}"); await pg.wait_for_timeout(200)
+    ok('steady: الفك فشل: المفتاح القديم فضل زي ما هو',await ls(pg,'yawmi-ai-key')=={'gemini':'OLD-KEY'} and await pg.evaluate("()=>localStorage.getItem('yawmi-ai-kenc')") is None)
+    await pg.evaluate("()=>{window.VBAD=false;window.dispatchEvent(new StorageEvent('storage',{key:'yawmi-ai-key'}))}"); await pg.wait_for_timeout(200)
+    enc=await pg.evaluate("()=>localStorage.getItem('yawmi-ai-kenc')")
+    ok('steady: الترحيل: اتشفّر واتمسح القديم بعد التأكد',enc and 'OLD-KEY' not in enc and await pg.evaluate("()=>localStorage.getItem('yawmi-ai-key')") is None,enc)
+    ok('steady: المفتاح لسه شغال بعد الترحيل',await pg.evaluate("()=>YAI.getKey('gemini')")=='OLD-KEY')
+    ok('steady: المتشفّر برّه النسخة الاحتياطية','yawmi-ai-kenc' not in await pg.evaluate("()=>JSON.stringify(Y.exportAll().data)"))
+    await pg.evaluate("()=>{YAI.setKey('gemini','NEW-KEY')}"); await pg.wait_for_timeout(200)
+    ok('steady: مفتاح جديد بيتشفّر برضه',await pg.evaluate("()=>localStorage.getItem('yawmi-ai-key')") is None and await pg.evaluate("()=>YAI.getKey('gemini')")=='NEW-KEY')
+    await pg.reload(); await pg.evaluate(VAULT); await pg.evaluate("()=>{window.dispatchEvent(new StorageEvent('storage',{key:'yawmi-ai-kenc'}))}"); await pg.wait_for_timeout(200)
+    ok('steady: بعد فتح التطبيق تاني المفتاح بيتفك',await pg.evaluate("()=>YAI.getKey('gemini')")=='NEW-KEY')
+    await pg.evaluate("()=>{Y.wipe()}"); ok('steady: «امسح كل البيانات» بيمسح المفتاح',await pg.evaluate("()=>YAI.getKey('gemini')")=='' and await pg.evaluate("()=>localStorage.getItem('yawmi-ai-kenc')") is None)
+    await ctx.close()
+
 async def t_gcases(b):
     # كل حالات Gemini قبل أي نسخة: دوسة مزدوجة على «ابعت»، «وقّف» بجد، واتساب كامل بالحتت والتوقيعات، الرد يتقطع في النص، والسطر يتقسم على حتتين
     ctx,pg=await newctx(b); await pg.evaluate(PHONE_MOCK); await pg.evaluate(GSTREAM)
@@ -2282,10 +2374,14 @@ async def t_gcases(b):
     C=await pg.evaluate("()=>CALLS.filter(c=>c[0]==='waText')"); ok('gcases: واتساب اتفتح بالرسالة',C==[['waText',{'to':'01000000005','wa':'201000000005','body':'أنا جاي'}]],C)
     i=await n()-1; await G(f"__G.send({i},[{{text:'اتفتح واتساب'}}]);__G.send({i},[{{text:'، دوس إرسال.'}}],'STOP');__G.end({i})"); await pg.wait_for_timeout(400)
     t=await chat(); ok('gcases: واتساب: الرد الأخير وصل','اتفتح واتساب، دوس إرسال.' in t and await pg.locator('.ai-err').count()==0,t[-200:])
-    # 4) النت قطع في نص الرد: «ما وصلتش» و«جرّب تاني» بيكمّل
+    # 4) النت قطع في نص الرد: بيتعاد لوحده مرة واحدة. لو وقع تاني: «ما وصلتش» و«جرّب تاني» بيكمّل
     await pg.fill('#ai-q','مثال: سؤال تاني'); await pg.click('#ai-form [type=submit]'); await pg.wait_for_timeout(200); i=await n()-1
-    await G(f"__G.send({i},[{{text:'Thinking',thought:true}}]);__G.fail({i})"); await pg.wait_for_timeout(400)
-    t=await chat(); ok('gcases: الرد اتقطع في النص: خطأ نت مش «وقّفت» وفيه «جرّب تاني»','وقّفت' not in t and await pg.locator('.ai-err').count()==1 and await pg.locator('[data-retry]').count()==1,t[-200:])
+    await G(f"__G.send({i},[{{text:'Thinking',thought:true}}]);__G.fail({i})"); await pg.wait_for_timeout(300)
+    t=await pg.locator('#ai').inner_text(); ok('gcases: الرد اتقطع: «بيحاول تاني» من غير كارت خطأ','الاتصال وقع، بيحاول تاني' in t and await pg.locator('.ai-err').count()==0,t[-200:])
+    await pg.wait_for_timeout(1000); j=await n()-1; ok('gcases: الإعادة التلقائية: طلب تاني لوحده',j==i+1,[i,j])
+    await G(f"__G.fail({j})"); await pg.wait_for_timeout(400)
+    t=await chat(); ok('gcases: وقع تاني: خطأ نت مش «وقّفت» وفيه «جرّب تاني»','وقّفت' not in t and await pg.locator('.ai-err').count()==1 and await pg.locator('[data-retry]').count()==1,t[-200:])
+    await pg.wait_for_timeout(1500); ok('gcases: الإعادة التلقائية مرة واحدة بس',await n()-1==j)
     await pg.locator('[data-retry]').click(); await pg.wait_for_timeout(200); i=await n()-1
     # 5) السطر متقسم على حتتين (النت بيبعت الرد على دفعات)
     line='data: '+json.dumps({'candidates':[{'content':{'role':'model','parts':[{'text':'مثال: رد متقسم'}]},'finishReason':'STOP'}]},ensure_ascii=False)+'\r\n\r\n'
@@ -2483,7 +2579,7 @@ async def main():
         async with async_playwright() as p:
             b=await p.chromium.launch()
             only=os.environ.get('ONLY')
-            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4,t_p4r,t_p4b,t_l2,t_l3,t_std,t_mic,t_chat2,t_local,t_start,t_gthink,t_gcases,t_layout] if not only or x.__name__==only]:
+            for t in [x for x in [t_today,t_food,t_settings,t_courses,t_progress,t_plan,t_clock,t_robust,t_misc,t_moved,t_target,t_timer,t_fixes,t_science,t_sleep,t_prep,t_train,t_wake,t_ptrain,t_prov,t_protein,t_lib,t_back,t_ndate,t_p1,t_p1b,t_p1c,t_p2,t_p2r,t_p3,t_p3r,t_p4,t_p4r,t_p4b,t_l2,t_l3,t_std,t_steady,t_mic,t_chat2,t_local,t_start,t_gthink,t_gcases,t_layout] if not only or x.__name__==only]:
                 n0=len(res); e0=len(errs)
                 try: await t(b)
                 except Exception as e: ok(t.__name__+': استثناء',False,repr(e)[:400])
