@@ -285,6 +285,20 @@ local.on = (ev, cb) => {
   return { remove() { gone = true; if (sub) sub.remove(); } };
 };
 
+// تشفير مفتاح المساعد بـ Android Keystore (VaultPlugin.java)
+const YawmiVault = registerPlugin('YawmiVault');
+const vault = {};
+['seal', 'open'].forEach((m) => {
+  vault[m] = async (o) => {
+    if (!native()) return { native: false };
+    try {
+      return Object.assign({ native: true, ok: true }, await YawmiVault[m](o || {}));
+    } catch (e) {
+      return { native: true, ok: false, error: String((e && (e.message || e.code)) || e) };
+    }
+  };
+});
+
 // الدخول بحساب جوجل (GoogleAuthPlugin.java). config بيقول لو الدخول متظبط في النسخة دي
 const GoogleAuth = registerPlugin('GoogleAuth');
 const auth = {};
@@ -299,4 +313,4 @@ const auth = {};
   };
 });
 
-window.YawmiNative = { phone, home, screen, local, auth, listen, unlisten, locate, sync, test, plan, timer, timerAction, backup, backupDue, status, ask, exit, isNative: native };
+window.YawmiNative = { phone, home, screen, local, auth, vault, listen, unlisten, locate, sync, test, plan, timer, timerAction, backup, backupDue, status, ask, exit, isNative: native };

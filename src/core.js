@@ -340,12 +340,19 @@
   function lastTest(id,k){var ks=dayKeys().filter(function(x){return x<k}).reverse();for(var i=0;i<ks.length&&i<400;i++){var g=day(ks[i]).gw;if(isObj(g)&&isObj(g.test)&&isObj(g.test[id])&&g.test[id].w>0)return{d:ks[i],w:+g.test[id].w,r:+g.test[id].r}}return null}
   function e1rm(w,r){return w*(1+r/30)}
   function trainVol(s){var v={},f={};MUO.forEach(function(m){v[m]=0;f[m]=0});s.week.forEach(function(di){var d=s.days[di];if(!d)return;var seen={};d.ex.forEach(function(e){var x=EXDB[e.id];if(!x)return;v[x.m]+=+e.s||0;seen[x.m]=1});Object.keys(seen).forEach(function(m){f[m]++})});return{v:v,f:f}}
-  // برّه النسخة الاحتياطية: مفتاح المساعد، المحادثة، الروتينات، وأسامي الشاشة المستخبية
-  var NOEXP=['yawmi-auth','yawmi-owner','yawmi-onb','yawmi-guide','yawmi-authcfg','yawmi-ai-key','yawmi-ai-local','yawmi-ai-chat','yawmi-ai-chats','yawmi-ai-routines','yawmi-ai-masks','yawmi-ai-gthink'];
+  // سجل أخطاء JS: آخر 20 على التليفون بس (برّه النسخة الاحتياطية). بيتحفظ نوع الخطأ والملف والسطر، وأول 120 حرف من رسالته
+  var ELK='yawmi-errlog';
+  function errlog(){try{var l=JSON.parse(localStorage.getItem(ELK)||'[]');return Array.isArray(l)?l.filter(isObj):[]}catch(e){return[]}}
+  function logErr(name,msg,src){try{var l=errlog();l.push({at:Date.now(),name:String(name||'Error').slice(0,40),msg:String(msg||'').slice(0,120),src:String(src||'').replace(/^.*\//,'').slice(0,60),page:String(location.pathname||'').replace(/^.*\//,'')});
+    localStorage.setItem(ELK,JSON.stringify(l.slice(-20)))}catch(e){}}
+  try{window.addEventListener('error',function(ev){var e=ev&&ev.error;if(!ev||(!ev.message&&!e))return;logErr(e&&e.name||'Error',ev.message||(e&&e.message),(ev.filename||'')+(ev.lineno?':'+ev.lineno:''))});
+    window.addEventListener('unhandledrejection',function(ev){var r=ev&&ev.reason;logErr(r&&r.name?r.name:'Promise',r&&r.message?r.message:String(r),'')})}catch(e){}
+  // برّه النسخة الاحتياطية: مفتاح المساعد، المحادثة، الروتينات، وأسامي الشاشة المستخبية، وسجل الأخطاء
+  var NOEXP=['yawmi-auth','yawmi-owner','yawmi-onb','yawmi-guide','yawmi-authcfg','yawmi-ai-key','yawmi-ai-kenc','yawmi-ai-local','yawmi-ai-chat','yawmi-ai-chats','yawmi-ai-routines','yawmi-ai-masks','yawmi-ai-gthink','yawmi-errlog'];
   function exportAll(){var data={};try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yawmi')===0&&k!=='yawmi-bk'&&NOEXP.indexOf(k)<0)data[k]=localStorage.getItem(k)}}catch(e){}return{yawmiBackup:1,at:new Date().toISOString(),data:data}}
   function validBackup(o){return !!(o&&o.yawmiBackup===1&&o.data&&typeof o.data==='object'&&typeof o.data[K.set]==='string')}
   var KEEP=['yawmi-auth','yawmi-owner','yawmi-onb','yawmi-authcfg'];
-  function wipe(keepKey){var ks=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yawmi')===0&&KEEP.indexOf(k)<0&&!(keepKey&&k==='yawmi-ai-key'))ks.push(k)}ks.forEach(function(k){localStorage.removeItem(k)})}catch(e){}if(!keepKey)onb('new');changed('all')}
+  function wipe(keepKey){var ks=[];try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('yawmi')===0&&KEEP.indexOf(k)<0&&!(keepKey&&(k==='yawmi-ai-key'||k==='yawmi-ai-kenc')))ks.push(k)}ks.forEach(function(k){localStorage.removeItem(k)})}catch(e){}if(!keepKey)onb('new');changed('all')}
   function importAll(o){if(!validBackup(o))return false;wipe(true);try{Object.keys(o.data).forEach(function(k){if(k.indexOf('yawmi')===0&&NOEXP.indexOf(k)<0)localStorage.setItem(k,o.data[k])})}catch(e){return false}if(onb()==='new')onb('done');
     // التحكم في الشاشة والصلاحيات الحساسة ما بيرجعوش من ملف: بيتفتحوا من الإعدادات بس (بتأكيد ورقم سري)
     try{var st=JSON.parse(localStorage.getItem(K.set)||'null');if(st&&st.ai&&st.ai.ctl&&typeof st.ai.ctl==='object'){st.ai.ctl.on=false;st.ai.ctl.sens={bank:false,pass:false,otp:false,sms:false,sec:false};localStorage.setItem(K.set,JSON.stringify(st))}}catch(e){}changed('all');return true}
@@ -371,7 +378,7 @@
   if(typeof document!=='undefined'&&typeof MutationObserver!=='undefined'){var start=function(){enhanceDates(document);new MutationObserver(function(){enhanceDates(document)}).observe(document.body,{childList:true,subtree:true})};
     if(document.body)start();else document.addEventListener('DOMContentLoaded',start)}
 
-  window.Y={dmy:dmy,enhanceDates:enhanceDates,confirm:confirmBox,K:K,COL:COL,uid:uid,clone:clone,load:load,store:store,key:key,toDate:toDate,addDays:addDays,fmt:fmt,B:B,tk:tk,defaults:defaults,settings:settings,foodDefaults:foodDefaults,food:food,
+  window.Y={errlog:errlog,logErr:logErr,dmy:dmy,enhanceDates:enhanceDates,confirm:confirmBox,K:K,COL:COL,uid:uid,clone:clone,load:load,store:store,key:key,toDate:toDate,addDays:addDays,fmt:fmt,B:B,tk:tk,defaults:defaults,settings:settings,foodDefaults:foodDefaults,food:food,
     clock:clock,natural:natural,typeOf:typeOf,setType:setType,blocks:blocks,gymBlock:gymBlock,mealBlocks:mealBlocks,studySlot:studySlot,day:day,saveDay:saveDay,dayKeys:dayKeys,hasData:hasData,snap:snap,planOf:planOf,closeStale:closeStale,dayEndAt:dayEndAt,notifPlan:notifPlan,courseLog:courseLog,plural:plural,prayTimes:prayTimes,prayPlace:prayPlace,prayScore:prayScore,num:num,courseMark:courseMark,mealsOf:mealsOf,supsOf:supsOf,
     lib:lib,libToday:libToday,mealLabel:mealLabel,foodById:foodById,foodLabel:foodLabel,frac:frac,libItem:libItem,dayItems:dayItems,isDone:isDone,setDone:setDone,record:record,weight:weight,weights:weights,sleepMin:sleepMin,EXDB:EXDB,MUS:MUS,MUO:MUO,exImg:exImg,TRPRE:TRPRE,trainSys:trainSys,trainDay:trainDay,trainVol:trainVol,lastTest:lastTest,e1rm:e1rm,gwDone:gwDone,cleanSys:cleanSys,prepItems:prepItems,prepState:prepState,gainBand:gainBand,weeksTo:weeksTo,exportAll:exportAll,validBackup:validBackup,importAll:importAll,wipe:wipe,onb:onb,fresh:fresh,B:B,tk:tk,applyLook:applyLook,changed:changed};
 })();

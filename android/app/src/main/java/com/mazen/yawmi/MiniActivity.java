@@ -25,6 +25,7 @@ public class MiniActivity extends BridgeActivity {
         registerPlugin(ScreenPlugin.class);
         registerPlugin(LocalAIPlugin.class);
         registerPlugin(GoogleAuthPlugin.class);
+        registerPlugin(VaultPlugin.class);
         config = miniConfig();
         super.onCreate(savedInstanceState);
         getWindow().setFormat(PixelFormat.TRANSLUCENT);

@@ -145,7 +145,7 @@
   // بيرجع null لو مش هينفع (والمحادثة تتفتح بالطريقة القديمة)، أو {fallback:true} لو الخدمة مش شغالة أو وقف قبل ما يعمل أي حاجة
   function waSend(name,wa,text){var k=waPkg();if(!k)return null;return run({app:k,steps:[{op:'open_url',pkg:k,url:'https://api.whatsapp.com/send?phone='+String(wa).replace(/[^0-9]/g,'')+'&text='+encodeURIComponent(text)},{op:'send',expect:name+'|'+String(wa).replace(/[^0-9]/g,'')}]}).then(function(r){return r.error&&(/NO_PERMISSION|NOT_CONNECTED|WRONG_CHAT/.test(r.code||'')||r.early)?{fallback:true,why:r.code==='WRONG_CHAT'?'ما قدرتش أتأكد من اسم المحادثة':r.error}:r})}
 
-  G.YSCR={on:on,native:function(){return !!N()},grab:grab,reset:reset,unmask:unmask,redact:redact,routines:routines,saveRoutines:saveRoutines,addRoutine:addRoutine,waPkg:waPkg,waSend:waSend,push:push,cfg:cfg,why:why,BLK:BLK,stepText:stepText,plan:plan,run:run,watches:watchList};
+  G.YSCR={on:on,native:function(){return !!N()},full:function(){avail();return N()?AV:null},grab:grab,reset:reset,unmask:unmask,redact:redact,routines:routines,saveRoutines:saveRoutines,addRoutine:addRoutine,waPkg:waPkg,waSend:waSend,push:push,cfg:cfg,why:why,BLK:BLK,stepText:stepText,plan:plan,run:run,watches:watchList};
   push();
   // الإعدادات بتتغير من صفحة الإعدادات (جوه الإطار) أو من نافذة تانية
   var pt=null;G.addEventListener('storage',function(e){if(e.key===Y.K.set){clearTimeout(pt);pt=setTimeout(push,300)}});
